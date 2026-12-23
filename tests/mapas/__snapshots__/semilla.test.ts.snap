@@ -1,0 +1,33 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`huellas de referencia > bosque 1`] = `
+[
+  "C268-981A",
+  "10E6-3E90",
+  "995C-9E9C",
+]
+`;
+
+exports[`huellas de referencia > desierto 1`] = `
+[
+  "79FE-34EF",
+  "DC61-9305",
+  "394D-B5C7",
+]
+`;
+
+exports[`huellas de referencia > llanura 1`] = `
+[
+  "89DF-2B8C",
+  "1214-8F45",
+  "3FEC-8234",
+]
+`;
+
+exports[`huellas de referencia > paso 1`] = `
+[
+  "BAFB-D906",
+  "6830-3D85",
+  "CFFA-A157",
+]
+`;

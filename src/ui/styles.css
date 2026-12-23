@@ -1,0 +1,647 @@
+/* Ceniza y brasa: grises de ceniza, texto hueso y un solo acento, el ascua. */
+:root {
+  --ceniza-1: #1b1a19;
+  --ceniza-2: #262422;
+  --ceniza-3: #35322f;
+  --ceniza-4: #4b4742;
+  --humo: #a59d92;
+  --hueso: #ece5d8;
+  --brasa: #e2692c;
+  --brasa-viva: #ff8a45;
+  --laton: #c9a35b;
+  --panel: rgb(27 26 25 / 0.93);
+  --radio: 3px;
+  color-scheme: dark;
+  font-family: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  font-size: clamp(15px, 0.55vw + 8.5px, 21px);
+  line-height: 1.4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ceniza-2);
+  color: var(--hueso);
+}
+
+#mapa {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#raiz {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+h1,
+h2,
+p,
+fieldset,
+legend,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+fieldset {
+  min-width: 0;
+  border: 0;
+}
+
+h1,
+h2,
+.juego {
+  font-family: 'Alegreya SC', Georgia, serif;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* ---------- Piezas comunes ---------- */
+
+.interfaz {
+  height: 100%;
+}
+
+.panel,
+.barra {
+  pointer-events: auto;
+  background: var(--panel);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select,
+.semilla input {
+  min-height: 2.35rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--ceniza-4);
+  border-radius: var(--radio);
+  background: var(--ceniza-3);
+}
+
+button {
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms;
+}
+
+button:hover {
+  background: var(--ceniza-4);
+  border-color: var(--humo);
+}
+
+button.principal {
+  border-color: var(--brasa);
+  background: var(--brasa);
+  color: #1d0f06;
+  font-weight: 700;
+}
+
+button.principal:hover {
+  border-color: var(--brasa-viva);
+  background: var(--brasa-viva);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brasa-viva);
+  outline-offset: 2px;
+}
+
+legend,
+.escala label,
+.semilla label {
+  font-weight: 700;
+}
+
+.nota,
+small {
+  color: var(--humo);
+  font-size: 0.88rem;
+  line-height: 1.32;
+}
+
+/* ---------- Taller ---------- */
+
+.taller {
+  display: grid;
+  grid-template-columns: clamp(320px, 23vw, 500px) 1fr clamp(310px, 21vw, 460px);
+  height: 100%;
+}
+
+.ajustes,
+.ficha {
+  overflow-y: auto;
+  scrollbar-color: var(--ceniza-4) transparent;
+  scrollbar-width: thin;
+}
+
+.ajustes {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.6rem, 1.9vh, 1.35rem);
+  padding: 1.5rem 1.5rem 0;
+}
+
+.ficha {
+  grid-column: 3;
+  padding: 1.5rem 1.4rem;
+}
+
+.juego {
+  color: var(--brasa-viva);
+  font-size: 1.05rem;
+}
+
+h1 {
+  font-size: 2.05rem;
+}
+
+.semilla > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0.35rem;
+}
+
+.semilla input {
+  min-width: 0;
+  background: var(--ceniza-1);
+  font-weight: 500;
+}
+
+.rejilla-tipos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0.4rem;
+}
+
+.tipo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--ceniza-4);
+  border-radius: var(--radio);
+  color: var(--humo);
+  font-weight: 500;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.tipo svg {
+  flex: none;
+  width: 2.5rem;
+  height: auto;
+}
+
+.tipo:hover {
+  border-color: var(--humo);
+  color: var(--hueso);
+}
+
+.tipo:has(:checked) {
+  border-color: var(--brasa);
+  background: rgb(226 105 44 / 0.16);
+  color: var(--hueso);
+}
+
+.tipo input,
+.opciones input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tipo:has(:focus-visible),
+.opciones label:has(:focus-visible) {
+  outline: 2px solid var(--brasa-viva);
+  outline-offset: 2px;
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem 1rem;
+}
+
+.fila > * {
+  flex: 1 1 auto;
+}
+
+.opciones > div {
+  display: flex;
+  margin-top: 0.35rem;
+  border: 1px solid var(--ceniza-4);
+  border-radius: var(--radio);
+}
+
+.opciones label {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  border-radius: 2px;
+  color: var(--humo);
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.opciones label:hover {
+  color: var(--hueso);
+}
+
+.opciones label:has(:checked) {
+  background: var(--ceniza-4);
+  color: var(--hueso);
+}
+
+.escala {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+}
+
+.escala output {
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.escala input {
+  grid-column: 1 / -1;
+}
+
+.escala span {
+  color: var(--humo);
+  font-size: 0.88rem;
+}
+
+.escala span:last-child {
+  justify-self: end;
+}
+
+input[type='range'] {
+  width: 100%;
+  height: 1.5rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--brasa) calc(var(--v) * 1%), var(--ceniza-4) 0);
+}
+
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--brasa) calc(var(--v) * 1%), var(--ceniza-4) 0);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  width: 1rem;
+  height: 1rem;
+  margin-top: calc(2px - 0.5rem);
+  border: 0;
+  border-radius: 50%;
+  background: var(--hueso);
+  appearance: none;
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hueso);
+}
+
+/* Siempre a la vista, aunque los ajustes no quepan en pantallas bajas. */
+.acciones {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  margin: auto -1.5rem 0;
+  padding: 0.9rem 1.5rem;
+  background: var(--ceniza-1);
+}
+
+.acciones a {
+  grid-column: 1 / -1;
+  justify-self: center;
+  color: var(--humo);
+  font-size: 0.88rem;
+}
+
+.acciones a:hover {
+  color: var(--hueso);
+}
+
+.acciones button {
+  padding-inline: 0.7rem;
+  white-space: nowrap;
+}
+
+/* ---------- Ficha del mapa ---------- */
+
+.marco-mapa canvas {
+  display: block;
+  width: 100%;
+  border-radius: var(--radio);
+}
+
+.ficha[aria-busy='true'] .marco-mapa {
+  opacity: 0.6;
+}
+
+.datos {
+  display: grid;
+  gap: 0.15rem;
+  margin: 1rem 0 1.2rem;
+}
+
+.datos > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.datos dt {
+  color: var(--humo);
+}
+
+.datos dd {
+  font-weight: 500;
+  text-align: right;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  padding-bottom: 0.3rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.24rem 0 0.24rem 0.45rem;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+th:first-child,
+td:first-child {
+  padding-left: 0;
+}
+
+thead th {
+  color: var(--humo);
+  font-size: 0.88rem;
+}
+
+tbody th,
+tfoot th {
+  text-align: left;
+}
+
+tbody th i {
+  display: inline-block;
+  width: 0.62rem;
+  height: 0.62rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+}
+
+tfoot th,
+tfoot td {
+  border-top: 1px solid var(--ceniza-4);
+  color: var(--laton);
+  font-weight: 500;
+}
+
+.aviso {
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radio);
+  background: rgb(226 105 44 / 0.18);
+}
+
+/* ---------- Explorar ---------- */
+
+.explorar {
+  height: 100%;
+}
+
+.barra {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.5rem 0.9rem 0.5rem 0.5rem;
+  border-radius: var(--radio);
+}
+
+.barra.derecha {
+  right: 1rem;
+  left: auto;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.9rem;
+}
+
+.barra p {
+  color: var(--humo);
+}
+
+.barra strong {
+  margin-right: 0.35rem;
+  color: var(--hueso);
+}
+
+.fps {
+  min-width: 7.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.graficos {
+  position: absolute;
+  top: 5.1rem;
+  right: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  width: min(21rem, 100vw - 2rem);
+  max-height: calc(100% - 6.1rem);
+  padding: 1rem 1.1rem 1.1rem;
+  overflow-y: auto;
+  border-radius: var(--radio);
+}
+
+h2 {
+  font-size: 1.35rem;
+}
+
+.lista {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.lista select {
+  min-width: 11.5rem;
+}
+
+.interruptor {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.65rem;
+  cursor: pointer;
+}
+
+.interruptor input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--brasa);
+}
+
+.interruptor small {
+  display: block;
+}
+
+.pista {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radio);
+  background: var(--panel);
+  transform: translateX(-50%);
+  transition: opacity 600ms;
+}
+
+.pista.oculta {
+  opacity: 0;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 0.2rem;
+  border: 1px solid var(--ceniza-4);
+  border-radius: 2px;
+  background: var(--ceniza-3);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- Portada de carga ---------- */
+
+.portada {
+  display: grid;
+  place-content: center;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 2rem;
+  text-align: center;
+}
+
+.portada h1 {
+  font-size: 3.2rem;
+}
+
+.portada p {
+  max-width: 34rem;
+  color: var(--humo);
+}
+
+/* ---------- Pantallas estrechas ---------- */
+
+@media (max-height: 830px) {
+  .ajustes {
+    padding-top: 1.1rem;
+  }
+
+  .semilla .nota,
+  .escala span {
+    display: none;
+  }
+
+  .acciones {
+    padding-block: 0.7rem 0.6rem;
+  }
+}
+
+@media (max-width: 1000px) {
+  .taller {
+    grid-template-columns: minmax(300px, 340px) 1fr;
+  }
+
+  .ficha {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* ---------- Medición ---------- */
+
+.medicion {
+  display: grid;
+  gap: 1rem;
+  max-width: 52rem;
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 2rem;
+  overflow-y: auto;
+}
+
+.medicion tbody th[scope='rowgroup'] {
+  padding-top: 0.9rem;
+  color: var(--laton);
+  font-weight: 700;
+}
+
+.medicion a {
+  color: var(--brasa-viva);
+}

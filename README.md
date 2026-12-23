@@ -1,0 +1,39 @@
+# Auge y Ceniza
+
+Juego de estrategia en tiempo real para el navegador: recolectar, levantar una base, entrenar ejércitos y combatir con romanos, vikingos o egipcios.
+
+Está en construcción y se publica por fases jugables. Ahora mismo se puede crear un mapa, compartirlo con un enlace y recorrerlo.
+
+**[Jugar](https://alvycoot.github.io/auge-y-ceniza/)** · Chrome o Edge actualizados, en un PC con tarjeta gráfica.
+
+## Fases
+
+1. **Terreno y cámara**: hecha.
+2. Unidades y movimiento.
+3. Economía.
+4. Combate e IA.
+5. Civilizaciones y colores.
+6. Menús.
+7. Misiones.
+8. Pulido.
+
+El detalle de cada una está en [docs/DISENO.md](docs/DISENO.md).
+
+## Cómo arrancarlo en tu equipo
+
+Hace falta [Node.js](https://nodejs.org) 24 o posterior.
+
+| Orden | Para qué |
+| --- | --- |
+| `npm install` | Prepara el proyecto. Solo la primera vez. |
+| `npm run dev` | Abre el juego en `http://localhost:5173`. |
+| `npm test` | Pasa las pruebas. |
+| `npm run build` | Crea la versión que se publica. |
+
+Añade `?medir` a la dirección del juego para medir el rendimiento, y `?webgl` para probar el modo de compatibilidad.
+
+## Más información
+
+- [Diseño y fases](docs/DISENO.md)
+- [Rendimiento](docs/RENDIMIENTO.md)
+- [Créditos y licencias](docs/LICENCIAS.md)

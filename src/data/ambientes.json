@@ -1,0 +1,58 @@
+{
+  "llanura": {
+    "suelo": {
+      "hierba": ["#416a2b", "#7d9e48"],
+      "tierra": ["#6f5a44", "#a08a6a"],
+      "arena": ["#c4a672", "#e6d3a3"],
+      "roca": ["#6d675f", "#a39c90"],
+      "nieve": ["#d5dee8", "#ffffff"],
+      "hierbaSeca": ["#8d8a3c", "#c2b160"]
+    },
+    "sotobosque": "#3c4722",
+    "hojas": ["#3f6e2c", "#86a03f"],
+    "agua": { "orilla": "#3f9c95", "fondo": "#0f3f58" },
+    "luz": { "sol": "#ffdfae", "intensidad": 3.5, "cielo": "#b9d3f2", "rebote": "#8a7550", "ambiente": 1.25, "bruma": "#c3ccca" }
+  },
+  "bosque": {
+    "suelo": {
+      "hierba": ["#3a6628", "#74993f"],
+      "tierra": ["#584838", "#857159"],
+      "arena": ["#a89468", "#cfbd91"],
+      "roca": ["#5b5d58", "#93958b"],
+      "nieve": ["#d5dee8", "#ffffff"],
+      "hierbaSeca": ["#6f7a34", "#a3a14e"]
+    },
+    "sotobosque": "#2d3a1f",
+    "hojas": ["#33632c", "#7c9c3a"],
+    "agua": { "orilla": "#35857b", "fondo": "#0e323f" },
+    "luz": { "sol": "#ffe3b8", "intensidad": 3.3, "cielo": "#aecbe0", "rebote": "#6d6a45", "ambiente": 1.25, "bruma": "#aebbb4" }
+  },
+  "desierto": {
+    "suelo": {
+      "hierba": ["#6f8638", "#a7ab56"],
+      "tierra": ["#8f6b49", "#b99468"],
+      "arena": ["#cf9d5f", "#f0cb8d"],
+      "roca": ["#9a5f3c", "#cf9562"],
+      "nieve": ["#d5dee8", "#ffffff"],
+      "hierbaSeca": ["#a98f4c", "#cdb571"]
+    },
+    "sotobosque": "#75653a",
+    "hojas": ["#58802f", "#9bab49"],
+    "agua": { "orilla": "#38aa9d", "fondo": "#0b5063" },
+    "luz": { "sol": "#ffd79a", "intensidad": 3.8, "cielo": "#c4d6ee", "rebote": "#b98a58", "ambiente": 1.15, "bruma": "#e0c9a4" }
+  },
+  "paso": {
+    "suelo": {
+      "hierba": ["#50753a", "#8fa858"],
+      "tierra": ["#695645", "#94806a"],
+      "arena": ["#a29a88", "#c7bfab"],
+      "roca": ["#5d6068", "#9da0a5"],
+      "nieve": ["#cfdcea", "#ffffff"],
+      "hierbaSeca": ["#85864c", "#b3ac6b"]
+    },
+    "sotobosque": "#3a4329",
+    "hojas": ["#2f5a37", "#5f8442"],
+    "agua": { "orilla": "#418fa3", "fondo": "#0f3a58" },
+    "luz": { "sol": "#fff0d6", "intensidad": 3.5, "cielo": "#b4cff5", "rebote": "#77787a", "ambiente": 1.35, "bruma": "#c5d0dc" }
+  }
+}

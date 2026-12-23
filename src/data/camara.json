@@ -1,0 +1,10 @@
+{
+  "campoVision": 32,
+  "distancia": { "cerca": 13, "inicio": 40, "lejos": 96 },
+  "inclinacion": { "cerca": 40, "lejos": 60 },
+  "velocidad": 0.95,
+  "margenBorde": 14,
+  "pasoRueda": 0.085,
+  "suavidad": 11,
+  "margenMapa": 3
+}

@@ -1,0 +1,42 @@
+{
+  "capas": [
+    "hierba",
+    "tierra",
+    "arena",
+    "roca",
+    "nieve",
+    "muro"
+  ],
+  "texturas": {
+    "hierba": {
+      "id": "aerial_grass_rock",
+      "autor": "Rob Tuytel",
+      "nombre": "Aerial Grass Rock"
+    },
+    "tierra": {
+      "id": "dirt_floor",
+      "autor": "eye-candy.xyz",
+      "nombre": "Dirt Floor"
+    },
+    "arena": {
+      "id": "aerial_beach_01",
+      "autor": "Rob Tuytel",
+      "nombre": "Aerial Beach 01"
+    },
+    "roca": {
+      "id": "rock_face_03",
+      "autor": "Dario Barresi, Rico Cilliers",
+      "nombre": "Rock Face 03"
+    },
+    "nieve": {
+      "id": "snow_field_aerial",
+      "autor": "Rob Tuytel",
+      "nombre": "Snow Field Aerial"
+    },
+    "muro": {
+      "id": "rustic_stone_wall",
+      "autor": "Dimitrios Savva",
+      "nombre": "Rustic Stone Wall"
+    }
+  }
+}

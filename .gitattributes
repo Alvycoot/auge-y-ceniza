@@ -1,0 +1,4 @@
+# Mismos finales de línea en todos los equipos
+* text=auto eol=lf
+*.webp binary
+*.glb binary

@@ -1,0 +1,8 @@
+{
+  "camara": {
+    "arriba": ["KeyW", "ArrowUp"],
+    "abajo": ["KeyS", "ArrowDown"],
+    "izquierda": ["KeyA", "ArrowLeft"],
+    "derecha": ["KeyD", "ArrowRight"]
+  }
+}

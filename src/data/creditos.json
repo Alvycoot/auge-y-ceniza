@@ -1,0 +1,17 @@
+{
+  "modelos": [
+    {
+      "nombre": "KayKit : Medieval Hexagon Pack (1.0)",
+      "autor": "Kay Lousberg",
+      "web": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "licencia": "CC0 1.0",
+      "uso": "Coníferas, rocas, plantas de agua, tiendas y enseres de los campamentos. Se agrupan en modelos.glb con los colores guardados en cada vértice."
+    }
+  ],
+  "texturas": {
+    "autoría": "Poly Haven",
+    "web": "https://polyhaven.com",
+    "licencia": "CC0 1.0",
+    "uso": "Solo se aprovechan el relieve y el brillo; los colores del juego son propios."
+  }
+}

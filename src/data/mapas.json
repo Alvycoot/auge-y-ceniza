@@ -1,0 +1,41 @@
+{
+  "tamanos": {
+    "pequeno": { "nombre": "Pequeño", "casillas": 96 },
+    "mediano": { "nombre": "Mediano", "casillas": 128 },
+    "grande": { "nombre": "Grande", "casillas": 192 }
+  },
+  "tipos": {
+    "llanura": {
+      "nombre": "Llanura",
+      "descripcion": "Prados abiertos, colinas suaves y arboledas sueltas.",
+      "relieve": { "altura": 2.2, "escala": 46, "colinas": 2.1, "dunas": 0, "mesetas": 0, "montanas": 0 },
+      "humedad": 0.52,
+      "aguaMaxima": 0.34,
+      "bosques": { "maximo": 0.36, "escala": 24, "senderos": 0.05 }
+    },
+    "bosque": {
+      "nombre": "Bosque",
+      "descripcion": "Arboledas densas con claros y senderos entre las bases.",
+      "relieve": { "altura": 2.7, "escala": 38, "colinas": 1.8, "dunas": 0, "mesetas": 0, "montanas": 0 },
+      "humedad": 0.66,
+      "aguaMaxima": 0.28,
+      "bosques": { "maximo": 0.92, "escala": 30, "senderos": 0.07 }
+    },
+    "desierto": {
+      "nombre": "Desierto",
+      "descripcion": "Dunas y mesetas de roca, con palmeras junto al agua.",
+      "relieve": { "altura": 1.3, "escala": 58, "colinas": 0, "dunas": 1.7, "mesetas": 4.6, "montanas": 0 },
+      "humedad": 0.2,
+      "aguaMaxima": 0.16,
+      "bosques": { "maximo": 0.13, "escala": 16, "senderos": 0.04 }
+    },
+    "paso": {
+      "nombre": "Paso de montaña",
+      "descripcion": "Una sierra separa las bases y solo se cruza por los pasos.",
+      "relieve": { "altura": 1.7, "escala": 40, "colinas": 1.2, "dunas": 0, "mesetas": 0, "montanas": 6.4 },
+      "humedad": 0.5,
+      "aguaMaxima": 0.2,
+      "bosques": { "maximo": 0.46, "escala": 22, "senderos": 0.06 }
+    }
+  }
+}
