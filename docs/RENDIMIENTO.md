@@ -37,4 +37,4 @@ Todavía no hay unidades de verdad: las 500 son figuras sencillas que andan en e
 | ---: | ---: | ---: | ---: |
 | 634 | 476 | 763 | 770 |
 
-El peor caso, el bosque grande visto desde lejos, va a 476: muy por encima del listón.
+El peor caso, el bosque grande visto desde lejos, va a 476: muy por encima del listón. Al repetir la medida en la versión publicada, con el equipo ocupado en otras cosas, la calidad media dio entre 383 y 804.

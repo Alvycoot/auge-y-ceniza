@@ -49,6 +49,8 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 
 Mide con `?medir` en la versión final antes y después de cada efecto, y apunta el resultado en `docs/RENDIMIENTO.md`. Listón en el equipo de medida: 180 imágenes por segundo, 500 unidades, 1080p, calidad media.
 
+El contador de la pantalla solo vale con la ventana a la vista: minimizada, Windows la frena a entre 1 y 4 imágenes por segundo aunque el juego vaya bien. `?medir` no depende de eso.
+
 ## Publicar
 
 Subir a `main` pasa las pruebas y publica en GitHub Pages (`.github/workflows/publicar.yml`). Comprueba después la dirección publicada, no solo que el proceso acabe bien.
