@@ -1,4 +1,4 @@
-import { Color, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, type Node } from 'three/webgpu'
+import { Box3, BufferAttribute, BufferGeometry, Color, Frustum, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, type Node, type PerspectiveCamera } from 'three/webgpu'
 import { cameraPosition, exp, float, Fn, max, mix, normalize, positionWorld, property, reflect, smoothstep, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import type { Assets } from './assets.ts'
 import type { Daylight } from './daylight.ts'
@@ -7,8 +7,8 @@ import type { Mirror } from './mirror.ts'
 import type { Ambience } from './terrain.ts'
 import { rgb } from './tsl.ts'
 
-/** Casillas por lado de cada trozo de agua. */
-const CHUNK = 16
+/** Casillas por lado de cada trozo de mapa en el que se mira si hay agua. */
+const CHUNK = 8
 /** Altura de las nubes que se reflejan. */
 const CLOUDS = 16
 /** Lo que tapa el agua en la orilla; con la profundidad, tapa del todo. */
@@ -16,33 +16,74 @@ const THIN = 0.58
 /** Lo que refleja mirada desde arriba (más, si hay algo que enseñar), y lo que llega a sumar mirada de lado. */
 const FRESNEL = { sky: 0.07, mirror: 0.16, more: 0.75, power: 2.2 }
 
-/** Color según la profundidad, ondas, espuma en la orilla y el cielo reflejado. Con `mirror` se refleja además todo lo que hay cerca. */
-export function createWater(land: Landscape, assets: Assets, ambience: Ambience, light: Daylight, mirror: Mirror | null): Group | null {
-  if (!land.map.hasWater) return null
-  const material = createWaterMaterial(land, assets, ambience, light, mirror)
-  const plane = new PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2)
-  const group = new Group()
-  group.name = 'Agua'
-  for (let y = 0; y < land.total; y += CHUNK) {
-    for (let x = 0; x < land.total; x += CHUNK) {
-      if (!isWet(land, x, y)) continue
-      const mesh = new Mesh(plane, material)
-      mesh.position.set(x - BORDER + CHUNK / 2, 0, y - BORDER + CHUNK / 2)
-      mesh.receiveShadow = true
-      // Lo demás transparente, como el humo o las señales, va encima.
-      mesh.renderOrder = -1
-      group.add(mesh)
-    }
-  }
-  return group
+export interface Water {
+  mesh: Mesh<BufferGeometry, MeshStandardNodeMaterial>
+  /** Se llama en cada fotograma. Si la cámara no ve nada de agua la esconde, y así tampoco se dibuja lo que refleja. */
+  update(camera: PerspectiveCamera): void
 }
 
-/** ¿Hay algo de agua en este trozo? */
-function isWet({ heights, side }: Landscape, x: number, y: number): boolean {
-  for (let j = 0; j <= CHUNK * SUBDIV; j++) {
-    for (let i = 0; i <= CHUNK * SUBDIV; i++) if (heights[(y * SUBDIV + j) * side + x * SUBDIV + i]! < 0) return true
+/**
+ * Color según la profundidad, ondas, espuma en la orilla y el cielo reflejado. Con `mirror` se refleja
+ * además todo lo que hay cerca. Todos los trozos van en una sola pieza: de uno en uno, desde lejos,
+ * costaban más que el agua entera.
+ */
+export function createWater(land: Landscape, assets: Assets, ambience: Ambience, light: Daylight, mirror: Mirror | null): Water | null {
+  if (!land.map.hasWater) return null
+  const boxes: Box3[] = []
+  for (let y = 0; y < land.total; y += CHUNK) {
+    for (let x = 0; x < land.total; x += CHUNK) {
+      const box = wetPart(land, x, y)
+      if (box) boxes.push(box)
+    }
   }
-  return false
+  const mesh = new Mesh(sheet(boxes), createWaterMaterial(land, assets, ambience, light, mirror))
+  mesh.name = 'Agua'
+  mesh.receiveShadow = true
+  mesh.frustumCulled = mesh.matrixAutoUpdate = false
+  // Lo demás transparente, como el humo o las señales, va encima.
+  mesh.renderOrder = -1
+
+  const frustum = new Frustum()
+  const view = new Matrix4()
+  // Los reflejos hay que prepararlos en la primera imagen, aunque no se vean.
+  let first = mirror !== null
+  return {
+    mesh,
+    update(camera) {
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
+      mesh.visible = first || boxes.some((box) => frustum.intersectsBox(box))
+      first = false
+    },
+  }
+}
+
+/** Un cuadrado llano por cada trozo. */
+function sheet(boxes: readonly Box3[]): BufferGeometry {
+  const position = boxes.flatMap(({ min, max }) => [min.x, 0, min.z, min.x, 0, max.z, max.x, 0, min.z, max.x, 0, max.z])
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3))
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(position.map((_, k) => (k % 3 === 1 ? 1 : 0))), 3))
+  geometry.setIndex(boxes.flatMap((_, k) => [0, 1, 2, 2, 1, 3].map((corner) => k * 4 + corner)))
+  return geometry
+}
+
+/** La parte de un trozo que tiene agua, o `null` si está seco. */
+function wetPart({ heights, side }: Landscape, x: number, y: number): Box3 | null {
+  const last = CHUNK * SUBDIV
+  let [left, top, right, bottom] = [last, last, 0, 0]
+  for (let j = 0; j <= last; j++) {
+    for (let i = 0; i <= last; i++) {
+      if (heights[(y * SUBDIV + j) * side + x * SUBDIV + i]! >= 0) continue
+      // La orilla queda entre un punto mojado y el seco de al lado: hay que llegar hasta él.
+      left = Math.min(left, Math.max(0, i - 1))
+      right = Math.max(right, Math.min(last, i + 1))
+      top = Math.min(top, Math.max(0, j - 1))
+      bottom = Math.max(bottom, Math.min(last, j + 1))
+    }
+  }
+  if (right === 0) return null
+  const place = (i: number, j: number) => new Vector3(x - BORDER + i / SUBDIV, 0, y - BORDER + j / SUBDIV)
+  return new Box3(place(left, top), place(right, bottom))
 }
 
 function createWaterMaterial(land: Landscape, assets: Assets, ambience: Ambience, light: Daylight, mirror: Mirror | null): MeshStandardNodeMaterial {

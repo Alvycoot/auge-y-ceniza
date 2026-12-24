@@ -1,7 +1,7 @@
 {
   "name": "auge-y-ceniza",
   "private": true,
-  "version": "0.7.1",
+  "version": "0.8.0",
   "type": "module",
   "description": "Auge y Ceniza: Low Poly Edition. Juego de estrategia en tiempo real para navegador",
   "engines": {

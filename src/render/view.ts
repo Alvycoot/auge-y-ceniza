@@ -11,7 +11,6 @@ import {
   WebGPURenderer,
   type DirectionalLight,
   type Mesh,
-  type Object3D,
   type OrthographicCamera,
 } from 'three/webgpu'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
@@ -43,7 +42,7 @@ import { createTerrain, type Ambience } from './terrain.ts'
 import { Marks, type Tone } from './units/marks.ts'
 import { UnitView, type Trade } from './units/unit-view.ts'
 import { WarFog, type Veil } from './war-fog.ts'
-import { createWater } from './water.ts'
+import { createWater, type Water } from './water.ts'
 
 /** Pasa un punto del mundo a píxeles de la página. Devuelve `false` si queda detrás de la cámara. */
 export type Projector = (x: number, y: number, z: number, out: { x: number; y: number; depth: number }) => boolean
@@ -139,8 +138,7 @@ interface World {
   /** Lo que ya se ha apartado del paisaje: recursos agotados y suelo de los edificios. */
   cleared: { version: number; gone: number; buildings: Set<number> }
   csm: CSMShadowNode | null
-  /** Los trozos de agua. Los reflejos hay que prepararlos en la primera imagen, aunque no se vean. */
-  water: readonly Object3D[]
+  water: Water | null
   pipeline: Pipeline
   dispose(): void
 }
@@ -288,8 +286,7 @@ export class View {
     const marks = new Marks(land.depth, land.side)
     marks.mesh.layers.set(SIGN_LAYER)
     scene.add(terrain, props.scatter.group, props.falling.group, this.buildings.group, this.units.group, this.shots.group, this.effects.group, marks.mesh, this.life.mesh)
-    if (water) scene.add(water)
-    if (mirror) for (const piece of water!.children) piece.frustumCulled = false
+    if (water) scene.add(water.mesh)
 
     const pipeline = createPipeline(this.renderer, scene, this.camera, quality, quality.niebla ? (depth) => createMist(land.map, assets, this.camera, fog, light, csm, depth) : null)
     this.world = {
@@ -302,7 +299,7 @@ export class View {
       mist: ambience.niebla,
       cleared: { version: -1, gone: 0, buildings: new Set() },
       csm,
-      water: water?.children ?? [],
+      water,
       pipeline,
       dispose() {
         pipeline.dispose()
@@ -313,7 +310,7 @@ export class View {
         marks.dispose()
         fog.dispose()
         const materials = new Set<{ dispose(): void }>()
-        for (const object of [...terrain.children, ...(water?.children ?? [])] as Mesh[]) {
+        for (const object of [...terrain.children, ...(water ? [water.mesh] : [])] as Mesh[]) {
           object.geometry.dispose()
           materials.add(object.material as unknown as { dispose(): void })
         }
@@ -389,6 +386,7 @@ export class View {
     this.clearScenery(world)
     world.props.falling.update(dt)
     world.props.scatter.update(camera)
+    world.water?.update(camera)
     const passed = dt * (this.stage?.pace ?? 1)
     this.showNews(world)
     this.placeBuildings(world, passed)
@@ -397,7 +395,6 @@ export class View {
     this.placeShots(world)
     this.effects.update(passed)
     world.pipeline.render(this.buildings.burning || this.effects.burning, Math.max(lerp(world.mist.dia, world.mist.alba, dawn), mist), pose.position.y)
-    for (const piece of world.water) piece.frustumCulled = true
   }
 
   /** Quita del paisaje los recursos agotados y los adornos que quedan debajo de un edificio. */
