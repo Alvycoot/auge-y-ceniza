@@ -109,7 +109,7 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 - En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la propia de la civilización.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
 - Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar. Una misma tecla puede servir para una cosa con tropas y para otra con aldeanos o en un edificio.
-- Un aviso dice cuándo y dónde atacan, y con una tecla se va allí. La pausa deja mirar el mapa y dar órdenes.
+- Un aviso dice cuándo y dónde atacan, y con una tecla se va allí. La pausa deja mirar el mapa y dar órdenes, y cuenta cuántas esperan. Elegir una velocidad la quita.
 - Un grupo anda al paso del más lento y forma al llegar: infantería delante, caballería, arqueros, asedio y, detrás, aldeanos.
 - Ctrl+W cierra la pestaña en cualquier navegador. En pantalla completa, Chrome y Edge permiten evitarlo; por eso el juego la propone. Si la partida ya va avanzada, el navegador pregunta antes de cerrar y, en cualquier caso, queda guardada.
 - Escape deja lo que se esté haciendo, paso a paso: lo que se está colocando, lo elegido y, si no queda nada, abre el menú de pausa. Dentro del menú, vuelve atrás.

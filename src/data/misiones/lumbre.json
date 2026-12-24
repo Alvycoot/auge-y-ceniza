@@ -7,7 +7,7 @@
   ],
   "final": {
     "dice": "marcia",
-    "texto": "Entre los sacos había una orden: «Quemad el valle antes de la siega». La firma un tal Tizón. Volverá, y no con cuatro exploradores. Pero esta noche, en la Espiga, hay lumbre y hay pan."
+    "texto": "Entre los sacos había una orden: «Quemad el valle antes de la siega». La firma un tal Tizón. Volverá, y no con un puñado de exploradores. Pero esta noche, en la Espiga, hay lumbre y hay pan."
   },
   "minutos": 12,
   "mapa": { "semilla": "espiga", "tipo": "llanura", "tamano": "pequeno", "jugadores": 2, "agua": 30, "bosques": 45, "riqueza": 60 },

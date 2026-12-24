@@ -11,7 +11,7 @@ import { CIV_IDS } from '../../src/sim/civs.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
-import { clockText, percentText, progressText, sidesText, timeText, titleText, whenText } from '../../src/ui/texts.ts'
+import { clockText, percentText, progressText, sidesText, timeText, titleText, waitingText, whenText } from '../../src/ui/texts.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -137,6 +137,7 @@ describe('textos de los menús', () => {
     expect(sidesText({ sides: [...SCENE_SIDES], difficulty: 'dificil' })).toBe('Romanos contra 2 rivales, dificultad difícil')
     expect(sidesText({ sides: SCENE_SIDES.slice(1), difficulty: 'facil' })).toBe('Vikingos contra un rival, dificultad fácil')
     expect(progressText({ seconds: 501, age: 1 })).toBe('8:21 de partida, Edad de la Fragua')
+    expect([0, 1, 5].map(waitingText)).toEqual(['Puedes mirar el mapa y dar órdenes: se cumplirán al seguir.', 'Una orden en espera: se cumplirá al seguir.', '5 órdenes en espera: se cumplirán al seguir.'])
     expect(titleText({ settings: SCENE_MAP })).toContain(SCENE_MAP.semilla)
     expect(percentText('Construyen un 25 % más deprisa')).toBe('Construyen un 25\u00a0% más deprisa')
   })

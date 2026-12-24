@@ -208,6 +208,11 @@ export class Simulation {
     return this.commands.length
   }
 
+  /** De las que esperan, las que ha dado un bando. */
+  waiting(player: number): number {
+    return this.commands.filter((command) => command.player === player && command.kind !== 'signal').length
+  }
+
   /** ¿Se puede dar el paso siguiente, o falta alguna ruta por llegar? */
   get ready(): boolean {
     return this.routes.ready(this.tick + 1)

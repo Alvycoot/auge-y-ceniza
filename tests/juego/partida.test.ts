@@ -338,11 +338,16 @@ describe('combate', () => {
     const match = start(5)
     match.selection.set(match.army)
     match.paused = true
+    expect(match.waiting).toBe(0)
     match.move(48, 48)
+    match.simulation.order({ kind: 'signal', player: 0, what: 'camara' })
+    match.simulation.order({ kind: 'stop', player: 1, units: [] })
     play(match, 1)
     expect(match.tick).toBe(0)
+    expect(match.waiting, 'solo cuentan las órdenes de quien juega').toBe(1)
     match.paused = false
     play(match, 0.3)
+    expect(match.waiting).toBe(0)
     expect(match.army.every((id) => match.units.isMoving(id))).toBe(true)
   })
 

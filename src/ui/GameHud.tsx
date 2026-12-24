@@ -15,7 +15,7 @@ import { ResourceBar } from './ResourceBar.tsx'
 import { ResultPanel } from './ResultPanel.tsx'
 import { SelectionPanel } from './SelectionPanel.tsx'
 import { SettingsPanel, type Preferences } from './SettingsPanel.tsx'
-import { clockText } from './texts.ts'
+import { clockText, waitingText } from './texts.ts'
 import { useMatch, usePulse } from './use-match.ts'
 
 interface Props {
@@ -190,12 +190,7 @@ function CursorHint({ engine }: { engine: Engine }) {
 function Messages({ engine, match, keys }: { engine: Engine; match: Match; keys: KeyMap }) {
   return (
     <ul className="avisos" role="status">
-      {match.paused && (
-        <li>
-          En pausa <Key code={keys.pausa[0]} />
-          <small>Puedes mirar el mapa y dar órdenes: se cumplirán al seguir.</small>
-        </li>
-      )}
+      {match.paused && <Paused engine={engine} match={match} keys={keys} />}
       {match.messages.map(({ id, text, tone, place }) => (
         <li key={id} data-tono={tone}>
           {place ? (
@@ -208,6 +203,17 @@ function Messages({ engine, match, keys }: { engine: Engine; match: Match; keys:
         </li>
       ))}
     </ul>
+  )
+}
+
+function Paused({ engine, match, keys }: { engine: Engine; match: Match; keys: KeyMap }) {
+  const text = () => waitingText(match.waiting)
+  usePulse(engine, text)
+  return (
+    <li>
+      En pausa <Key code={keys.pausa[0]} />
+      <small>{text()}</small>
+    </li>
   )
 }
 
@@ -231,7 +237,8 @@ function Speed({ engine, match }: { engine: Engine; match: Match }) {
         </button>
         {SPEEDS.map((speed) => (
           <label key={speed}>
-            <input type="radio" name="velocidad" aria-label={`Velocidad por ${speed}`} checked={match.speed === speed} onChange={() => engine.setSpeed(speed)} />
+            {/* Elegir una velocidad también quita la pausa, aunque sea la que ya había. */}
+            <input type="radio" name="velocidad" aria-label={`Velocidad por ${speed}`} checked={match.speed === speed} onChange={() => engine.setSpeed(speed)} onClick={() => engine.setPaused(false)} />
             <span>×{speed}</span>
           </label>
         ))}

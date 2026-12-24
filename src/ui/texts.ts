@@ -20,6 +20,12 @@ export function timeText(seconds: number): string {
   return [m ? part(m, 'minuto') : '', s || !m ? part(s, 'segundo') : ''].filter(Boolean).join(' y ')
 }
 
+/** Lo que se cuenta en pausa: las órdenes no se ven cumplirse hasta que sigue el tiempo, y sin decirlo parece que no se han dado. */
+export function waitingText(orders: number): string {
+  if (orders === 0) return 'Puedes mirar el mapa y dar órdenes: se cumplirán al seguir.'
+  return orders === 1 ? 'Una orden en espera: se cumplirá al seguir.' : `${orders} órdenes en espera: se cumplirán al seguir.`
+}
+
 const hour = new Intl.DateTimeFormat('es-ES', { hour: 'numeric', minute: '2-digit' })
 const day = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long' })
 const longDay = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })

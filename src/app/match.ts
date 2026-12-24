@@ -306,6 +306,11 @@ export class Match implements Stage {
     return this.simulation.queued
   }
 
+  /** De esas, las que ha dado quien juega. */
+  get waiting(): number {
+    return this.simulation.waiting(PLAYER)
+  }
+
   /** Veces que va el tiempo más rápido de lo normal; en pausa, ninguna. */
   get pace(): number {
     return this.paused || this.held ? 0 : this.speed
