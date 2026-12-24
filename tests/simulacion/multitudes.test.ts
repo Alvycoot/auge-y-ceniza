@@ -23,7 +23,8 @@ function restless(sim: Simulation): number {
   return sim.units.all.filter((id, i) => Math.hypot(position(sim, id).x - before[i]!.x, position(sim, id).y - before[i]!.y) > 0.02).length
 }
 
-describe('multitudes', () => {
+// En GitHub cada una puede tardar varios segundos.
+describe('multitudes', { timeout: 60_000 }, () => {
   // Un muro con un hueco de una casilla justo enfrente y un paso de seis más abajo.
   const twoWays = () => simulate(flatMap(64, [[30, 0, 32, 31], [30, 33, 32, 47], [30, 54, 32, 63]]))
   const inGap = (sim: Simulation) => sim.units.all.some((id) => Math.floor(position(sim, id).y) === 32 && Math.abs(position(sim, id).x - 31.5) < 1.5)
