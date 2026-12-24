@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react'
-import { ACTION_NAMES, assignKey, canAssign, defaultKeys, keyLabel, SECTIONS, SLOTS, type Action, type KeyMap } from '../app/keys.ts'
+import { ACTION_NAMES, assignKey, canAssign, clash, defaultKeys, keyLabel, SECTIONS, SLOTS, type Action, type KeyMap } from '../app/keys.ts'
 import { useLayoutMap } from './Key.tsx'
 
-const SECTION_NAMES: Record<(typeof SECTIONS)[number]['id'], string> = { camara: 'Cámara', elegir: 'Aldeanos y tropas', construir: 'Construir, con aldeanos elegidos', edificios: 'En el edificio elegido' }
+const SECTION_NAMES: Record<(typeof SECTIONS)[number]['id'], string> = {
+  camara: 'Cámara',
+  elegir: 'Aldeanos y tropas',
+  partida: 'Partida',
+  tropas: 'Con tropas elegidas',
+  construir: 'Con aldeanos elegidos: construir',
+  edificios: 'En el edificio elegido',
+}
 const MOUSE: [how: string, what: string][] = [
   ['Clic o recuadro', 'Elegir unidades; un clic, también un edificio'],
   ['Doble clic', 'Elegir a todas las de ese tipo que se vean'],
   ['Mayús + clic', 'Añadir o quitar; al construir, poner varios; al entrenar, cinco de una vez'],
-  ['Clic derecho', 'Mandar a ese punto, recoger, construir o llevar la carga. También en el minimapa'],
+  ['Clic derecho', 'Mandar a ese punto, recoger, construir, reparar o atacar. También en el minimapa'],
   ['Rueda', 'Acercar y alejar'],
   ['Ctrl + 1 a 9', 'Guardar lo elegido como grupo'],
   ['1 a 9', 'Elegir ese grupo; dos veces, además, ir a él'],
@@ -35,7 +42,7 @@ export function KeysPanel({ keys, onChange }: { keys: KeyMap; onChange(keys: Key
       // Escape sirve para arrepentirse, salvo en la acción que lo trae de fábrica.
       if (code === 'Escape' && !defaultKeys()[action].includes(code)) return setWaiting(null)
       if (!canAssign(code)) return setNote(`${label} no se puede usar: elige otra.`)
-      const owner = (Object.keys(keys) as Action[]).find((id) => id !== action && keys[id].includes(code))
+      const owner = (Object.keys(keys) as Action[]).find((id) => id !== action && keys[id].includes(code) && clash(id, action))
       setNote(owner ? `${label} era de «${ACTION_NAMES[owner]}». Ahora es de «${ACTION_NAMES[action]}».` : '')
       setWaiting(null)
       onChange(assignKey(keys, action, slot, code))

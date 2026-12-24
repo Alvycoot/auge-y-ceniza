@@ -1,8 +1,10 @@
 import { normalizeQuality, type Quality } from '../render/quality.ts'
+import { DIFFICULTIES, type Difficulty } from '../sim/ai/levels.ts'
 import { normalizeKeys, type KeyMap } from './keys.ts'
 
 const QUALITY_KEY = 'auge-y-ceniza/graficos'
 const KEYS_KEY = 'auge-y-ceniza/teclas'
+const DIFFICULTY_KEY = 'auge-y-ceniza/dificultad'
 
 /** Los ajustes se guardan en el navegador. Si está bloqueado, se juega igual con los de fábrica. */
 function load<T>(key: string, normalize: (raw: unknown) => T): T {
@@ -25,3 +27,5 @@ export const loadQuality = (): Quality => load(QUALITY_KEY, normalizeQuality)
 export const saveQuality = (quality: Quality) => save(QUALITY_KEY, quality)
 export const loadKeys = (): KeyMap => load(KEYS_KEY, normalizeKeys)
 export const saveKeys = (keys: KeyMap) => save(KEYS_KEY, keys)
+export const loadDifficulty = (): Difficulty => load(DIFFICULTY_KEY, (raw) => DIFFICULTIES.find((level) => level === raw) ?? 'normal')
+export const saveDifficulty = (difficulty: Difficulty) => save(DIFFICULTY_KEY, difficulty)

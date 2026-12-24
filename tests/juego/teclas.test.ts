@@ -1,13 +1,30 @@
 import { describe, expect, it } from 'vitest'
-import { ACTION_NAMES, actionOf, assignKey, canAssign, defaultKeys, keyLabel, normalizeKeys, SECTIONS, SLOTS, type Action } from '../../src/app/keys.ts'
+import { ACTION_NAMES, actionOf, assignKey, canAssign, clash, defaultKeys, keyLabel, normalizeKeys, SECTIONS, SLOTS, type Action, type KeyMap } from '../../src/app/keys.ts'
 
 const all = (keys: Record<string, string[]>) => Object.values(keys).flat()
+/** Parejas de acciones que llevan la misma tecla y se estorban. */
+function fights(keys: KeyMap): string[] {
+  const actions = Object.keys(keys) as Action[]
+  return actions.flatMap((a, k) => actions.slice(k + 1).flatMap((b) => (clash(a, b) && keys[a].some((code) => keys[b].includes(code)) ? [`${a} y ${b}`] : [])))
+}
 
 describe('teclas', () => {
-  it('las de fábrica no se repiten y todas se pueden usar', () => {
-    const codes = all(defaultKeys())
-    expect(new Set(codes).size).toBe(codes.length)
-    expect(codes.filter((code) => !canAssign(code))).toEqual([])
+  it('las de fábrica no se estorban y todas se pueden usar', () => {
+    expect(fights(defaultKeys())).toEqual([])
+    expect(all(defaultKeys()).filter((code) => !canAssign(code))).toEqual([])
+  })
+
+  it('una misma tecla puede hacer una cosa con tropas y otra con aldeanos o en un edificio', () => {
+    const keys = { ...defaultKeys(), atacar: ['KeyF'], cultivo: ['KeyF'], entrenar: ['KeyF'] }
+    expect(fights(keys)).toEqual([])
+    expect(actionOf(keys, 'KeyF', 'tropas')).toBe('atacar')
+    expect(actionOf(keys, 'KeyF', 'construir')).toBe('cultivo')
+    expect(actionOf(keys, 'KeyF', 'edificios')).toBe('entrenar')
+    expect(actionOf(keys, 'KeyX', 'edificios'), 'las que valen siempre no dependen de eso').toBe('parar')
+    // Al ponerle a otra la misma tecla, solo la pierde quien se estorbe con ella.
+    const next = assignKey(keys, 'cuartel', 0, 'KeyF')
+    expect([next.cuartel, next.cultivo, next.atacar, next.entrenar]).toEqual([['KeyF'], [], ['KeyF'], ['KeyF']])
+    expect(assignKey(keys, 'parar', 0, 'KeyF')).toMatchObject({ parar: ['KeyF'], cultivo: [], atacar: [], entrenar: [] })
   })
 
   it('todas las acciones tienen nombre y salen en el panel', () => {
@@ -19,7 +36,7 @@ describe('teclas', () => {
   it('encuentra la acción de cada tecla', () => {
     expect(actionOf(defaultKeys(), 'KeyX')).toBe('parar')
     expect(actionOf(defaultKeys(), 'ArrowUp')).toBe('arriba')
-    expect(actionOf(defaultKeys(), 'KeyP')).toBeNull()
+    expect(actionOf(defaultKeys(), 'KeyL')).toBeNull()
   })
 
   it('al cambiar una tecla se la quita a quien la tuviera', () => {
@@ -30,13 +47,13 @@ describe('teclas', () => {
   })
 
   it('puede añadir una segunda tecla y cambiar las dos de sitio, pero no pasar de dos', () => {
-    let keys = assignKey(defaultKeys(), 'parar', 1, 'KeyP')
-    expect(keys.parar).toEqual(['KeyX', 'KeyP'])
-    keys = assignKey(keys, 'parar', 0, 'KeyP')
-    expect(keys.parar).toEqual(['KeyP'])
+    let keys = assignKey(defaultKeys(), 'parar', 1, 'KeyL')
+    expect(keys.parar).toEqual(['KeyX', 'KeyL'])
+    keys = assignKey(keys, 'parar', 0, 'KeyL')
+    expect(keys.parar).toEqual(['KeyL'])
     for (const code of ['KeyB', 'KeyN', 'KeyM']) keys = assignKey(keys, 'parar', 1, code)
     expect(keys.parar).toHaveLength(SLOTS)
-    expect(keys.parar).toEqual(['KeyP', 'KeyM'])
+    expect(keys.parar).toEqual(['KeyL', 'KeyM'])
   })
 
   it('no deja usar los números de los grupos ni las teclas del sistema', () => {
@@ -58,10 +75,11 @@ describe('teclas', () => {
     expect(normalizeKeys({ parar: ['Digit1', 7, 'KeyP'] }).parar).toEqual(['KeyP'])
   })
 
-  it('ninguna tecla guardada vale para dos acciones a la vez', () => {
-    const keys = normalizeKeys({ parar: ['KeyW'], centrar: ['KeyW', 'KeyC'] } satisfies Partial<Record<Action, string[]>>)
-    const codes = all(keys)
-    expect(new Set(codes).size).toBe(codes.length)
+  it('ninguna tecla guardada vale para dos acciones que se estorben', () => {
+    const keys = normalizeKeys({ parar: ['KeyW'], centrar: ['KeyW', 'KeyC'], casa: ['KeyF'], atacar: ['KeyF'] } satisfies Partial<Record<Action, string[]>>)
+    expect(fights(keys)).toEqual([])
+    expect(keys.casa).toEqual(['KeyF'])
+    expect(keys.atacar).toEqual(['KeyF'])
   })
 
   it('los nombres de las teclas se entienden, y respetan la letra real del teclado', () => {

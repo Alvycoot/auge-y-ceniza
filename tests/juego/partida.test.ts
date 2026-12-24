@@ -10,7 +10,7 @@ import { worstOverlap } from '../simulacion/ayudas.ts'
 
 const map = generateMap(normalizeSettings({ semilla: 'pruebas', tipo: 'llanura', tamano: 'pequeno', jugadores: 3 }))
 /** Una partida normal, o con un ejército ya hecho si se dice de cuántos. */
-const start = (army?: number) => new Match(map, (grid) => new InstantPaths(grid), army)
+const start = (army?: number) => new Match(map, (grid) => new InstantPaths(grid), { army })
 const mine = (match: Match) => match.units.all.filter(match.isMine)
 /** Deja pasar unos segundos a un ritmo de fotogramas fijo. */
 function play(match: Match, seconds: number, fps = 60): void {
@@ -26,7 +26,7 @@ function closest({ nodes, home }: Match, kind: (typeof RESOURCES)[number]): numb
 /** Un sitio donde quepa un edificio, no muy lejos de la base. */
 function room(match: Match, type: Parameters<Match['build']>[0]): [number, number] {
   const { x, y } = match.base!
-  for (let r = 5; r < 20; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) if (match.economy.site(type, x + dx, y + dy).problem === null) return [x + dx, y + dy]
+  for (let r = 5; r < 20; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) if (match.economy.site(PLAYER, type, x + dx, y + dy).problem === null) return [x + dx, y + dy]
   throw new Error('No cabe en ningún sitio')
 }
 const texts = (match: Match) => match.messages.map(({ text }) => text)
@@ -41,15 +41,11 @@ class HeldPaths extends InstantPaths {
 }
 
 describe('principio de la partida', () => {
-  it('quien juega empieza con un centro urbano y unos aldeanos; los demás, con su guarnición', () => {
+  it('todos empiezan igual: un centro urbano y unos aldeanos', () => {
     const match = start()
     const { Unit } = match.units.data
-    expect(match.countTypes(mine(match))).toEqual([{ type: 'aldeano', count: START.aldeanos }])
-    expect([...match.buildings.all].map(({ type, player, done }) => [type, player, done])).toEqual([0, 1, 2].map((player) => ['centro', player, true]))
-    for (const player of [1, 2]) {
-      const guard = Object.fromEntries(match.countTypes(match.units.all.filter((id) => Unit.player[id] === player)).map(({ type, count }) => [type, count]))
-      expect(guard).toEqual(tropas.guarnicion)
-    }
+    expect([...match.economy.buildings.all].map(({ type, player, done }) => [type, player, done])).toEqual([0, 1, 2].map((player) => ['centro', player, true]))
+    for (const player of [0, 1, 2]) expect(match.countTypes(match.units.all.filter((id) => Unit.player[id] === player))).toEqual([{ type: 'aldeano', count: START.aldeanos }])
     expect(worstOverlap(match.simulation)).toBeLessThan(0.02)
     expect(match.me.stock).toEqual(Object.values(START.reserva))
   })
@@ -258,7 +254,7 @@ describe('edificios', () => {
 
   it('los edificios de otro bando solo se miran', () => {
     const match = start()
-    const other = [...match.buildings.all].find(({ player }) => player !== PLAYER)!
+    const other = [...match.economy.buildings.all].find(({ player }) => player !== PLAYER)!
     match.selection.setBuilding(other.id)
     expect(match.watching).toBe(true)
     match.trainHere(1)
@@ -267,6 +263,119 @@ describe('edificios', () => {
     play(match, 0.2)
     expect(other.queue).toEqual([])
     expect(other.rally).toBeNull()
-    expect(match.buildings.get(other.id)).toBe(other)
+    expect(match.economy.buildings.get(other.id)).toBe(other)
+  })
+})
+
+describe('combate', () => {
+  const { x: bx, y: by } = map.bases[0]!
+  /** Pone un grupo rival cerca de la base de quien juega. */
+  const visitors = (match: Match, count: number, dx = 0, dy = 9) => match.simulation.spawn(1, Array.from({ length: count }, () => 'soldado'), bx + dx, by + dy)
+
+  it('el clic derecho sobre un rival es atacarlo, y se señala como un ataque', () => {
+    const match = start(20)
+    const [foe] = visitors(match, 1, 0, 14)
+    play(match, 0.3)
+    match.selection.set(match.army)
+    expect(match.commands).toBe(true)
+    expect(match.isFoe({ kind: 'unit', id: foe! })).toBe(true)
+    match.command({ kind: 'unit', id: foe! }, 0, 0)
+    expect(match.goals).toMatchObject([{ foe: true }])
+    play(match, 0.2)
+    expect(match.army.every((id) => match.units.data.Fight.foe[id] === foe)).toBe(true)
+    play(match, 8)
+    expect(match.units.has(foe!)).toBe(false)
+  })
+
+  it('a un edificio rival se le ataca, y si ya no estaba se va a mirar', () => {
+    const match = start(20)
+    const target = [...match.economy.buildings.all].find(({ player }) => player === 1)!
+    match.selection.set(match.army)
+    match.lookout.open()
+    play(match, 0.2)
+    expect(match.isFoe({ kind: 'building', id: target.id })).toBe(true)
+    match.command({ kind: 'building', id: target.id }, 0, 0)
+    play(match, 0.2)
+    expect(match.army.every((id) => match.units.data.Fight.foe[id] === -target.id)).toBe(true)
+    match.simulation.economy.raze(target, -1)
+    match.command({ kind: 'building', id: target.id }, 0, 0)
+    play(match, 0.2)
+    expect(match.army.some((id) => match.units.data.Fight.foe[id] === -target.id)).toBe(false)
+  })
+
+  it('un ataque se avisa una vez y dice dónde; si se ve en pantalla, de las tropas no se dice nada', () => {
+    for (const seen of [false, true]) {
+      const match = start(12)
+      match.onScreen = () => seen
+      visitors(match, 12)
+      play(match, 3)
+      expect(match.alarms).toHaveLength(1)
+      expect(match.lastAlarm).toBe(match.alarms[0])
+      expect(Math.hypot(match.lastAlarm!.x - bx, match.lastAlarm!.y - by)).toBeLessThan(16)
+      const warnings = match.messages.filter(({ place }) => place)
+      expect(warnings.map(({ text }) => text)).toEqual(seen ? [] : ['Atacan a tus tropas'])
+      play(match, 40)
+      expect(match.alarms, 'acabada la pelea, se olvida').toHaveLength(0)
+    }
+  })
+
+  it('las que caen se sueltan, también de los grupos, aunque otra herede su número', () => {
+    const match = start(6)
+    const ids = match.army
+    match.selection.set(ids)
+    match.saveGroup(1)
+    visitors(match, 30)
+    play(match, 25)
+    expect(match.army).toHaveLength(0)
+    expect(match.selected).toEqual([])
+    expect(match.selection.group(1)).toEqual([])
+  })
+
+  it('en pausa no pasa el tiempo, pero las órdenes esperan', () => {
+    const match = start(5)
+    match.selection.set(match.army)
+    match.paused = true
+    match.move(48, 48)
+    play(match, 1)
+    expect(match.tick).toBe(0)
+    match.paused = false
+    play(match, 0.3)
+    expect(match.army.every((id) => match.units.isMoving(id))).toBe(true)
+  })
+
+  it('gana quien deja a los demás sin centro urbano, y pierde quien se queda sin el suyo', () => {
+    const raze = (match: Match, player: number, from: number) => {
+      const { buildings } = match.simulation.economy
+      match.simulation.economy.raze([...buildings.all].find((building) => building.player === player && building.type === 'centro')!, from)
+      play(match, 0.2)
+    }
+    const winner = start()
+    play(winner, 1)
+    raze(winner, 1, 0)
+    expect(winner.outcome).toBeNull()
+    expect(texts(winner)).toContain('El jugador 2 se ha quedado sin centro urbano y deja la partida')
+    raze(winner, 2, 0)
+    expect(winner.outcome).toBe('gana')
+    expect(winner.report.map(({ player }) => player)).toEqual([0, 1, 2])
+    const { seconds } = winner
+    play(winner, 3)
+    expect(winner.seconds, 'el reloj se para').toBe(seconds)
+
+    const loser = start()
+    raze(loser, 0, 1)
+    expect(loser.outcome).toBe('pierde')
+    expect(mine(loser)).toEqual([])
+    expect(loser.report[0]!.tally, 'retirarse no cuenta como bajas').toMatchObject({ lost: 0, ruined: 1 })
+    play(loser, 1)
+    expect(loser.tick, 'se puede seguir mirando').toBeGreaterThan(20)
+  })
+
+  it('con dificultad, los rivales juegan solos', () => {
+    const match = new Match(map, (grid) => new InstantPaths(grid), { difficulty: 'normal' })
+    expect(texts(match), 'se empieza diciendo cómo se gana').toEqual(['Derriba los centros urbanos de tus rivales y protege el tuyo'])
+    match.speed = 4
+    play(match, 20, 30)
+    expect(mine(match).every((id) => match.idle.includes(id)), 'los de quien juega esperan').toBe(true)
+    for (const player of [1, 2]) expect(match.economy.players[player]!.tally.trained).toBeGreaterThan(1)
   })
 })

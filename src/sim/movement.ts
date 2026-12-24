@@ -139,6 +139,8 @@ export class Movement {
     Post.calm[id] = Post.pressed[id] = 0
     Post.tries[id] = tries
     Post.loose[id] = loose
+    Post.firm[id] = 0
+    Moving.chase[id] = 0
     Moving.lane[id] = lane
     Moving.span[id] = span
     Moving.near[id] = near
@@ -155,8 +157,48 @@ export class Movement {
     if (route) this.routes.follow(route)
   }
 
+  /**
+   * Va detrás de algo que quizá se mueva. Se puede llamar en cada paso: cambia de destino
+   * sin volver a empezar, y solo pide otra ruta si la que lleva ya no sirve.
+   */
+  follow(id: number, x: number, y: number, pace: number): void {
+    const { Moving, Position, Post } = this.units.data
+    if (this.units.isMoving(id) && Moving.chase[id]) {
+      Post.x[id] = x
+      Post.y[id] = y
+      if (!Moving.direct[id]) return
+      Moving.aimX[id] = x
+      Moving.aimY[id] = y
+      return
+    }
+    const dx = x - Position.x[id]!
+    const dy = y - Position.y[id]!
+    const far = Math.sqrt(dx * dx + dy * dy)
+    const face = far > 0.01 ? { faceX: dx / far, faceY: dy / far } : { faceX: 0, faceY: 1 }
+    this.send(id, { x, y, ...face, pace, route: 0, group: 0, lane: 0.5, span: 0, near: 1.5, crowd: 1, loose: 0, tries: 0 })
+    Moving.chase[id] = 1
+  }
+
+  /** Se planta donde está para pelear, mirando hacia un lado. Mientras tanto no cede el sitio. */
+  hold(id: number, faceX: number, faceY: number): void {
+    const { Position, Post } = this.units.data
+    if (this.units.isMoving(id)) this.arrive(id)
+    Post.x[id] = Post.restX[id] = Position.x[id]!
+    Post.y[id] = Post.restY[id] = Position.y[id]!
+    Post.faceX[id] = faceX
+    Post.faceY[id] = faceY
+    Post.group[id] = Post.tries[id] = Post.calm[id] = Post.pressed[id] = 0
+    Post.loose[id] = Post.firm[id] = 1
+  }
+
+  /** Deja de estar plantada. */
+  relax(id: number): void {
+    this.units.data.Post.firm[id] = 0
+  }
+
   /** Si va de camino, se queda donde está, mirando hacia donde iba. */
   halt(id: number): void {
+    this.relax(id)
     if (!this.units.isMoving(id)) return
     const { Heading, Post } = this.units.data
     this.stayHere(id)
@@ -367,6 +409,7 @@ export class Movement {
     }
 
     const { corners, complete } = answer
+    if (Moving.chase[id] && this.drifted(id)) return this.askPath(id, tick)
     let k = Moving.corner[id]!
     while (k + 1 < corners.length && this.sees(x, y, corners[k + 1]!, reach)) k++
     Moving.corner[id] = k
@@ -385,6 +428,17 @@ export class Movement {
       Post.x[id] = Moving.aimX[id]!
       Post.y[id] = Moving.aimY[id]!
     }
+  }
+
+  /** ¿Se ha ido lo que persigue lejos del final de su ruta? De lejos importa menos que de cerca. */
+  private drifted(id: number): boolean {
+    const { Moving, Post } = this.units.data
+    const goal = this.routes.goalOf(Moving.route[id]!)
+    const { size } = this.grid
+    const dx = (goal % size) + 0.5 - Post.x[id]!
+    const dy = Math.floor(goal / size) + 0.5 - Post.y[id]!
+    const far = Math.sqrt(dx * dx + dy * dy)
+    return far > 1.5 && far > Moving.left[id]! * 0.3
   }
 
   /** Se ha empezado una obra con ella dentro: sale por el camino más corto. */
@@ -567,7 +621,8 @@ export class Movement {
       const facing = Heading.x[id]! * dx + Heading.y[id]! * dy
       wanted = Moving.pace[id]! * clamp(facing * 1.25, 0.12, 1)
       if (this.ford[this.cellAt(x, y)]) wanted *= FORD_PACE
-      if (Moving.direct[id]) wanted = Math.min(wanted, 0.35 + far * 3, far / DT)
+      // Quien persigue no frena: ya se parará cuando lo tenga a tiro.
+      if (Moving.direct[id]) wanted = Math.min(wanted, Moving.chase[id] ? wanted : 0.35 + far * 3, far / DT)
     }
     const speed = clamp(wanted, Speed.now[id]! - SLOW_DOWN, Speed.now[id]! + SPEED_UP)
     Speed.now[id] = speed
@@ -628,7 +683,9 @@ export class Movement {
         d = 1
       }
       let share = 0.5
-      if (moving[a] !== moving[b]) share = moving[a] ? 0.2 : 0.8
+      // Quien pelea aguanta el sitio. Un rival quieto tampoco se aparta como lo haría un compañero.
+      if (Post.firm[a] !== Post.firm[b]) share = Post.firm[a] ? 0.08 : 0.92
+      else if (moving[a] !== moving[b]) share = Unit.player[a] !== Unit.player[b] ? 0.5 : moving[a] ? 0.2 : 0.8
       else if (moving[a]) {
         const behind = Moving.left[a]! - Moving.left[b]!
         // En la boca de un paso, varias a la vez se encajan formando un arco. Lo deshace un orden estricto: la primera no cede nada.
@@ -744,6 +801,11 @@ export class Movement {
   /** Una quieta aguanta en su sitio. Si la han apartado bastante, vuelve andando en cuanto la dejan en paz. */
   private keepPost(id: number): void {
     const { Position, Post } = this.units.data
+    if (Post.firm[id]) {
+      Post.x[id] = Position.x[id]!
+      Post.y[id] = Position.y[id]!
+      return
+    }
     const dx = Post.x[id]! - Position.x[id]!
     const dy = Post.y[id]! - Position.y[id]!
     const far = Math.sqrt(dx * dx + dy * dy)

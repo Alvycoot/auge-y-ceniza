@@ -71,6 +71,12 @@ export class Routes {
     return this.routes.get(id)?.query.kind === 'path'
   }
 
+  /** Casilla a la que lleva, o -1. */
+  goalOf(id: number): number {
+    const query = this.routes.get(id)?.query
+    return query === undefined ? -1 : query.kind === 'path' ? query.to : query.goal
+  }
+
   follow(id: number): void {
     this.routes.get(id)!.users++
   }

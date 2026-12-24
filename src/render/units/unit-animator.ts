@@ -16,6 +16,16 @@ export interface Pose {
   mix: number
 }
 
+/** Algo que se hace en el sitio, en vez de andar o estar parada. */
+export interface Act {
+  /** Número de la animación. */
+  clip: number
+  /** Momento, de 0 a 1, si lo marca la partida; -1 si avanza por su cuenta. */
+  phase: number
+  /** Se hace aunque todavía se esté moviendo. */
+  urgent: boolean
+}
+
 /** Elige la animación de cada unidad por su velocidad y la hace avanzar según lo que anda. */
 export class UnitAnimator {
   private readonly speed = new Float32Array(MAX_UNITS)
@@ -33,14 +43,15 @@ export class UnitAnimator {
 
   /**
    * `clips` empieza por estar parada, sigue con las formas de andar, de la más lenta a la
-   * más rápida, y acaba con los trabajos. `speed` son las casillas por segundo que lleva
-   * de verdad y `work`, el trabajo que hace mientras no se mueve, o 0.
+   * más rápida, y acaba con lo que se hace en el sitio. `speed` son las casillas por segundo
+   * que lleva de verdad y `act`, lo que tiene que hacer mientras no se mueve.
    */
-  update(id: number, clips: readonly BakedClip[], speed: number, dt: number, out: Pose, work = 0): void {
+  update(id: number, clips: readonly BakedClip[], speed: number, dt: number, out: Pose, act: Act | null = null): void {
     this.speed[id]! += (speed - this.speed[id]!) * (1 - Math.exp(-9 * dt))
     const pace = this.speed[id]!
     const before = this.clip[id]!
-    const best = work > 0 && pace < SETTLED ? work : this.choose(clips, pace, before)
+    const acting = act !== null && (act.urgent || pace < SETTLED)
+    const best = acting ? act.clip : this.choose(clips, pace, before)
     if (best !== before) {
       this.oldClip[id] = before
       this.oldPhase[id] = this.phase[id]!
@@ -51,7 +62,7 @@ export class UnitAnimator {
     }
     const now = clips[this.clip[id]!]!
     const old = clips[this.oldClip[id]!]!
-    this.phase[id] = advance(now, this.phase[id]!, pace, dt)
+    this.phase[id] = acting && act.phase >= 0 ? act.phase : advance(now, this.phase[id]!, pace, dt)
     if (this.fade[id]! > 0) {
       this.fade[id] = Math.max(0, this.fade[id]! - dt / FADE)
       this.oldPhase[id] = advance(old, this.oldPhase[id]!, pace, dt)
@@ -78,5 +89,5 @@ export class UnitAnimator {
 
 function advance(clip: BakedClip, phase: number, pace: number, dt: number): number {
   const next = phase + (clip.stride > 0 ? (pace * dt) / clip.stride : dt / clip.seconds)
-  return next - Math.floor(next)
+  return clip.once ? Math.min(1, next) : next - Math.floor(next)
 }

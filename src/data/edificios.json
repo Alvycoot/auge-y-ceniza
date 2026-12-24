@@ -7,7 +7,9 @@
     "edad": 0,
     "coste": { "madera": 40 },
     "tiempo": 14,
-    "plazas": 6
+    "plazas": 6,
+    "vida": 380,
+    "vista": 5
   },
   "almacen": {
     "nombre": "Almacén",
@@ -17,7 +19,9 @@
     "edad": 0,
     "coste": { "madera": 70 },
     "tiempo": 16,
-    "guarda": ["madera", "oro", "piedra"]
+    "guarda": ["madera", "oro", "piedra"],
+    "vida": 380,
+    "vista": 6
   },
   "molino": {
     "nombre": "Molino",
@@ -27,7 +31,9 @@
     "edad": 0,
     "coste": { "madera": 70 },
     "tiempo": 16,
-    "guarda": ["comida"]
+    "guarda": ["comida"],
+    "vida": 380,
+    "vista": 6
   },
   "cultivo": {
     "nombre": "Cultivo",
@@ -37,7 +43,9 @@
     "edad": 0,
     "coste": { "madera": 50 },
     "tiempo": 9,
-    "cosecha": 0.5
+    "cosecha": 0.5,
+    "vida": 120,
+    "vista": 3
   },
   "cuartel": {
     "nombre": "Cuartel",
@@ -47,7 +55,9 @@
     "edad": 0,
     "coste": { "madera": 140 },
     "tiempo": 28,
-    "entrena": ["soldado"]
+    "entrena": ["soldado"],
+    "vida": 750,
+    "vista": 8
   },
   "galeria": {
     "nombre": "Galería de tiro",
@@ -57,7 +67,9 @@
     "edad": 1,
     "coste": { "madera": 150, "oro": 30 },
     "tiempo": 30,
-    "entrena": ["arquero"]
+    "entrena": ["arquero"],
+    "vida": 700,
+    "vista": 8
   },
   "establo": {
     "nombre": "Establo",
@@ -67,7 +79,9 @@
     "edad": 1,
     "coste": { "madera": 150, "piedra": 50 },
     "tiempo": 32,
-    "entrena": ["jinete"]
+    "entrena": ["jinete"],
+    "vida": 750,
+    "vista": 8
   },
   "taller": {
     "nombre": "Taller de asedio",
@@ -77,7 +91,21 @@
     "edad": 2,
     "coste": { "madera": 200, "piedra": 120 },
     "tiempo": 40,
-    "entrena": ["catapulta"]
+    "entrena": ["catapulta"],
+    "vida": 750,
+    "vista": 8
+  },
+  "torre": {
+    "nombre": "Torre",
+    "descripcion": "Dispara a los rivales que se acerquen y ve de lejos.",
+    "lado": 2,
+    "alto": 4.2,
+    "edad": 1,
+    "coste": { "madera": 50, "piedra": 125 },
+    "tiempo": 30,
+    "vida": 800,
+    "vista": 12,
+    "arma": { "tipo": "flecha", "dano": 7, "alcance": 8.5, "cadencia": 1.6, "vuelo": 13, "salva": 2, "ventaja": {} }
   },
   "centro": {
     "nombre": "Centro urbano",
@@ -90,6 +118,9 @@
     "plazas": 10,
     "guarda": ["comida", "madera", "oro", "piedra"],
     "entrena": ["aldeano"],
-    "avanza": true
+    "avanza": true,
+    "vida": 2600,
+    "vista": 11,
+    "arma": { "tipo": "flecha", "dano": 6, "alcance": 7.5, "cadencia": 2, "vuelo": 13, "salva": 4, "ventaja": {} }
   }
 }

@@ -1,9 +1,10 @@
+import type { Report } from '../events.ts'
 import type { Ground } from '../ground.ts'
 import type { GameMap } from '../map/types.ts'
 import type { Movement } from '../movement.ts'
 import { BUILT } from '../paths/walk-grid.ts'
 import { Task, UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../units.ts'
-import { Buildings, centerOf, type Building, type Rally } from './buildings.ts'
+import { Buildings, centerOf, isDamaged, type Building, type Rally } from './buildings.ts'
 import { Nodes } from './nodes.ts'
 import { checkSite, type Site } from './placement.ts'
 import { ADVANCE, AGES, AGE_COST, BUILDINGS, BUILDING_COST, BUILDING_TYPES, isWalkable, MAX_POPULATION, MAX_QUEUE, queueTicks, trains, UNIT_COST, VILLAGER, type BuildingType } from './rules.ts'
@@ -13,7 +14,7 @@ import { Workers } from './workers.ts'
 export type EconomyCommand =
   /** Recoger un recurso. */
   | { kind: 'gather'; player: number; units: number[]; node: number }
-  /** Trabajar en un edificio: levantarlo, cultivarlo o dejar en él la carga. */
+  /** Trabajar en un edificio: levantarlo, repararlo, cultivarlo o dejar en él la carga. */
   | { kind: 'work'; player: number; units: number[]; building: number }
   /** Empezar una obra con la esquina noroeste en esa casilla. Con `later`, quien ya esté en otra la acaba antes. */
   | { kind: 'build'; player: number; units: number[]; type: BuildingType; x: number; y: number; later: boolean }
@@ -24,14 +25,6 @@ export type EconomyCommand =
   /** Decidir adónde van las unidades que salgan de un edificio. */
   | { kind: 'rally'; player: number; building: number; x: number; y: number }
   | { kind: 'demolish'; player: number; building: number }
-
-/** Algo que merece la pena contar en pantalla. */
-export type GameEvent =
-  | { kind: 'built'; player: number; building: BuildingType; x: number; y: number }
-  | { kind: 'trained'; player: number; unit: UnitType; x: number; y: number }
-  | { kind: 'aged'; player: number; age: number }
-  /** Falta sitio para lo que hay en cola. */
-  | { kind: 'full'; player: number }
 
 /** Por qué no se puede pedir algo. */
 export type Refusal = 'edad' | 'recursos' | 'cola' | 'ya'
@@ -44,8 +37,6 @@ export class Economy {
   readonly nodes: Nodes
   readonly buildings: Buildings
   readonly players: Player[]
-  /** Lo ocurrido en el último paso. */
-  events: GameEvent[] = []
   private readonly map: GameMap
   private readonly units: Units
   private readonly ground: Ground
@@ -53,27 +44,37 @@ export class Economy {
   /** Manda a unas unidades a un punto, cada una a su hueco. */
   private readonly march: (ids: number[], x: number, y: number) => void
   private readonly onClosed: () => void
+  /** ¿Ha visto un bando alguna vez todo ese terreno? */
+  private readonly explored: (player: number, x: number, y: number, side: number) => boolean
+  private readonly report: Report
 
   constructor(
     map: GameMap,
     { units, movement, ground }: { units: Units; movement: Movement; ground: Ground },
-    { march, onClosed }: { march(ids: number[], x: number, y: number): void; onClosed(): void },
+    { march, onClosed, explored, report }: { march(ids: number[], x: number, y: number): void; onClosed(): void; explored(player: number, x: number, y: number, side: number): boolean; report: Report },
   ) {
     this.map = map
     this.units = units
     this.ground = ground
     this.march = march
     this.onClosed = onClosed
+    this.explored = explored
+    this.report = report
     this.nodes = new Nodes(map)
     this.buildings = new Buildings(map.size)
     this.players = map.bases.map(createPlayer)
-    this.workers = new Workers({ units, movement, ground, nodes: this.nodes, buildings: this.buildings, players: this.players }, { onStart: (site) => this.raise(site), onBuilt: (building) => this.finish(building) })
+    this.workers = new Workers({ units, movement, ground, nodes: this.nodes, buildings: this.buildings, players: this.players }, {
+      onStart: (site) => this.raise(site),
+      onBuilt: (building) => this.finish(building),
+      report,
+    })
   }
 
   // --- Consultas: sirven también a los paneles, para avisar antes de dar la orden ---
 
-  site(type: BuildingType, x: number, y: number): Site {
-    return checkSite(this.map, this.ground, this.buildings, type, x, y)
+  site(player: number, type: BuildingType, x: number, y: number): Site {
+    const site = checkSite(this.map, this.ground, this.buildings, type, x, y)
+    return site.problem !== 'fuera' && !this.explored(player, x, y, BUILDINGS[type].lado) ? { problem: 'oculto' } : site
   }
 
   /** Por qué no se puede construir algo, sin mirar todavía dónde. */
@@ -104,7 +105,9 @@ export class Economy {
     const building = this.buildings.add(type, player, x, y)
     this.raise(building)
     building.work = building.effort
+    building.health = building.strength
     building.done = true
+    if (BUILDINGS[type].avanza) this.players[player]!.seated = true
     this.countPeople()
     return building
   }
@@ -128,9 +131,15 @@ export class Economy {
     else building.rally = this.rallyAt(player, command.x, command.y)
   }
 
-  /** Olvida el trabajo de una unidad: recibe otra orden o desaparece. */
+  /** Olvida el trabajo de una unidad que recibe otra orden. */
   dismiss(id: number): void {
     if (this.units.data.Job.task[id]) this.workers.dismiss(id)
+  }
+
+  /** Olvida a una unidad que ya no está. Su número se reutiliza: no puede quedar encargada de nada. */
+  forget(id: number): void {
+    this.dismiss(id)
+    for (const building of this.buildings.all) if (building.crew.includes(id)) building.crew = building.crew.filter((other) => other !== id)
   }
 
   private gather(ids: number[], node: number): void {
@@ -145,7 +154,7 @@ export class Economy {
     const { villagers, others } = this.split(ids)
     const mine = building.player === this.units.data.Unit.player[ids[0]!]
     let spare = villagers
-    if (mine && !building.done) spare = this.workers.build(villagers, building)
+    if (mine && (!building.done || isDamaged(building))) spare = this.workers.build(villagers, building)
     else if (mine && isWalkable(building.type)) spare = this.workers.farm(villagers, building)
     else if (mine) spare = this.workers.deliver(villagers, building)
     const { x, y } = centerOf(building)
@@ -162,7 +171,7 @@ export class Economy {
     if (this.refusesBuilding(player, type)) return
     const { villagers } = this.split(ids)
     if (villagers.length === 0) return
-    const site = this.site(type, x, y)
+    const site = this.site(player, type, x, y)
     if (site.problem !== null) return
     pay(this.players[player]!, BUILDING_COST[type])
     const building = this.buildings.add(type, player, x, y, site.pockets)
@@ -205,10 +214,21 @@ export class Economy {
     return { x, y, node: this.nodes.find(cell), building: target?.player === player ? target.id : 0 }
   }
 
-  /** Derriba un edificio. De una obra se recupera lo que aún no se había gastado. */
+  /** Derriba un edificio propio. De una obra se recupera lo que aún no se había gastado. */
   private demolish(building: Building): void {
-    while (building.queue.length) this.cancel(building, building.queue.length - 1)
     if (!building.done) refund(this.players[building.player]!, BUILDING_COST[building.type], 1 - building.work / building.effort)
+    this.raze(building, -1)
+  }
+
+  /** Cae un edificio. Lo que tuviera en cola se devuelve. `from` es quien lo derriba, o -1. */
+  raze(building: Building, from: number): void {
+    const { id, type, player, done } = building
+    while (building.queue.length) this.cancel(building, building.queue.length - 1)
+    if (from >= 0 && done) {
+      this.players[player]!.tally.ruined++
+      this.players[from]!.tally.razed++
+    }
+    this.report({ kind: 'razed', player, from, building: id, type, ...centerOf(building), done })
     this.buildings.remove(building)
     if (building.solid && !isWalkable(building.type)) this.ground.change(this.buildings.cells(building), 0)
     this.countPeople()
@@ -217,7 +237,6 @@ export class Economy {
   // --- Cada paso ---
 
   step(tick: number): void {
-    this.events = []
     this.countPeople()
     this.workers.step(tick)
     for (const building of this.buildings.all) if (building.queue.length) this.produce(building)
@@ -246,7 +265,7 @@ export class Economy {
         const { plazas } = UNIT_STATS[item]!
         if (mine.population + plazas > mine.room) {
           // Un aviso cada diez segundos mientras no haya sitio.
-          if (building.spent++ % 200 === 0) this.events.push({ kind: 'full', player: building.player })
+          if (building.spent++ % 200 === 0) this.report({ kind: 'full', player: building.player })
           return
         }
         mine.population += plazas
@@ -258,7 +277,7 @@ export class Economy {
     if (item === ADVANCE) {
       mine.age++
       mine.advancing = false
-      this.events.push({ kind: 'aged', player: building.player, age: mine.age })
+      this.report({ kind: 'aged', player: building.player, age: mine.age })
     } else if (!this.release(building, item)) return
     building.queue.shift()
     building.spent = 0
@@ -291,7 +310,8 @@ export class Economy {
     const far = Math.sqrt((px - x) * (px - x) + (py - y) * (py - y))
     const type = UNIT_TYPES[unit]!
     const id = this.units.add(type, building.player, px, py, (px - x) / far, (py - y) / far)
-    this.events.push({ kind: 'trained', player: building.player, unit: type, x: px, y: py })
+    this.players[building.player]!.tally.trained++
+    this.report({ kind: 'trained', player: building.player, unit: type, x: px, y: py })
     const target = goal.building ? this.buildings.get(goal.building) : undefined
     if (unit === VILLAGER && goal.node >= 0) {
       // Si ya se agotó, busca otro cerca.
@@ -322,11 +342,13 @@ export class Economy {
   }
 
   private finish(building: Building): void {
+    const { type, player } = building
     building.done = true
     this.buildings.version++
+    this.players[player]!.tally.built++
+    if (BUILDINGS[type].avanza) this.players[player]!.seated = true
     this.countPeople()
-    const { x, y } = centerOf(building)
-    this.events.push({ kind: 'built', player: building.player, building: building.type, x, y })
+    this.report({ kind: 'built', player, building: type, ...centerOf(building) })
   }
 
   private split(ids: readonly number[]): { villagers: number[]; others: number[] } {
@@ -337,7 +359,7 @@ export class Economy {
   /** Números que resumen el estado, para comparar dos partidas. */
   *summary(): Iterable<number> {
     for (const { stock, age, advancing } of this.players) yield* [...stock, age, advancing ? 1 : 0]
-    for (const { id, type, player, x, y, work, done, solid, queue, spent, farmer } of this.buildings.all) yield* [id, BUILDING_TYPES.indexOf(type), player, x, y, work, done ? 1 : 0, solid ? 1 : 0, spent, farmer, ...queue]
+    for (const { id, type, player, x, y, work, health, patch, rest, done, solid, queue, spent, farmer } of this.buildings.all) yield* [id, BUILDING_TYPES.indexOf(type), player, x, y, work, health, patch, rest, done ? 1 : 0, solid ? 1 : 0, spent, farmer, ...queue]
     for (const node of this.nodes.gone) yield node
     const { task, target, busy, kind, load, work } = this.units.data.Job
     for (const id of this.units.all) if (task[id] || load[id]) yield* [id, task[id]!, target[id]!, busy[id]!, kind[id]!, load[id]!, work[id]!]

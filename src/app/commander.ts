@@ -1,10 +1,12 @@
 import recursos from '../data/recursos.json' with { type: 'json' }
 import type { Ghost } from '../render/buildings/building-view.ts'
 import type { View } from '../render/view.ts'
+import { isDamaged } from '../sim/economy/buildings.ts'
 import { BUILDINGS, type BuildingType } from '../sim/economy/rules.ts'
 import { RESOURCES } from '../sim/map/types.ts'
+import { UNIT_STATS } from '../sim/units.ts'
 import { isTyping } from './controls.ts'
-import { actionOf, defaultKeys, type KeyMap } from './keys.ts'
+import { actionOf, defaultKeys, type KeyMap, type Section } from './keys.ts'
 import { PLAYER, type Match, type Target } from './match.ts'
 import { SITE_TEXT } from './messages.ts'
 import { hitBuilding, hitNode, hitUnit, nearest, unitAt, unitsIn, type Hit, type Rect } from './picking.ts'
@@ -56,10 +58,13 @@ export class Commander {
   onBox: (rect: Rect | null) => void = () => {}
   /** Avisa de lo que hay que escribir junto al cursor. */
   onHint: (hint: Hint | null) => void = () => {}
-  /** Avisa cuando se empieza o se deja de colocar un edificio. */
-  onPlacing: () => void = () => {}
+  /** Pide parar o seguir la partida. */
+  onPause: () => void = () => {}
   /** El edificio que se está colocando. */
   placing: BuildingType | null = null
+  /** ¿El siguiente clic dice hacia dónde avanzar atacando? */
+  aiming = false
+  private readonly modeListeners = new Set<() => void>()
   private drag: Drag | null = null
   /** Última posición del cursor sobre el mapa. */
   private pointer: Pointer | null = null
@@ -90,6 +95,7 @@ export class Commander {
     if (enabled) return
     this.endDrag()
     this.place(null)
+    this.aim(false)
     this.leave()
   }
 
@@ -113,10 +119,12 @@ export class Commander {
     const { clientX: x, clientY: y } = event
     if (event.button === 0) {
       if (this.placing) return this.putDown(event)
+      if (this.aiming) return this.strike(event)
       this.drag = { x, y, ground: this.spotAt(event), atX: x, atY: y, add: event.shiftKey, open: false }
       this.canvas.setPointerCapture(event.pointerId)
     } else if (event.button === 2) {
       if (this.placing) return this.place(null)
+      if (this.aiming) return this.aim(false)
       // Soltar el recuadro a medias con el botón derecho es arrepentirse, no mandar.
       if (this.drag?.open) return this.endDrag()
       const spot = this.spotAt(event)
@@ -152,6 +160,7 @@ export class Commander {
     const { match, pointer } = this
     if (!match) return
     if (this.placing && match.builders.length === 0) this.place(null)
+    if (this.aiming && !match.commands) this.aim(false)
     if (!pointer) return
     if (this.placing) return this.moveGhost(match, pointer, this.placing)
     const now = performance.now()
@@ -188,7 +197,7 @@ export class Commander {
     const inSight = (hit: Hit | null) => (hit && building && building.depth < hit.depth && hit.gap >= building.gap ? null : (hit?.id ?? null))
     // Primero las propias: en una pelea es a quien se quiere dar órdenes.
     const mine = inSight(hitUnit(match.units, shown, project, x, y, match.isMine))
-    const other = mine ?? inSight(hitUnit(match.units, shown, project, x, y))
+    const other = mine ?? inSight(hitUnit(match.units, shown, project, x, y, match.shows))
     const type = mine === null ? -1 : match.units.data.Unit.type[mine]!
     const now = performance.now()
     const again = type >= 0 && type === this.lastClick.type && now - this.lastClick.time < DOUBLE
@@ -212,39 +221,89 @@ export class Commander {
     return hitBuilding(buildings.all, this.view.floorOf, this.view.projector(), clientX, clientY)
   }
 
-  /** El edificio o el recurso que hay en un punto: a lo que se puede mandar a trabajar. */
+  /** Lo que hay en un punto y puede recibir una orden: un rival, un edificio o un recurso. */
   private targetAt(at: Pointer, spot: Spot): Target | null {
     const { match, view } = this
     const land = view.landscape
     if (!match || !land) return null
     const { nodes } = match.economy
+    const project = view.projector()
+    const foe = hitUnit(match.units, view.units.shown, project, at.clientX, at.clientY, (id) => !match.isMine(id) && match.shows(id))
     const building = this.buildingAt(match, at)
-    const node = hitNode(nodes, match.simulation.map.size, land.heightAt, view.projector(), at.clientX, at.clientY, spot)
-    const best = nearest(building, node)
-    return best && { kind: best === building ? 'building' : 'node', id: best.id }
+    const node = hitNode(nodes, match.simulation.map.size, land.heightAt, project, at.clientX, at.clientY, spot)
+    const best = nearest(foe, nearest(building, node))
+    return best && { kind: best === foe ? 'unit' : best === building ? 'building' : 'node', id: best.id }
   }
 
   /** Señala lo que hay bajo el cursor y dice qué es. */
   private look(match: Match, at: Pointer): void {
     const spot = this.spotAt(at)
     const target = spot && this.targetAt(at, spot)
+    const attacks = target !== null && match.commands && match.isFoe(target)
     match.hover = null
     let text = ''
-    if (target?.kind === 'node') {
+    if (target?.kind === 'unit') {
+      const { shown } = this.view.units
+      const { Unit } = match.units.data
+      text = `${UNIT_STATS[Unit.type[target.id]!]!.nombre} rival`
+      if (attacks) match.hover = { x: shown.x[target.id]!, z: shown.z[target.id]!, radius: Unit.radius[target.id]! * 1.35, foe: true }
+    } else if (target?.kind === 'node') {
       const { nodes } = match.economy
       const kind = nodes.kind[target.id]!
       const { fuente, nombre } = recursos.tipos[RESOURCES[kind]!]
       text = `${fuente}: quedan ${nodes.left[target.id]!} de ${nombre.toLowerCase()}`
       if (match.builders.length > 0) match.hover = { x: nodes.x[target.id]! + 0.5, z: nodes.y[target.id]! + 0.5, radius: 0.72 }
     } else if (target?.kind === 'building') {
-      const { type, player, done, work, effort } = match.buildings.get(target.id)!
+      const building = match.lookout.building(target.id)!
+      const { type, player, done, work, effort, health, strength, x, y, side } = building
       text = BUILDINGS[type].nombre
+      if (player !== PLAYER) text += ' rival'
       if (!done) text += `, en obras: ${Math.floor((work / effort) * 100)} %`
-      if (player !== PLAYER) text += ' de otro bando'
+      else if (isDamaged(building)) {
+        text += `: le queda el ${Math.ceil((health / strength) * 100)} % de vida`
+        if (player === PLAYER && match.builders.length > 0) text += '. Clic derecho para reparar'
+      }
+      if (attacks) match.hover = { x, z: y, radius: side / 2, side, foe: true }
     }
-    const clickable = target?.kind === 'building' || match.hover !== null || unitAt(match.units, this.view.units.shown, this.view.projector(), at.clientX, at.clientY) !== null
-    this.canvas.style.cursor = clickable ? 'pointer' : ''
+    const clickable = target?.kind === 'building' || match.hover !== null || unitAt(match.units, this.view.units.shown, this.view.projector(), at.clientX, at.clientY, match.shows) !== null
+    this.canvas.style.cursor = attacks || this.aiming ? 'crosshair' : clickable ? 'pointer' : ''
     this.onHint(text && !this.drag?.open ? { text, x: at.clientX, y: at.clientY, bad: false } : null)
+  }
+
+  /** Avisa cuando cambia lo que hará el siguiente clic: colocar un edificio o señalar adónde atacar. */
+  onMode(listener: () => void): () => void {
+    this.modeListeners.add(listener)
+    return () => this.modeListeners.delete(listener)
+  }
+
+  private modeChanged(): void {
+    for (const listener of this.modeListeners) listener()
+  }
+
+  // --- Avanzar atacando ---
+
+  /** El siguiente clic dirá hacia dónde avanzar atacando, o lo deja. */
+  aim(on: boolean): void {
+    const next = on && this.match !== null && this.match.commands
+    if (next === this.aiming) return
+    this.place(null)
+    this.aiming = next
+    this.canvas.style.cursor = next ? 'crosshair' : ''
+    this.modeChanged()
+  }
+
+  /** Avanza atacando hacia un sitio del mapa. Con `more` se puede señalar otro después. */
+  strikeAt(target: Target | null, x: number, y: number, more = false): void {
+    const { match } = this
+    if (!match) return
+    if (target && match.isFoe(target)) match.attack(target)
+    else match.assault(x, y)
+    if (!more) this.aim(false)
+  }
+
+  private strike(event: PointerEvent): void {
+    const spot = this.spotAt(event)
+    if (spot) this.strikeAt(this.targetAt(event, spot), spot.x, spot.z, event.shiftKey)
   }
 
   // --- Colocar edificios ---
@@ -253,12 +312,13 @@ export class Commander {
   place(type: BuildingType | null): void {
     const next = type && this.match?.canPlace(type) ? type : null
     if (next === this.placing) return
+    if (next) this.aim(false)
     this.placing = next
     this.checked.key = ''
     if (this.match) this.match.ghost = this.match.hover = null
     this.canvas.style.cursor = ''
     this.onHint(null)
-    this.onPlacing()
+    this.modeChanged()
   }
 
   private cornerAt(at: Pointer, type: BuildingType): { x: number; y: number } | null {
@@ -275,7 +335,7 @@ export class Commander {
     const key = `${type},${x},${y}`
     if (key !== this.checked.key || now - this.checked.time > RECHECK) {
       this.checked = { key, time: now }
-      const site = match.economy.site(type, x, y)
+      const site = match.economy.site(PLAYER, type, x, y)
       const { size } = match.simulation.map
       const taken = new Set(site.problem === 'ocupado' ? site.taken : [])
       const cells: { x: number; y: number; allowed: boolean }[] = []
@@ -311,9 +371,12 @@ export class Commander {
     if (event.ctrlKey) return
     // En un botón con el foco, la barra espaciadora es para pulsarlo.
     if (event.target instanceof HTMLButtonElement && event.code === 'Space') return
-    const action = actionOf(this.keys, event.code)
+    const action = actionOf(this.keys, event.code, this.section(match))
     if (action === null) return
     if (action === 'parar') match.stop()
+    else if (action === 'atacar') this.aim(!this.aiming)
+    else if (action === 'pausa') this.onPause()
+    else if (action === 'alarma') this.goToAlarm()
     else if (action === 'soltar') this.release(match)
     else if (action === 'ejercito') match.selection.set(match.army)
     else if (action === 'centrar') this.centerOnChosen(match)
@@ -326,14 +389,21 @@ export class Commander {
     event.preventDefault()
   }
 
+  /** De qué son las teclas que valen para varias cosas, según lo que haya elegido. */
+  private section(match: Match): Section {
+    if (match.chosen) return 'edificios'
+    return match.builders.length === 0 && match.commands ? 'tropas' : 'construir'
+  }
+
   private startBuilding(match: Match, type: BuildingType): void {
     if (match.builders.length === 0) match.say('Elige antes a los aldeanos que van a construir', 'mal')
     else this.place(type)
   }
 
-  /** Primero se deja lo que se estuviera colocando y luego lo elegido. */
+  /** Primero se deja lo que se estuviera colocando o señalando y luego lo elegido. */
   private release(match: Match): void {
     if (this.placing) this.place(null)
+    else if (this.aiming) this.aim(false)
     else match.selection.set([])
   }
 
@@ -366,6 +436,15 @@ export class Commander {
   private centerOnChosen({ chosen, selected }: Match): void {
     if (chosen) this.view.rig?.lookAt(chosen.x + chosen.side / 2, chosen.y + chosen.side / 2)
     else this.centerOn(selected)
+  }
+
+  /** Va al sitio del último ataque que se ha sufrido. */
+  goToAlarm(): void {
+    const { match } = this
+    if (!match) return
+    const { lastAlarm } = match
+    if (lastAlarm) this.view.rig?.lookAt(lastAlarm.x, lastAlarm.y)
+    else match.say('Nadie te está atacando', 'bien')
   }
 
   /** Va al centro urbano y lo elige. */

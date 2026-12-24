@@ -69,7 +69,12 @@ export class Selection {
     return true
   }
 
-  /** Olvida a las unidades que ya no existen. */
+  /** Olvida a las que han caído. Sus números los puede llevar enseguida otra unidad. */
+  drop(gone: ReadonlySet<number>): void {
+    this.prune((id) => !gone.has(id))
+  }
+
+  /** Se queda solo con las que cumplan algo, también en los grupos. */
   prune(exists: (id: number) => boolean): void {
     const next = new Set([...this.chosen].filter(exists))
     let lost = next.size !== this.chosen.size

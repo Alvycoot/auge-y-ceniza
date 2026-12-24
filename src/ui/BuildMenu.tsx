@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from 'react'
 import type { Engine } from '../app/engine.ts'
 import type { KeyMap } from '../app/keys.ts'
 import { PLAYER, type Match } from '../app/match.ts'
@@ -7,21 +6,14 @@ import { BUILDING_COST, BUILDING_TYPES, BUILDINGS } from '../sim/economy/rules.t
 import { Cost, NeedsAge } from './Cost.tsx'
 import { BuildingIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
-import { usePulse } from './use-match.ts'
+import { useClickMode, usePulse } from './use-match.ts'
 
 /** Los edificios que pueden levantar los aldeanos elegidos. */
 export function BuildMenu({ engine, match, keys }: { engine: Engine; match: Match; keys: KeyMap }) {
   const { me } = match
   usePulse(engine, () => [...me.stock, me.age].join())
-  const placing = useSyncExternalStore(
-    (listener) => {
-      engine.commander.onPlacing = listener
-      return () => {
-        engine.commander.onPlacing = () => {}
-      }
-    },
-    () => engine.commander.placing,
-  )
+  const mode = useClickMode(engine)
+  const placing = mode === 'atacar' ? null : mode
   return (
     <div className="construir">
       <ul aria-label="Construir">

@@ -4,5 +4,7 @@
   "poblacionMaxima": 200,
   "cola": 10,
   "carga": 10,
-  "velocidades": [1, 2, 4]
+  "velocidades": [1, 2, 4],
+  "muros": { "filo": 5, "flecha": 20, "piedra": 0 },
+  "reparar": { "coste": 0.5, "ritmo": 1.5 }
 }

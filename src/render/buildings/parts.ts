@@ -1,7 +1,7 @@
 import { Vector3, type BufferGeometry } from 'three/webgpu'
 import { createRng } from '../../sim/random.ts'
 import { Shape, solid, tinted, type Shade } from '../shape.ts'
-import { CLOTH, DARK_WOOD, GOLD, PLANK, STONE, WOOD } from '../tones.ts'
+import { CLOTH, DARK_STONE, DARK_WOOD, GOLD, PLANK, STONE, WOOD } from '../tones.ts'
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
@@ -54,11 +54,42 @@ function plot(side: number): BufferGeometry {
     s.quad(v(p.x + 0.04, 0.4, p.z), v(p.x + 0.36, 0.45, p.z + 0.02), v(p.x + 0.36, 0.57, p.z + 0.02), v(p.x + 0.04, 0.6, p.z), CLOTH)
     s.quad(v(p.x + 0.04, 0.6, p.z), v(p.x + 0.36, 0.57, p.z + 0.02), v(p.x + 0.36, 0.45, p.z + 0.02), v(p.x + 0.04, 0.4, p.z), CLOTH, () => 0.85)
   })
+  // En los solares pequeños, los montones se arriman.
+  const tight = Math.min(1, half / 1.3)
   for (let k = 0; k < 7; k++) {
     const row = k < 4 ? 0 : 1
-    s.box(v(-0.5 + (k % 4) * 0.16 + row * 0.08, 0.07 + row * 0.13, -0.1), v(0.14, 0.12, 1.15), k % 2 ? PLANK : WOOD, 0.06)
+    s.box(v((-0.5 + (k % 4) * 0.16 + row * 0.08) * tight, 0.07 + row * 0.13, -0.1), v(0.14 * tight, 0.12, 1.15 * tight), k % 2 ? PLANK : WOOD, 0.06)
   }
-  for (const [x, y, z, turn] of [[0.55, 0.12, -0.25, 0.1], [0.62, 0.12, 0.2, -0.2], [0.98, 0.12, 0.02, 0.4], [0.6, 0.35, 0, 0.3]] as const) s.box(v(x, y, z), v(0.42, 0.24, 0.32), STONE, turn, 0.96)
+  for (const [x, y, z, turn] of [[0.55, 0.12, -0.25, 0.1], [0.62, 0.12, 0.2, -0.2], [0.98, 0.12, 0.02, 0.4], [0.6, 0.35, 0, 0.3]] as const) s.box(v(x * tight, y, z), v(0.42 * tight, 0.24, 0.32), STONE, turn, 0.96)
+  return s.build()
+}
+
+/** Lo que queda de un edificio: sillares, vigas y tablas del tejado, más altos hacia el centro. */
+function rubble(side: number): BufferGeometry {
+  const s = new Shape()
+  const rng = createRng(`escombros-${side}`)
+  const half = side / 2 - 0.25
+  const spot = () => {
+    const a = rng.range(0, Math.PI * 2)
+    const r = Math.sqrt(rng.next())
+    return v(Math.cos(a) * r * half, (1 - r) * side * 0.13, Math.sin(a) * r * half)
+  }
+  for (let k = 0; k < side * side * 3; k++) {
+    const p = spot()
+    const size = rng.range(0.16, 0.42)
+    s.box(v(p.x, p.y + size * 0.25, p.z), v(size * rng.range(0.9, 1.5), size * rng.range(0.6, 0.9), size), rng.next() < 0.45 ? DARK_STONE : STONE, rng.range(0, 3), rng.range(0.75, 1), () => rng.range(0.85, 1.08))
+  }
+  for (let k = 0; k < side * 3; k++) {
+    const p = spot()
+    const a = rng.range(0, Math.PI * 2)
+    const long = rng.range(0.35, 0.75)
+    const dip = v(Math.cos(a) * long, rng.range(0.08, 0.5), Math.sin(a) * long)
+    s.tube(p.clone().sub(dip).setY(Math.max(-0.05, p.y - dip.y * 0.4)), p.clone().add(dip), 0.06, 0.055, 4, k % 3 ? WOOD : DARK_WOOD)
+  }
+  for (let k = 0; k < side * 2; k++) {
+    const p = spot()
+    s.box(v(p.x, p.y + 0.2, p.z), v(rng.range(0.3, 0.7), 0.05, rng.range(0.16, 0.26)), k % 2 ? CLOTH : PLANK, rng.range(0, 3), 1, () => 0.8)
+  }
   return s.build()
 }
 
@@ -134,10 +165,14 @@ function flame(): BufferGeometry {
   return s.build()
 }
 
+/** Lados que puede tener un edificio, en casillas. */
+const SIDES = [2, 3, 4, 5]
+
 /** Todo lo que se dibuja alrededor de los edificios y no viene en su archivo. */
 export const createParts = () => ({
-  scaffolds: new Map([3, 4, 5].map((side) => [side, scaffold(side)])),
-  plots: new Map([3, 4, 5].map((side) => [side, plot(side)])),
+  scaffolds: new Map(SIDES.map((side) => [side, scaffold(side)])),
+  plots: new Map(SIDES.map((side) => [side, plot(side)])),
+  rubbles: new Map(SIDES.map((side) => [side, rubble(side)])),
   furrow: furrow(),
   markers: markers(3),
   flag: rallyFlag(),

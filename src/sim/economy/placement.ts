@@ -4,10 +4,10 @@ import type { Buildings } from './buildings.ts'
 import { BUILDINGS, isWalkable, type BuildingType } from './rules.ts'
 
 /**
- * Por qué no se puede construir en un sitio: se sale del mapa, hay algo, queda pegado a
- * otro edificio, el suelo está muy inclinado o cerraría el paso.
+ * Por qué no se puede construir en un sitio: se sale del mapa, no se ha explorado, hay algo,
+ * queda pegado a otro edificio, el suelo está muy inclinado o cerraría el paso.
  */
-export type SiteProblem = 'fuera' | 'ocupado' | 'pegado' | 'inclinado' | 'paso'
+export type SiteProblem = 'fuera' | 'oculto' | 'ocupado' | 'pegado' | 'inclinado' | 'paso'
 /** `taken` son las casillas que estorban, y `pockets`, los huecos sin salida que dejaría y que se cierran con él. */
 export type Site = { problem: 'ocupado'; taken: number[] } | { problem: Exclude<SiteProblem, 'ocupado'> } | { problem: null; pockets: number[] }
 

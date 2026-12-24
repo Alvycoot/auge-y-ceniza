@@ -10,7 +10,13 @@
     "edad": 0,
     "coste": { "comida": 50 },
     "tiempo": 14,
-    "plazas": 1
+    "plazas": 1,
+    "descripcion": "Recoge recursos, construye y repara. No sabe pelear.",
+    "clase": "civil",
+    "vida": 32,
+    "vista": 7,
+    "defensa": { "filo": 0, "flecha": 0, "piedra": 0 },
+    "arma": { "tipo": "filo", "dano": 3, "alcance": 0.3, "cadencia": 1.6, "golpe": 0.55, "ventaja": {} }
   },
   "soldado": {
     "nombre": "Soldado",
@@ -21,9 +27,15 @@
     "giro": 1.6,
     "fila": 0,
     "edad": 0,
-    "coste": { "comida": 50, "oro": 15 },
+    "coste": { "comida": 50, "madera": 20 },
     "tiempo": 13,
-    "plazas": 1
+    "plazas": 1,
+    "descripcion": "Aguanta en primera línea y para en seco a la caballería.",
+    "clase": "infanteria",
+    "vida": 60,
+    "vista": 8,
+    "defensa": { "filo": 1, "flecha": 0, "piedra": 0 },
+    "arma": { "tipo": "filo", "dano": 7, "alcance": 0.35, "cadencia": 1.3, "golpe": 0.45, "ventaja": { "caballeria": 1.6 } }
   },
   "jinete": {
     "nombre": "Jinete",
@@ -36,7 +48,13 @@
     "edad": 1,
     "coste": { "comida": 70, "oro": 45 },
     "tiempo": 18,
-    "plazas": 1
+    "plazas": 1,
+    "descripcion": "Muy rápido. Arrolla a los arqueros y a las catapultas.",
+    "clase": "caballeria",
+    "vida": 95,
+    "vista": 10,
+    "defensa": { "filo": 1, "flecha": 2, "piedra": 0 },
+    "arma": { "tipo": "filo", "dano": 9, "alcance": 0.5, "cadencia": 1.5, "golpe": 0.45, "ventaja": { "arqueria": 1.6, "asedio": 2.5, "civil": 1.5, "edificio": 0.8 } }
   },
   "arquero": {
     "nombre": "Arquero",
@@ -49,7 +67,13 @@
     "edad": 1,
     "coste": { "madera": 30, "oro": 35 },
     "tiempo": 14,
-    "plazas": 1
+    "plazas": 1,
+    "descripcion": "Dispara de lejos. Castiga a los soldados antes de que lleguen.",
+    "clase": "arqueria",
+    "vida": 34,
+    "vista": 10,
+    "defensa": { "filo": 0, "flecha": 0, "piedra": 0 },
+    "arma": { "tipo": "flecha", "dano": 6, "alcance": 6.5, "cadencia": 1.7, "golpe": 0.6, "vuelo": 13, "ventaja": { "infanteria": 1.5 } }
   },
   "catapulta": {
     "nombre": "Catapulta",
@@ -62,6 +86,12 @@
     "edad": 2,
     "coste": { "madera": 150, "oro": 100 },
     "tiempo": 30,
-    "plazas": 3
+    "plazas": 3,
+    "descripcion": "Derriba edificios y rompe grupos apretados. Lenta e indefensa de cerca.",
+    "clase": "asedio",
+    "vida": 90,
+    "vista": 9,
+    "defensa": { "filo": 0, "flecha": 3, "piedra": 0 },
+    "arma": { "tipo": "piedra", "dano": 20, "alcance": 10, "minimo": 2.5, "cadencia": 5, "golpe": 0.5, "vuelo": 8, "area": 1.3, "ventaja": { "edificio": 5.5 } }
   }
 }

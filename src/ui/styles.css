@@ -353,7 +353,18 @@ input[type='range']::-moz-range-thumb {
   gap: 0.5rem;
   margin: auto -1.5rem 0;
   padding: 0.9rem 1.5rem;
+  border-top: 1px solid var(--ceniza-3);
   background: var(--ceniza-1);
+}
+
+/* La dificultad va junto al botón de empezar: siempre a la vista, sin bajar por el panel. */
+.rivales {
+  grid-column: 1 / -1;
+}
+
+.rivales .nota {
+  min-height: 2.64em;
+  margin-top: 0.35rem;
 }
 
 .acciones a {
@@ -523,6 +534,28 @@ tfoot td {
 .velocidad label {
   min-width: 2.2rem;
   padding: 0.25rem 0.4rem;
+}
+
+.velocidad button {
+  min-height: 0;
+  border: 0;
+  background: none;
+  color: var(--humo);
+}
+
+.velocidad button:hover {
+  color: var(--hueso);
+}
+
+.velocidad button[aria-pressed='true'] {
+  background: var(--brasa);
+  color: #1d0f06;
+}
+
+.reloj {
+  min-width: 3.4rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .reservas {
@@ -719,6 +752,34 @@ button kbd {
   background: #7d2413;
 }
 
+.avisos small {
+  display: block;
+  font-weight: 400;
+  text-align: center;
+}
+
+/* Un aviso que lleva a alguna parte: todo él es el botón. */
+.avisos li:has(button) {
+  padding: 0;
+  pointer-events: auto;
+}
+
+.avisos button {
+  min-height: 0;
+  padding: 0.35rem 1rem 0.4rem;
+  border: 0;
+  background: none;
+  font-weight: 700;
+}
+
+.avisos button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.avisos button kbd {
+  color: var(--hueso);
+}
+
 /* Franja de abajo: minimapa y lo que se haya elegido. */
 .tablero {
   position: absolute;
@@ -849,6 +910,16 @@ button kbd {
   gap: 0.5rem;
 }
 
+.ordenes button[aria-pressed='true'] {
+  border-color: var(--brasa);
+  background: rgb(226 105 44 / 0.3);
+}
+
+.hechos {
+  display: grid;
+  gap: 0.35rem;
+}
+
 .rival i {
   display: inline-block;
   width: 0.7rem;
@@ -901,6 +972,15 @@ button kbd {
 
 .pieza .nombre {
   font-weight: 700;
+}
+
+.pieza small,
+.pieza .coste {
+  grid-column: 2;
+}
+
+.pieza:has(small) > svg {
+  grid-row: span 3;
 }
 
 .pieza kbd {
@@ -1042,6 +1122,73 @@ button kbd {
   line-height: 1.35rem;
   text-align: center;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+}
+
+.vida {
+  height: 1.2rem;
+}
+
+.vida span {
+  line-height: 1.2rem;
+}
+
+.vida i {
+  background: #4f8f3f;
+}
+
+.vida[data-estado='regular'] i {
+  background: #b07f1f;
+}
+
+.vida[data-estado='mal'] i {
+  background: #a83420;
+}
+
+/* ---------- Final de la partida ---------- */
+
+.telon {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  pointer-events: auto;
+  background: rgb(20 16 12 / 0.45);
+  /* Antes da tiempo a ver cómo cae el último centro urbano. */
+  animation: aparecer 500ms 1.8s both;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.resultado {
+  display: grid;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  padding: 1.6rem 1.8rem;
+  border-radius: var(--radio);
+  border-top: 4px solid var(--humo);
+}
+
+.resultado[data-resultado='gana'] {
+  border-color: var(--laton);
+}
+
+.resultado h1 {
+  font-size: 2.8rem;
+}
+
+.resultado[data-resultado='gana'] h1 {
+  color: var(--laton);
+}
+
+.resultado th,
+.resultado td {
+  padding-left: 1.3rem;
 }
 
 .controles {
@@ -1187,6 +1334,7 @@ button kbd {
 
 @media (prefers-reduced-motion: reduce) {
   * {
+    animation-duration: 0s !important;
     transition: none !important;
   }
 }

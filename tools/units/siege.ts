@@ -2,6 +2,7 @@ import { Matrix4, Vector3, type BufferGeometry } from 'three/webgpu'
 import { Shape, solid, tinted } from '../../src/render/shape.ts'
 import { DARK_STONE, DARK_WOOD, PLANK, WOOD } from '../../src/render/tones.ts'
 import { createRng } from '../../src/sim/random.ts'
+import { along, ease } from './fight.ts'
 import { mask } from './paint.ts'
 
 /**
@@ -92,15 +93,22 @@ function axle(at: Vector3): Shape {
   return s
 }
 
-/** El brazo en reposo: bajado hacia atrás y con la piedra puesta. */
+/** Punta del brazo en reposo: bajado hacia atrás. */
+const TIP = v(0, 1.36, -1.22)
+
 function arm(): Shape {
   const s = new Shape()
-  const tip = v(0, 1.36, -1.22)
+  const tip = TIP
   s.tube(PIVOT.clone().add(v(0, -0.12, 0.2)), tip, 0.1, 0.07, 6, WOOD)
   s.tube(v(-0.38, PIVOT.y, PIVOT.z), v(0.38, PIVOT.y, PIVOT.z), 0.11, 0.11, 6, ROPE)
-  // Cazoleta y piedra.
   s.tube(tip.clone().add(v(0, -0.06, -0.12)), tip.clone().add(v(0, 0.12, -0.14)), 0.16, 0.27, 7, DARK_WOOD)
-  s.blob(tip.clone().add(v(0, 0.22, -0.14)), v(0.22, 0.2, 0.22), 1, 0.12, createRng('piedra'), DARK_STONE, (p) => 0.8 + (p.y - 1.4) * 0.8)
+  return s
+}
+
+/** La piedra que espera en la cazoleta: mientras se carga no está. */
+export function stone(): Shape {
+  const s = new Shape()
+  s.blob(TIP.clone().add(v(0, 0.22, -0.14)), v(0.22, 0.2, 0.22), 1, 0.12, createRng('piedra'), DARK_STONE, (p) => 0.8 + (p.y - 1.4) * 0.8)
   return s
 }
 
@@ -116,4 +124,39 @@ export function poseSiege(rolling: boolean, t: number): Matrix4[] {
   const body = rolling ? new Matrix4().makeTranslation(0, 0.012 * wave(3), 0).multiply(about(v(0, WHEEL, 0), 0.008 * wave(2, 0.2))) : new Matrix4()
   const turn = rolling ? t * Math.PI * 2 : 0
   return [body, about(AXLES.delante, turn), about(AXLES.detras, turn), body.clone().multiply(about(PIVOT, rolling ? 0.012 * wave(3, 0.3) : 0.006 * wave(1)))]
+}
+
+/** Segundos de un disparo con su recarga, momento en el que sale la piedra y en el que ya hay otra puesta. */
+export const SIEGE_SHOT = { seconds: 4.3, loose: 0.5, loaded: 4 }
+
+/** Giro del brazo cuando da contra el tope. */
+const STOP = 1.17
+
+/** El brazo salta, da contra el tope, la máquina cabecea y después se baja otra vez con el torno. */
+export function fireSiege(seconds: number): Matrix4[] {
+  const { loose, loaded } = SIEGE_SHOT
+  const swing = Math.min(1, Math.max(0, (seconds - 0.34) / (loose - 0.34)))
+  const after = Math.max(0, seconds - loose)
+  // Sacudida que se va apagando.
+  const shake = Math.exp(-after * 3.4) * Math.sin(after * 15) * (after > 0 ? 1 : 0)
+  const strain = 0.05 * ease(seconds / 0.3) * (1 - swing)
+  const back = ease((seconds - 1.25) / (loaded - 1.45))
+  const turn = swing < 1 ? STOP * swing * swing - strain : (STOP - 0.16 * Math.abs(shake)) * (1 - back)
+  const body = new Matrix4().makeTranslation(0, 0.05 * Math.max(0, shake), -0.05 * shake).multiply(about(AXLES.detras.clone().setY(0), 0.07 * shake))
+  return [body, body.clone(), body.clone(), body.clone().multiply(about(PIVOT, turn))]
+}
+
+/** Segundos que tarda en venirse abajo. */
+export const WRECK = 1
+
+/** Revientan los ejes: el armazón cae al suelo de lado y las ruedas se abren. */
+export function wreckSiege(seconds: number): Matrix4[] {
+  const drop = Math.min(1, seconds / 0.55) ** 2
+  const settle = 0.06 * Math.sin(Math.PI * Math.min(1, Math.max(0, (seconds - 0.55) / 0.3)))
+  const lean = (at: Vector3, z: number, x: number) => new Matrix4().makeTranslation(at).multiply(new Matrix4().makeRotationZ(z)).multiply(new Matrix4().makeRotationX(x)).multiply(new Matrix4().makeTranslation(at.clone().negate()))
+  const body = new Matrix4().makeTranslation(0.1 * drop, -0.34 * drop + settle, 0).multiply(lean(v(0, 0.5, 0), -0.24 * drop, 0.1 * drop))
+  const front = new Matrix4().makeTranslation(0.3 * drop, -0.16 * drop, 0.28 * drop).multiply(lean(AXLES.delante, -0.42 * drop, 0.5 * drop))
+  const rear = new Matrix4().makeTranslation(-0.2 * drop, -0.12 * drop, -0.24 * drop).multiply(lean(AXLES.detras, 0.34 * drop, -0.6 * drop))
+  const arm = about(PIVOT, along([[0, 0], [0.4, 0.35], [0.8, -0.3], [WRECK, -0.26]], seconds))
+  return [body, front, rear, body.clone().multiply(lean(PIVOT, 0.3 * drop, 0)).multiply(arm)]
 }

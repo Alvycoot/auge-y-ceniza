@@ -49,7 +49,7 @@ export function createPropMaterial({ name, tint, sway = 0, roughness = 0.88, met
     // El fuego no recibe luz: la da.
     material.colorNode = vec4(0, 0, 0, 1)
     const flicker = sin(time.mul(11).add(place().x)).mul(0.12).add(sin(time.mul(17.3)).mul(0.08)).add(1)
-    material.emissiveNode = mix(vec3(1, 0.5, 0.1), vec3(1, 0.16, 0.02), smoothstep(0.15, 0.8, positionWorld.y.sub(place().y))).mul(flicker).mul(glow)
+    material.emissiveNode = mix(vec3(1, 0.42, 0.045), vec3(1, 0.13, 0.008), smoothstep(0.1, 0.7, positionWorld.y.sub(place().y))).mul(flicker).mul(glow)
   }
   return material
 }

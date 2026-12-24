@@ -205,7 +205,7 @@ describe('construir', () => {
 
   it('no se puede construir encima de nada, pegado a otro edificio ni cerrando un paso', () => {
     const { sim } = settle(1, flatMap(48, [[0, 32, 20, 32], [24, 32, 47, 32]], [['madera', 40, 10, 100]], BASE))
-    const problem = (x: number, y: number, type: keyof typeof BUILDINGS = 'casa') => sim.economy.site(type, x, y).problem
+    const problem = (x: number, y: number, type: keyof typeof BUILDINGS = 'casa') => sim.economy.site(0, type, x, y).problem
     expect(problem(30, 20)).toBeNull()
     expect(problem(0, 20)).toBe('fuera')
     expect(problem(39, 9)).toBe('ocupado')
@@ -221,7 +221,7 @@ describe('construir', () => {
   it('los huecos pequeños que quedarían encerrados se cierran con el edificio', () => {
     // Un rincón de tres casillas entre rocas, con la boca hacia el norte.
     const { sim, units } = settle(1, flatMap(48, [[29, 30, 29, 34], [31, 30, 31, 34], [29, 34, 31, 34]], [], BASE))
-    const site = sim.economy.site('casa', 29, 27)
+    const site = sim.economy.site(0, 'casa', 29, 27)
     expect(site).toEqual({ problem: null, pockets: [30, 31, 32, 33].map((y) => y * 48 + 30) })
     const [inside] = sim.spawn(0, ['soldado'], 30.5, 32.5)
     sim.order({ kind: 'build', player: 0, units, type: 'casa', x: 29, y: 27, later: false })

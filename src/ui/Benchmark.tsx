@@ -31,7 +31,7 @@ export function Benchmark({ canvas }: { canvas: HTMLCanvasElement }) {
     <main className="panel medicion" data-panel>
       <h1>Rendimiento</h1>
       <p className="nota">
-        {report.unidades} unidades en marcha a {report.resolucion}. Gráfica: {report.equipo}. Tiempos en milisegundos por imagen; cada paso de la partida tarda {number.format(report.paso)} y hay veinte por segundo.
+        {report.unidades} unidades en marcha a {report.resolucion}. Gráfica: {report.equipo}. Tiempos en milisegundos por imagen; cada paso de la partida tarda {number.format(report.paso)} en marcha y {number.format(report.pasoPelea)} peleando, y hay veinte por segundo.
       </p>
       <table>
         <thead>

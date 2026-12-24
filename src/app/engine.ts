@@ -1,3 +1,4 @@
+import type { Difficulty } from '../sim/ai/levels.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import { loadAssets } from '../render/assets.ts'
 import { View } from '../render/view.ts'
@@ -20,6 +21,8 @@ export class Engine {
   readonly commander: Commander
   /** La partida en curso; en el taller no hay ninguna. */
   match: Match | null = null
+  /** Lo bien que jugarán los rivales en la siguiente partida. */
+  difficulty: Difficulty = 'normal'
   private readonly camera: CameraControls
   private mode: Mode = 'taller'
   private panels = { left: 0, right: 0 }
@@ -39,6 +42,7 @@ export class Engine {
     this.view = view
     this.camera = new CameraControls(canvas, view)
     this.commander = new Commander(canvas, view)
+    this.commander.onPause = () => this.setPaused(!this.match?.paused)
     this.observer = new ResizeObserver(() => {
       view.resize()
       if (this.mode === 'taller') this.frameMap(true)
@@ -146,7 +150,8 @@ export class Engine {
   private beginMatch(): void {
     const map = this.view.landscape?.map
     if (!map) return
-    this.match = new Match(map, (grid) => new PathClient(grid))
+    this.match = new Match(map, (grid) => new PathClient(grid), { difficulty: this.difficulty })
+    this.match.onScreen = this.isOnScreen
     this.match.selection.onChange(this.announce)
     this.match.onMessages = this.announce
     this.commander.match = this.view.stage = this.match
@@ -156,6 +161,7 @@ export class Engine {
   private endMatch(): void {
     if (!this.match) return
     this.commander.place(null)
+    this.commander.aim(false)
     this.match.dispose()
     this.match = this.commander.match = this.view.stage = null
     this.announce()
@@ -166,6 +172,26 @@ export class Engine {
     if (!this.match || !SPEEDS.includes(speed)) return
     this.match.speed = speed
     this.announce()
+  }
+
+  setPaused(paused: boolean): void {
+    if (!this.match || this.match.outcome) return
+    this.match.paused = paused
+    this.announce()
+  }
+
+  /** Empieza otra partida en el mismo mapa. */
+  restart(): void {
+    if (this.mode !== 'jugar') return
+    this.endMatch()
+    this.beginMatch()
+    this.goToBase(false)
+  }
+
+  private isOnScreen = (x: number, y: number): boolean => {
+    const land = this.view.landscape
+    const at = { x: 0, y: 0, depth: 0 }
+    return land !== null && this.view.projector()(x, land.heightAt(x, y), y, at) && at.x >= 0 && at.y >= 0 && at.x <= innerWidth && at.y <= innerHeight
   }
 
   /** Parte de la pantalla que tapan los paneles, para centrar el mapa en el hueco. */

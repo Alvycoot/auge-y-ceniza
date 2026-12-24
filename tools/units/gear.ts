@@ -46,12 +46,15 @@ export function strawHat(): Shape {
   return s
 }
 
-/** Arco: se pasa el centro del puño y hacia dónde dispara. */
+/** Lo que hay del puño a la empuñadura del arco. */
+export const BOW_GRIP = v(0, 0.24, 0)
+
+/** Arco: se pasa el centro del puño. Dispara hacia +y. */
 export function bow(grip: Vector3): Shape {
   const s = new Shape()
   const half = 0.86
   // Curva suave con las puntas vueltas hacia fuera.
-  const at = (t: number) => v(grip.x, grip.y + 0.24 * (1 - t * t) + Math.max(0, Math.abs(t) - 0.8) * 0.55, grip.z + t * half)
+  const at = (t: number) => v(grip.x, grip.y + BOW_GRIP.y * (1 - t * t) + Math.max(0, Math.abs(t) - 0.8) * 0.55, grip.z + t * half)
   const n = 10
   for (let k = 0; k < n; k++) {
     const t = -1 + (2 * k) / n
@@ -59,6 +62,16 @@ export function bow(grip: Vector3): Shape {
     s.tube(at(t), at(t + 2 / n), thick(t), thick(t + 2 / n), 5, Math.abs(t + 1 / n) < 0.21 ? DARK_WOOD : WOOD, () => 1.15, false)
   }
   s.tube(at(-0.98), at(0.98), 0.013, 0.013, 3, solid('#e9e2cf'), () => 1, false)
+  return s
+}
+
+/** La flecha que se saca del carcaj: la mano la coge por el culatín y apunta hacia +z. */
+export function arrow(grip: Vector3): Shape {
+  const s = new Shape()
+  const at = (z: number) => v(grip.x, grip.y, grip.z + z)
+  s.tube(at(-0.03), at(0.78), 0.018, 0.018, 4, WOOD, () => 1.2, false)
+  s.tube(at(0.76), at(0.92), 0.045, 0, 4, STEEL)
+  s.tube(at(-0.02), at(0.16), 0.055, 0.03, 4, solid('#eee7d6'))
   return s
 }
 

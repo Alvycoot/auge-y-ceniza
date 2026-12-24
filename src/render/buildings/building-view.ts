@@ -3,13 +3,14 @@ import type { Building } from '../../sim/economy/buildings.ts'
 import { BUILDINGS, isWalkable, type BuildingType } from '../../sim/economy/rules.ts'
 import { Copies, type Source } from '../copies.ts'
 import { CUT_LAYER } from '../layers.ts'
+import type { Effects } from '../effects.ts'
 import { createPropMaterial } from '../prop-material.ts'
-import type { BuildingFile } from './building-file.ts'
+import type { BuildingFile, Spot } from './building-file.ts'
 import { createBuildingMaterial, type Look } from './building-material.ts'
 import { createParts } from './parts.ts'
 
 /** Lo que hace falta saber de un edificio para dibujarlo. */
-export type BuildingLook = Pick<Building, 'id' | 'type' | 'player' | 'x' | 'y' | 'side' | 'work' | 'effort' | 'done' | 'solid'>
+export type BuildingLook = Pick<Building, 'id' | 'type' | 'player' | 'x' | 'y' | 'side' | 'work' | 'effort' | 'done' | 'solid' | 'health' | 'strength'>
 
 /** Un edificio que todavía se está colocando con el ratón. */
 export interface Ghost {
@@ -23,6 +24,21 @@ export interface Ghost {
 
 export type HeightAt = (x: number, z: number) => number
 
+/** Un edificio que acaba de caer. `x` e `y` son su centro. */
+export interface Razed {
+  building: number
+  type: BuildingType
+  player: number
+  x: number
+  y: number
+  done: boolean
+}
+interface Ruin extends Razed {
+  floor: number
+  side: number
+  seconds: number
+}
+
 /** Copias que caben de cada modelo. */
 const MOST = 400
 const MOST_TILES = 2700
@@ -31,9 +47,32 @@ const NEAR = 34
 /** Lo que está fuera de la pantalla también puede dar sombra dentro. */
 const SHADOW_REACH = 4
 const CHANNELS = ['place', 'state']
+/** Parte de la vida que tiene que haber perdido para que salga ardiendo. */
+const BURNS = 0.3
+/** Sitios de cada modelo donde puede prender el fuego. */
+const HOTSPOTS = 7
+/** Segundos que tarda en hundirse, que se quedan los escombros y que tardan en desaparecer. */
+const COLLAPSE = 1.3
+const RUBBLE = 28
+const CLEAR = 4
 
 /** Qué modelo lleva: hay dos casas distintas y se van alternando según el sitio. */
 const modelOf = (type: BuildingType, x: number, y: number) => (type === 'casa' && (x + y) % 2 ? 'casa_b' : type)
+
+/** Puntos de un modelo, repartidos y ni muy bajos ni en la punta del tejado, donde se verán las llamas. */
+function hotspots(position: Float32Array): Spot[] {
+  const all = Array.from({ length: position.length / 3 }, (_, k): Spot => [position[k * 3]!, position[k * 3 + 1]!, position[k * 3 + 2]!])
+  const top = all.reduce((high, [, y]) => Math.max(high, y), 0)
+  const good = all.filter(([, y]) => y > top * 0.4 && y < top * 0.82)
+  const gap = (a: Spot, b: Spot) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
+  // Se empieza por el más cercano a la cámara y cada uno se pone lo más lejos posible de los demás.
+  const chosen = good.toSorted((a, b) => b[2] - a[2]).slice(0, 1)
+  while (chosen.length > 0 && chosen.length < HOTSPOTS) {
+    const room = (spot: Spot) => Math.min(...chosen.map((other) => gap(spot, other)))
+    chosen.push(good.reduce((best, spot) => (room(spot) > room(best) ? spot : best)))
+  }
+  return chosen
+}
 
 /** Altura a la que se apoya: la del punto más alto que pisa. El zócalo tapa lo que quede en el aire. */
 function highest({ x, y, side }: Pick<Building, 'x' | 'y' | 'side'>, heightAt: HeightAt): number {
@@ -50,6 +89,11 @@ export class BuildingView {
   private readonly fan: Copies
   private readonly scaffolds = new Map<number, Copies>()
   private readonly plots = new Map<number, Copies>()
+  private readonly rubbles = new Map<number, Copies>()
+  private readonly hotspots = new Map<string, Spot[]>()
+  private ruins: Ruin[] = []
+  /** Segundos que llevan ardiendo los fuegos: reparte las bocanadas de humo. */
+  private smoulder = 0
   private readonly tiles: Copies
   private readonly tileGhost: Copies
   private readonly markers: Copies
@@ -87,6 +131,7 @@ export class BuildingView {
     for (const name of Object.keys(models)) {
       if (name === 'aspas') continue
       const [near, far] = levelsOf(name) as [Source, Source]
+      this.hotspots.set(name, hotspots(models[name]!.position))
       this.models.set(name, { near: put(name, near, 'acabado'), far: put(`${name} de lejos`, far, 'acabado'), site: put(`${name} en obras`, near, 'obra'), ghost: put(`${name} por colocar`, far, 'fantasma', 1) })
     }
     this.fan = put('aspas', levelsOf('aspas')[0]!, 'aspas')
@@ -95,12 +140,13 @@ export class BuildingView {
     const own = (geometry: BufferGeometry): Source => ({ index: null, attributes: { position: geometry.getAttribute('position') as BufferAttribute, paint: geometry.getAttribute('color') as BufferAttribute } })
     for (const [side, geometry] of parts.scaffolds) this.scaffolds.set(side, put(`andamio ${side}`, own(geometry), 'acabado'))
     for (const [side, geometry] of parts.plots) this.plots.set(side, put(`solar ${side}`, own(geometry), 'acabado'))
+    for (const [side, geometry] of parts.rubbles) this.rubbles.set(side, put(`escombros ${side}`, own(geometry), 'acabado'))
     this.tiles = put('surcos', own(parts.furrow), 'siembra', MOST_TILES)
     this.tileGhost = put('surcos por colocar', own(parts.furrow), 'fantasma', 9)
     this.markers = put('mojones', own(parts.markers), 'acabado')
     this.flag = put('bandera', own(parts.flag), 'acabado', 1)
     const flame = { index: null, attributes: { position: parts.flame.getAttribute('position'), normal: parts.flame.getAttribute('normal'), color: parts.flame.getAttribute('color') } as Source['attributes'] }
-    this.flames = new Copies('llamas', flame, createPropMaterial({ name: 'Fuego', glow: 2.6, sway: 0.1 }), ['place', 'look'], MOST)
+    this.flames = new Copies('llamas', flame, createPropMaterial({ name: 'Fuego', glow: 1.15, sway: 0.1 }), ['place', 'look'], MOST * 3)
     this.group.add(this.flames.mesh)
     this.drawn.push(this.flames)
   }
@@ -112,10 +158,14 @@ export class BuildingView {
     return floor
   }
 
-  /** `seconds` mueve lo que crece despacio. `rally` es adónde irán las unidades del edificio elegido. */
-  update({ buildings, ghost, rally, seconds }: { buildings: Iterable<BuildingLook>; ghost: Ghost | null; rally: { x: number; z: number; player: number } | null; seconds: number }, camera: PerspectiveCamera, pixels: number, heightAt: HeightAt): void {
+  /**
+   * `seconds` mueve lo que crece despacio y `dt`, lo que arde o se derrumba. `rally` es adónde
+   * irán las unidades del edificio elegido.
+   */
+  update({ buildings, ghost, rally, seconds, dt, effects }: { buildings: Iterable<BuildingLook>; ghost: Ghost | null; rally: { x: number; z: number; player: number } | null; seconds: number; dt: number; effects: Effects }, camera: PerspectiveCamera, pixels: number, heightAt: HeightAt): void {
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
     for (const copies of this.drawn) copies.begin()
+    this.smoulder += dt
     /** Píxeles que ocupa una casilla que está a una casilla de la cámara. */
     const scale = pixels / (2 * Math.tan((camera.fov * Math.PI) / 360))
 
@@ -137,6 +187,7 @@ export class BuildingView {
         const near = scale / camera.position.distanceTo(this.ball.center) > NEAR
         ;(near ? model.near : model.far).add(cx, floor, cz, 1, player, 0, 0, 0)
         for (const [fx, fy, fz] of this.fires[type] ?? []) this.flames.add(cx + fx, floor + fy, cz + fz, 0.6, 1, 0, 0, 1)
+        this.burn(building, cx, floor, cz, dt, effects)
         if (type === 'molino') this.fan.add(cx + this.hub[0], floor + this.hub[1], cz + this.hub[2], 1, player, id, 0, 0)
       } else if (building.solid) {
         const progress = building.work / building.effort
@@ -147,9 +198,55 @@ export class BuildingView {
       } else this.plots.get(side)!.add(cx, floor, cz, 1, player, 0, 0, 0)
     }
 
+    this.drawRuins(dt)
     if (ghost) this.drawGhost(ghost, heightAt)
     if (rally) this.flag.add(rally.x, heightAt(rally.x, rally.z), rally.z, 1, rally.player, 0, 0, 0)
     for (const copies of this.drawn) copies.end()
+  }
+
+  /** Llamas y humo, más cuanto más dañado está. */
+  private burn({ id, type, x, y, health, strength }: BuildingLook, cx: number, floor: number, cz: number, dt: number, effects: Effects): void {
+    const lost = 1 - health / strength
+    if (lost < BURNS) return
+    const fierce = (lost - BURNS) / (1 - BURNS)
+    const spots = this.hotspots.get(modelOf(type, x, y))!
+    const count = Math.min(spots.length, 1 + Math.floor(fierce * spots.length))
+    for (let k = 0; k < count; k++) {
+      // Cada edificio empieza a arder por un sitio.
+      const [fx, fy, fz] = spots[(k + id) % spots.length]!
+      const size = 0.55 + fierce * 0.6 + ((k * 0.37) % 0.25)
+      this.flames.add(cx + fx, floor + fy - 0.12, cz + fz, size, Math.cos(k * 2), Math.sin(k * 2), 0, 1.1)
+      // Unas dos bocanadas por segundo y por fuego.
+      if (Math.floor(this.smoulder * 2.2 + k * 0.31) !== Math.floor((this.smoulder - dt) * 2.2 + k * 0.31)) effects.smoke(cx + fx, floor + fy + size * 0.6, cz + fz, 0.12 + fierce * 0.1)
+    }
+  }
+
+  /** Un edificio se viene abajo: se hunde entre polvo y deja un montón de escombros. */
+  collapse(razed: Razed, heightAt: HeightAt): void {
+    const { type, x, y } = razed
+    if (isWalkable(type)) return
+    const { lado: side } = BUILDINGS[type]
+    const floor = this.floors.get(razed.building) ?? highest({ x: x - side / 2, y: y - side / 2, side }, heightAt)
+    this.ruins.push({ ...razed, floor, side, seconds: 0 })
+  }
+
+  private drawRuins(dt: number): void {
+    if (this.ruins.length === 0) return
+    for (const ruin of this.ruins) {
+      ruin.seconds += dt
+      const { type, x, y: z, side, player, done, floor, seconds } = ruin
+      const { alto } = BUILDINGS[type]
+      const t = seconds / COLLAPSE
+      if (done && t < 1) {
+        // Cae cada vez más deprisa, dando bandazos.
+        const shake = 0.05 * (1 - t) * Math.sin(seconds * 47)
+        this.models.get(modelOf(type, x - side / 2, z - side / 2))!.near.add(x + shake, floor - (alto + 0.6) * t * t, z + shake * 0.6, 1, player, 0, 0, 0)
+      }
+      const gone = Math.max(0, (seconds - RUBBLE) / CLEAR)
+      const rise = Math.min(1, t * 1.6)
+      this.rubbles.get(side)!.add(x, floor - 0.12 - 0.5 * (1 - rise) - gone * gone * 1.2, z, done ? 1 : 0.55, player, 0, 0, 0)
+    }
+    if (this.ruins[0]!.seconds >= RUBBLE + CLEAR) this.ruins = this.ruins.filter(({ seconds }) => seconds < RUBBLE + CLEAR)
   }
 
   /** Un cultivo se dibuja casilla a casilla, para que siga la cuesta. En obras, las casillas van apareciendo. */
@@ -177,9 +274,10 @@ export class BuildingView {
     this.models.get(modelOf(type, x, y))!.ghost.add(x + side / 2, highest({ x, y, side }, heightAt), y + side / 2, 1, player, valid, 0, 0)
   }
 
-  /** Olvida las alturas: hay que llamarlo al cambiar de mapa o de partida. */
+  /** Olvida las alturas y las ruinas: hay que llamarlo al cambiar de mapa o de partida. */
   forget(): void {
     this.floors.clear()
+    this.ruins = []
   }
 
   dispose(): void {

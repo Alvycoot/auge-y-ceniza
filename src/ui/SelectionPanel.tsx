@@ -9,7 +9,8 @@ import { BuildMenu } from './BuildMenu.tsx'
 import { UnitIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
 import { PLAYER_COLORS } from './players.ts'
-import { usePulse } from './use-match.ts'
+import { UnitFacts } from './UnitFacts.tsx'
+import { useClickMode, usePulse } from './use-match.ts'
 
 const NUMBERS = Array.from({ length: GROUPS }, (_, i) => i + 1)
 const SIDES = ['arriba', 'izquierda', 'abajo', 'derecha'] as const
@@ -42,7 +43,9 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
       )}
       {chosen ? <BuildingPanel engine={engine} match={match} building={chosen} keys={keys} /> : null}
       <div className="panel elegidas" data-panel hidden={chosen !== null}>
-        {selected.length === 0 ? (
+        {match.outcome === 'pierde' ? (
+          <p className="vacio">Tu bando ha caído. Puedes recorrer el mapa y ver cómo sigue la partida.</p>
+        ) : selected.length === 0 ? (
           <p className="vacio">
             Arrastra un recuadro sobre tus aldeanos para elegirlos, o pulsa en un edificio
             {keys.base[0] && (
@@ -83,6 +86,7 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
               </ul>
               {!watching && (
                 <div className="ordenes">
+                  {builders.length < selected.length && <Assault engine={engine} code={builders.length ? undefined : keys.atacar[0]} />}
                   <button type="button" onClick={() => match.stop()}>
                     Parar <Key code={keys.parar[0]} />
                   </button>
@@ -95,6 +99,7 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
                 </div>
               )}
             </div>
+            {builders.length === 0 && <UnitFacts engine={engine} match={match} ids={selected} />}
             {watching ? (
               <p className="rival">
                 <i style={{ background: PLAYER_COLORS[match.units.data.Unit.player[selected[0]!]!]!.hex }} />
@@ -103,13 +108,23 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
             ) : builders.length > 0 ? (
               <Work engine={engine} match={match} ids={builders} />
             ) : (
-              <p className="nota">Clic derecho para mandar{selected.length === 1 ? 'lo' : 'los'} a un sitio.</p>
+              <p className="nota">Clic derecho para mandar{selected.length === 1 ? 'lo' : 'los'} a un sitio, o sobre un rival para atacarlo.</p>
             )}
             {builders.length > 0 && <BuildMenu engine={engine} match={match} keys={keys} />}
           </>
         )}
       </div>
     </section>
+  )
+}
+
+/** Avanzar peleando con lo que salga al paso. Después hay que decir hacia dónde. */
+function Assault({ engine, code }: { engine: Engine; code: string | undefined }) {
+  const aiming = useClickMode(engine) === 'atacar'
+  return (
+    <button type="button" aria-pressed={aiming} title="Avanzan hacia donde digas y atacan todo lo que encuentren" onClick={() => engine.commander.aim(!aiming)}>
+      {aiming ? 'Pulsa en el mapa' : 'Avanzar atacando'} <Key code={code} />
+    </button>
   )
 }
 

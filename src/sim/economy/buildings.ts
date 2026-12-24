@@ -1,4 +1,4 @@
-import { BUILDINGS, effortOf, isWalkable, type BuildingType } from './rules.ts'
+import { BUILDINGS, effortOf, healthAt, isWalkable, type BuildingType } from './rules.ts'
 
 /** Adónde van las unidades recién entrenadas: a un sitio, a un recurso o a otro edificio. */
 export interface Rally {
@@ -24,7 +24,14 @@ export interface Building {
   /** Trabajo puesto en la obra y el que hace falta. */
   work: number
   readonly effort: number
-  /** Último paso en que alguien trabajó en la obra. */
+  /** Vida que le queda y la que tiene entero. */
+  health: number
+  readonly strength: number
+  /** Vida ya pagada que falta por reponer. */
+  patch: number
+  /** Pasos que faltan para que pueda volver a disparar. */
+  rest: number
+  /** Último paso en que alguien trabajó en él. */
   tended: number
   /** Aldeanos que tienen encargada la obra para cuando acaben la que llevan entre manos. */
   crew: readonly number[]
@@ -60,7 +67,7 @@ export class Buildings {
   add(type: BuildingType, player: number, x: number, y: number, pockets: readonly number[] = []): Building {
     const side = BUILDINGS[type].lado
     const id = ++this.last
-    const building: Building = { id, type, player, x, y, side, pockets, work: 0, effort: effortOf(type), tended: 0, crew: [], done: false, solid: false, queue: [], spent: 0, started: false, rally: null, farmer: -1 }
+    const building: Building = { id, type, player, x, y, side, pockets, work: 0, effort: effortOf(type), health: healthAt(type, 0), strength: BUILDINGS[type].vida, patch: 0, rest: 0, tended: 0, crew: [], done: false, solid: false, queue: [], spent: 0, started: false, rally: null, farmer: -1 }
     this.list.set(id, building)
     for (const cell of this.cells(building)) this.owner[cell] = id
     this.version++
@@ -118,5 +125,8 @@ export function distanceTo({ x, y, side }: Pick<Building, 'x' | 'y' | 'side'>, p
   const dy = Math.max(y - py, 0, py - y - side)
   return Math.sqrt(dx * dx + dy * dy)
 }
+
+/** ¿Está terminado pero le falta vida? */
+export const isDamaged = ({ done, health, strength }: Pick<Building, 'done' | 'health' | 'strength'>) => done && health < strength
 
 export const centerOf = ({ x, y, side }: Pick<Building, 'x' | 'y' | 'side'>) => ({ x: x + side / 2, y: y + side / 2 })

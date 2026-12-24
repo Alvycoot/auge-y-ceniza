@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { BATCH } from '../app/commander.ts'
 import type { Engine } from '../app/engine.ts'
 import type { KeyMap } from '../app/keys.ts'
@@ -11,8 +10,11 @@ import { UNIT_STATS, UNIT_TYPES } from '../sim/units.ts'
 import { Cost, NeedsAge } from './Cost.tsx'
 import { BuildingIcon, Sign, UnitIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
+import { Life } from './Life.tsx'
 import { PLAYER_COLORS } from './players.ts'
+import { strongAgainst } from './UnitFacts.tsx'
 import { usePulse } from './use-match.ts'
+import { useSure } from './use-sure.ts'
 
 interface Props {
   engine: Engine
@@ -28,7 +30,7 @@ export function BuildingPanel({ engine, match, building, keys }: Props) {
   const { me } = match
   const { type, player, done, work, effort, queue } = building
   const { nombre, descripcion } = BUILDINGS[type]
-  usePulse(engine, () => [building.done, percent(building.work, building.effort), building.queue.join('/'), building.started, Math.floor(building.spent / 3), building.farmer >= 0, building.rally !== null, ...me.stock, me.age, me.advancing].join())
+  usePulse(engine, () => [building.done, percent(building.work, building.effort), building.queue.join('/'), building.started, Math.ceil(building.health), Math.floor(building.spent / 3), building.farmer >= 0, building.rally !== null, ...me.stock, me.age, me.advancing].join())
   const own = player === PLAYER
 
   return (
@@ -38,6 +40,7 @@ export function BuildingPanel({ engine, match, building, keys }: Props) {
         <h2>{nombre}</h2>
         {own && <Demolish key={building.id} match={match} done={done} />}
       </header>
+      {(building.health < building.strength || BUILDINGS[type].arma) && done && <Life now={building.health} whole={building.strength} />}
       {!own ? (
         <p className="rival">
           <i style={{ background: PLAYER_COLORS[player]!.hex }} />
@@ -79,6 +82,7 @@ function Training({ match, building, keys }: { match: Match; building: Building;
             <button type="button" className="pieza" data-no={refusal ?? undefined} title={`${why ? `${why}. ` : ''}Con mayúsculas, ${BATCH} de una vez.`} onClick={(e) => match.train(unit, e.shiftKey ? BATCH : 1)}>
               <UnitIcon type={unit} />
               <span className="nombre">Entrenar {unidades[unit].nombre.toLowerCase()}</span>
+              {strongAgainst(unit) && <small>Contra {strongAgainst(unit)}</small>}
               {refusal === 'edad' ? <NeedsAge age={UNIT_STATS[k]!.edad} /> : <Cost cost={UNIT_COST[k]!} stock={me.stock} />}
               {n === 0 && <Key code={keys.entrenar[0]} />}
             </button>
@@ -135,15 +139,10 @@ function Bar({ value, label }: { value: number; label: string }) {
 
 /** Derribar pide confirmación, porque no se puede deshacer. */
 function Demolish({ match, done }: { match: Match; done: boolean }) {
-  const [asking, setAsking] = useState(false)
-  useEffect(() => {
-    if (!asking) return
-    const timer = setTimeout(() => setAsking(false), 4000)
-    return () => clearTimeout(timer)
-  }, [asking])
+  const [asking, ask] = useSure()
   if (!asking) {
     return (
-      <button type="button" onClick={() => setAsking(true)}>
+      <button type="button" onClick={ask}>
         {done ? 'Derribar' : 'Cancelar la obra'}
       </button>
     )

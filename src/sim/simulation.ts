@@ -1,5 +1,10 @@
+import type { Difficulty } from './ai/levels.ts'
+import { Rival } from './ai/rival.ts'
+import { Combat, type Order } from './combat/combat.ts'
+import { centerOf } from './economy/buildings.ts'
 import { Economy, type EconomyCommand } from './economy/economy.ts'
 import { BUILDINGS, type BuildingType } from './economy/rules.ts'
+import type { GameEvent } from './events.ts'
 import { arrange, type Member } from './formation.ts'
 import { Ground } from './ground.ts'
 import { Suelo, type GameMap } from './map/types.ts'
@@ -7,13 +12,19 @@ import { Movement, SLIM } from './movement.ts'
 import { Routes } from './paths/routes.ts'
 import type { PathSource } from './paths/service.ts'
 import { clearLine, type WalkGrid } from './paths/walk-grid.ts'
-import { UNIT_STATS, UNIT_TYPES, Units, type UnitType } from './units.ts'
+import { Sight } from './sight.ts'
+import { Stance, UNIT_STATS, UNIT_TYPES, Units, type UnitType } from './units.ts'
 
 export { TICKS } from './ticks.ts'
 
 /** Lo único que puede cambiar una partida desde fuera. */
 export type Command =
+  /** Ir a un sitio sin pararse a pelear. */
   | { kind: 'move'; player: number; units: number[]; x: number; y: number }
+  /** Ir a un sitio atacando lo que se encuentre por el camino. */
+  | { kind: 'assault'; player: number; units: number[]; x: number; y: number }
+  /** Atacar a una unidad, o a un edificio si el número es negativo. */
+  | { kind: 'attack'; player: number; units: number[]; foe: number }
   | { kind: 'stop'; player: number; units: number[] }
   | EconomyCommand
 
@@ -22,6 +33,16 @@ const WIDEST = 14
 
 /** A partir de cuántas unidades sin el destino a la vista compensa un mapa de flechas para todas. */
 const FIELD_FROM = 5
+
+/** Casillas alrededor de su base que cada bando conoce al empezar. */
+const HOMELAND = 21
+
+export interface Rules {
+  /** Con niebla, cada bando solo ve lo que tienen cerca los suyos. */
+  fog?: boolean
+  /** Bandos que juegan solos y lo bien que lo hacen. */
+  rivals?: Readonly<Record<number, Difficulty>>
+}
 
 /**
  * La partida. Avanza a pasos fijos y no sabe nada del dibujo: con el mismo mapa y las
@@ -32,28 +53,54 @@ export class Simulation {
   readonly grid: WalkGrid
   readonly units = new Units()
   readonly economy: Economy
+  readonly sight: Sight
+  readonly combat: Combat
+  /** Lo ocurrido en el último paso. */
+  events: GameEvent[] = []
+  /** El único bando que queda, o -1 mientras se siga jugando. */
+  winner = -1
   tick = 0
   private readonly ground: Ground
   private readonly routes: Routes
   private readonly movement: Movement
+  private readonly rivals: Rival[]
   private commands: Command[] = []
   private groups = 0
 
   /** `paths` recibe la rejilla ya preparada, porque quizá tenga que mandarla a otro hilo. */
-  constructor(map: GameMap, paths: (grid: WalkGrid) => PathSource) {
+  constructor(map: GameMap, paths: (grid: WalkGrid) => PathSource, { fog = false, rivals = {} }: Rules = {}) {
     this.map = map
     this.ground = new Ground(map, paths)
     this.grid = this.ground.grid
     this.routes = new Routes(this.ground.paths)
     const ford = Uint8Array.from(map.ground, (ground) => (ground === Suelo.Vado ? 1 : 0))
     this.movement = new Movement(this.units, this.grid, ford, this.routes)
-    this.economy = new Economy(map, { units: this.units, movement: this.movement, ground: this.ground }, {
+    const { units, movement, ground, routes } = this
+    const report = (event: GameEvent) => void this.events.push(event)
+    this.economy = new Economy(map, { units, movement, ground }, {
       march: (ids, x, y) => this.move(ids, x, y),
       onClosed: () => {
-        this.routes.renewFields(this.tick)
-        this.movement.rethink(this.tick)
+        routes.renewFields(this.tick)
+        movement.rethink(this.tick)
       },
+      explored: (player, x, y, side) => this.sight.hasExplored(player, x, y, side),
+      report,
     })
+    const { buildings, players } = this.economy
+    this.sight = new Sight(map.size, players.length, units, buildings, fog)
+    this.combat = new Combat({ units, movement, ground, buildings, sight: this.sight, routes }, {
+      onDeath: (id, from) => this.kill(id, from),
+      onRazed: (building, from) => this.economy.raze(building, from),
+      report,
+    })
+    const board = { map, units, economy: this.economy, sight: this.sight, ground, order: (command: Command) => this.order(command) }
+    this.rivals = Object.entries(rivals).map(([player, difficulty]) => new Rival(board, Number(player), difficulty))
+  }
+
+  /** Todos miran a su alrededor, y conocen ya la zona de su base. Hay que llamarlo cuando está todo colocado. */
+  begin(): void {
+    for (const { jugador, x, y } of this.map.bases) this.sight.scout(jugador, x, y, HOMELAND)
+    for (const player of this.economy.players.keys()) this.sight.look(player)
   }
 
   /** Coloca un grupo formado alrededor de un punto. Devuelve sus números. */
@@ -76,9 +123,27 @@ export class Simulation {
   }
 
   remove(id: number): void {
-    this.economy.dismiss(id)
+    this.retire(id)
+    this.combat.forget(new Set([id]))
+  }
+
+  private retire(id: number): void {
+    this.economy.forget(id)
     this.movement.dropRoute(id)
     this.units.remove(id)
+  }
+
+  /** Cae una unidad, por `from` o porque se retira su bando. Quien llama se encarga de que nadie siga apuntando a ella. */
+  private kill(id: number, from: number): void {
+    const { Unit, Position, Heading } = this.units.data
+    const { players } = this.economy
+    const player = Unit.player[id]!
+    this.events.push({ kind: 'died', player, from, unit: id, type: Unit.type[id]!, x: Position.x[id]!, y: Position.y[id]!, faceX: Heading.x[id]!, faceY: Heading.y[id]! })
+    if (from >= 0) {
+      if (players[player]) players[player].tally.lost++
+      if (players[from]) players[from].tally.killed++
+    }
+    this.retire(id)
   }
 
   /** La orden se cumple al empezar el paso siguiente. */
@@ -93,24 +158,70 @@ export class Simulation {
 
   step(): void {
     this.tick++
+    this.events = []
     this.units.copyToPrevious()
     this.routes.collect(this.tick)
     const commands = this.commands
     this.commands = []
     for (const command of commands) this.obey(command)
     this.economy.step(this.tick)
+    this.combat.step(this.tick)
     this.movement.step(this.tick)
+    this.sight.step(this.tick)
+    this.judge()
+    if (this.winner < 0) for (const rival of this.rivals) rival.step(this.tick, this.events)
   }
 
   private obey(command: Command): void {
-    if (command.kind !== 'stop' && command.kind !== 'move') return this.economy.obey(command)
+    if ('units' in command) for (const id of this.units.owned(command.units, command.player)) this.combat.assign(id, command.kind === 'stop' ? Stance.Guard : Stance.Walk)
+    if (command.kind !== 'stop' && command.kind !== 'move' && command.kind !== 'assault' && command.kind !== 'attack') return this.economy.obey(command)
     const ids = this.units.owned(command.units, command.player)
     for (const id of ids) this.economy.dismiss(id)
     if (command.kind === 'stop') for (const id of ids) this.movement.halt(id)
-    else this.move(ids, command.x, command.y)
+    else if (command.kind === 'attack') this.attack(command.player, ids, command.foe)
+    else this.move(ids, command.x, command.y, command.kind === 'assault')
   }
 
-  private move(ids: number[], x: number, y: number): void {
+  /** Van juntos hacia el rival; ya cerca, cada uno busca su sitio. */
+  private attack(player: number, ids: number[], foe: number): void {
+    const { Unit, Position } = this.units.data
+    const building = foe < 0 ? this.economy.buildings.get(-foe) : undefined
+    if (foe < 0 ? building?.player === player || !building : !this.units.has(foe) || Unit.player[foe] === player || !this.sight.seesAt(player, Position.x[foe]!, Position.y[foe]!)) return
+    const { x, y } = building ? centerOf(building) : { x: Position.x[foe]!, y: Position.y[foe]! }
+    this.move(ids, x, y)
+    for (const id of ids) this.combat.assign(id, Stance.Strike, foe)
+  }
+
+  /** Quien se queda sin centros urbanos sale de la partida con todo lo que tenga. */
+  private judge(): void {
+    if (this.winner >= 0) return
+    const { players, buildings } = this.economy
+    const alive = new Set<number>()
+    for (const { player, type, done } of buildings.all) if (done && BUILDINGS[type].avanza) alive.add(player)
+    let changed = false
+    for (const [player, mine] of players.entries()) {
+      if (!mine.seated || mine.fallen || alive.has(player)) continue
+      mine.fallen = changed = true
+      this.events.push({ kind: 'fallen', player })
+      this.clear(player)
+    }
+    if (!changed) return
+    const left = players.flatMap(({ seated, fallen }, player) => (seated && !fallen ? [player] : []))
+    if (left.length !== 1) return
+    this.winner = left[0]!
+    this.events.push({ kind: 'won', player: this.winner })
+  }
+
+  /** Retira todo lo que le queda a un bando. */
+  private clear(player: number): void {
+    const { Unit } = this.units.data
+    const gone = this.units.all.filter((id) => Unit.player[id] === player)
+    for (const id of gone) this.kill(id, -1)
+    this.combat.forget(new Set(gone))
+    for (const building of this.economy.buildings.all) if (building.player === player) this.economy.raze(building, -1)
+  }
+
+  private move(ids: number[], x: number, y: number, assault = false): void {
     // Quien está en otra zona va, dentro de la suya, a lo más cerca que pueda.
     const groups = new Map<number, number[]>()
     const { Position } = this.units.data
@@ -120,14 +231,18 @@ export class Simulation {
       if (group) group.push(id)
       else groups.set(region, [id])
     }
-    for (const [region, group] of groups) this.moveGroup(group, region, x, y)
+    for (const [region, group] of groups) {
+      const order = this.moveGroup(group, region, x, y)
+      if (assault && order) this.combat.advance(group, order)
+    }
   }
 
-  private moveGroup(ids: number[], region: number, x: number, y: number): void {
+  /** Forma al grupo en su destino y lo pone en marcha. Devuelve lo que tienen en común. */
+  private moveGroup(ids: number[], region: number, x: number, y: number): Order | null {
     const { Position, Unit } = this.units.data
     const { ground } = this
     const goal = ground.nearest(x, y, region)
-    if (goal < 0) return
+    if (goal < 0) return null
     const target = ground.inside(x, y) && ground.cellAt(x, y) === goal ? { x, y } : this.middleOf(goal)
 
     let pace = Infinity
@@ -157,6 +272,7 @@ export class Simulation {
     for (const spot of spots) far = Math.max(far, (spot.x - target.x) * (spot.x - target.x) + (spot.y - target.y) * (spot.y - target.y))
     const march = { faceX: face.x, faceY: face.y, pace, route: field, group: ++this.groups, span: Math.min(WIDEST, width), near: Math.sqrt(far) + 2, crowd: ids.length, loose: 0, tries: 0 }
     spots.forEach(({ id, x: sx, y: sy }, k) => this.movement.send(id, { ...march, x: sx, y: sy, lane: width > 0 ? (sides[k]! - left) / width : 0.5 }))
+    return march
   }
 
   /** El grupo mira hacia donde avanza; si apenas se mueve, hacia donde ya miraba. */
@@ -215,7 +331,7 @@ export class Simulation {
     const { Position, Heading, Unit, Post } = this.units.data
     const values: number[] = []
     for (const id of this.units.all) values.push(id, Unit.type[id]! * 16 + Unit.player[id]!, Position.x[id]!, Position.y[id]!, Heading.x[id]!, Heading.y[id]!, Post.x[id]!, Post.y[id]!)
-    values.push(...this.economy.summary())
+    values.push(...this.economy.summary(), ...this.combat.summary())
     let hash = Math.imul(0x811c9dc5 ^ this.tick, 0x01000193)
     for (const byte of new Uint8Array(Float32Array.from(values).buffer)) hash = Math.imul(hash ^ byte, 0x01000193)
     return (hash >>> 0).toString(16).toUpperCase().padStart(8, '0')

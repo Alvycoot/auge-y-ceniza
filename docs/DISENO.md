@@ -20,7 +20,7 @@ Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los coste
 | Edad | Edificios nuevos | Unidades nuevas |
 | --- | --- | --- |
 | Lumbre | Casa, almacén, molino, cultivo y cuartel | Aldeano y soldado |
-| Fragua | Galería de tiro y establo | Arquero y jinete |
+| Fragua | Galería de tiro, establo y torre | Arquero y jinete |
 | Auge | Taller de asedio y más centros urbanos | Catapulta |
 
 - **Recolectar.** Cada aldeano carga hasta diez y lo lleva al edificio más cercano que lo guarde: el centro urbano acepta de todo; el almacén, madera, oro y piedra; el molino, comida. Por eso conviene levantarlos junto a los recursos. Al agotarse uno, busca otro igual cerca.
@@ -31,15 +31,42 @@ Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los coste
 - **Entrenar.** Hasta diez en cola por edificio, y se paga al pedir. Cancelar lo devuelve todo; derribar una obra devuelve lo que no se había gastado. Cada edificio tiene un punto de reunión, y si está sobre un recurso, los aldeanos nuevos van directos a él.
 - **Edades.** Se pasa desde el centro urbano, pagando comida y oro.
 
+## Combate
+
+| Tropa | Fuerte contra | Débil ante |
+| --- | --- | --- |
+| Soldado | Jinetes | Arqueros |
+| Jinete | Arqueros, catapultas y aldeanos | Soldados |
+| Arquero | Soldados | Jinetes |
+| Catapulta | Edificios y grupos apretados | Jinetes y cualquiera que se le acerque |
+
+- **Daño.** Cada arma tiene un daño, un alcance y una ventaja contra ciertas clases; las corazas restan un poco. A igual gasto gana siempre quien lleva la ventaja, y un ejército variado gana a cualquiera de un solo tipo.
+- **Órdenes.** Clic derecho sobre un rival lo ataca. Con «Avanzar atacando», el grupo va hacia un sitio y se para a pelear con lo que encuentre. Andando sin más, no se detiene por nadie.
+- **Por su cuenta.** Quien está quieto ataca a los que se acercan, acude si golpean a un compañero cercano y luego vuelve a su sitio. Los aldeanos solo pelean si se lo mandan.
+- **Edificios.** Flechas y espadas les hacen poco; para derribarlos están las catapultas. Los dañados arden y los aldeanos los reparan. Las torres y el centro urbano disparan solos.
+- **Niebla de guerra.** Se ve lo que ven las propias unidades y edificios. Lo ya visitado queda en penumbra, con los edificios rivales tal como se vieron la última vez. El minimapa enseña lo mismo.
+- **Final.** Quien se queda sin centros urbanos deja la partida con todo lo que tenga. Gana el último en pie.
+
+## Rival automático
+
+Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta lo que recoge y manda con las mismas órdenes. Lo único que sabe de antemano es dónde empieza cada bando. Las tres dificultades cambian lo bien que juega, sin regalarle recursos; se ajustan en `src/data/dificultades.json`.
+
+| Dificultad | Cómo juega |
+| --- | --- |
+| Fácil | Crece despacio. Ataca pasado el minuto 13, con pocas tropas y sin mirar contra qué. |
+| Normal | Ataca desde el minuto 10 más o menos. Elige tropas según las del contrario, se retira si va perdiendo y contraataca. |
+| Difícil | Decide más a menudo, crece más, manda refuerzos y levanta un segundo centro urbano. |
+
 ## Controles
 
 - Selección con clic y recuadro; doble clic elige a todas las de ese tipo que se vean y mayúsculas añade o quita. Órdenes con clic derecho, también en el minimapa.
 - El clic derecho hace lo que toque según lo que haya debajo: recoger, seguir una obra, cultivar, dejar la carga o andar. Con un edificio elegido, marca su punto de reunión.
 - Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
-- Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar.
+- Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar. Una misma tecla puede servir para una cosa con tropas y para otra con aldeanos o en un edificio.
+- Un aviso dice cuándo y dónde atacan, y con una tecla se va allí. La pausa deja mirar el mapa y dar órdenes.
 - Un grupo anda al paso del más lento y forma al llegar: infantería delante, caballería, arqueros, asedio y, detrás, aldeanos.
-- Ctrl+W cierra la pestaña en cualquier navegador. En pantalla completa, Chrome y Edge permiten evitarlo; por eso el juego la propone. Además habrá guardado automático y aviso antes de salir.
+- Ctrl+W cierra la pestaña en cualquier navegador. En pantalla completa, Chrome y Edge permiten evitarlo; por eso el juego la propone. Si la partida ya va avanzada, el navegador pregunta antes de cerrar. Más adelante habrá guardado automático.
 
 ## Pantallas
 

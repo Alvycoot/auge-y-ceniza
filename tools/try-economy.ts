@@ -178,7 +178,7 @@ class Bot {
         const far = Math.hypot(tx + half - x, ty + half - y)
         // Cerca de casa, pero sin tapar los caminos de las minas.
         if (far < margin || far >= nearest || (type !== 'cultivo' && margin > 4 && (tx + ty) % 2)) continue
-        if (economy.site(type, tx, ty).problem) continue
+        if (economy.site(0, type, tx, ty).problem) continue
         nearest = far
         best = { x: tx, y: ty }
       }

@@ -1,12 +1,53 @@
 import { addComponent, addComponents, addEntity, createWorld, entityExists, hasComponent, query, removeComponent, removeEntity } from 'bitecs'
 import unidades from '../data/unidades.json' with { type: 'json' }
+import type { Armour, TargetClass, Weapon } from './combat/weapons.ts'
 
 export type UnitType = keyof typeof unidades
 export const UNIT_TYPES = Object.keys(unidades) as UnitType[]
-export const UNIT_STATS = UNIT_TYPES.map((type) => unidades[type])
+
+export interface UnitStats {
+  nombre: string
+  plural: string
+  descripcion: string
+  /** Medidas, en casillas. */
+  radio: number
+  alto: number
+  /** Casillas y vueltas por segundo. */
+  velocidad: number
+  giro: number
+  /** Fila que ocupa en la formación; la 0 va delante. */
+  fila: number
+  /** Edad que la desbloquea; 0 es la primera. */
+  edad: number
+  coste: { comida?: number; madera?: number; oro?: number; piedra?: number }
+  /** Segundos que tarda en entrenarse. */
+  tiempo: number
+  /** Habitantes que cuenta. */
+  plazas: number
+  clase: Exclude<TargetClass, 'edificio'>
+  vida: number
+  /** Casillas que alcanza a ver. */
+  vista: number
+  defensa: Armour
+  arma: Weapon
+}
+
+export const UNIT_STATS = UNIT_TYPES.map((type) => unidades[type] as UnitStats)
 
 /** Lo que está haciendo un aldeano. */
 export const Task = { None: 0, Gather: 1, Farm: 2, Build: 3, Deliver: 4 } as const
+
+/** Qué hace cada una cuando hay rivales cerca. */
+export const Stance = {
+  /** Quieta: ataca a quien se acerque y después vuelve a su sitio. */
+  Guard: 0,
+  /** Solo anda, pase lo que pase. */
+  Walk: 1,
+  /** Avanza y se para a pelear con lo que encuentre. */
+  Advance: 2,
+  /** Va a por un objetivo concreto. */
+  Strike: 3,
+} as const
 
 /** Tope de unidades vivas a la vez, entre todos los bandos. */
 export const MAX_UNITS = 4096
@@ -42,6 +83,8 @@ const createComponents = () => ({
     /** Dónde se conformó. */
     restX: floats(),
     restY: floats(),
+    /** 1 si está plantada peleando: no cede el sitio. */
+    firm: new Uint8Array(MAX_UNITS),
   },
   /** Solo lo llevan las que van de camino. */
   Moving: {
@@ -69,6 +112,8 @@ const createComponents = () => ({
     crowd: new Uint16Array(MAX_UNITS),
     /** Radio que ocupa el grupo alrededor del destino: ahí dentro cada una va por su cuenta y, si no hay forma de seguir, se conforma. */
     near: floats(),
+    /** 1 si va detrás de alguien: su destino cambia a cada paso. */
+    chase: new Uint8Array(MAX_UNITS),
   },
   /** El trabajo de los aldeanos; en las demás unidades siempre está a cero. */
   Job: {
@@ -94,6 +139,39 @@ const createComponents = () => ({
     /** Lo que hará al acabar la obra: el recurso más uno, el cultivo en negativo, o 0. */
     after: new Int32Array(MAX_UNITS),
   },
+  /** Vida que le queda. */
+  Health: { now: new Uint16Array(MAX_UNITS) },
+  Fight: {
+    /** Una de `Stance`. */
+    stance: new Uint8Array(MAX_UNITS),
+    /** A quién ataca: una unidad, un edificio en negativo, o 0. */
+    foe: new Int32Array(MAX_UNITS),
+    /** Pasos que faltan para que caiga el golpe que ha empezado, y para poder dar otro. */
+    wind: new Uint8Array(MAX_UNITS),
+    rest: new Uint8Array(MAX_UNITS),
+    /** Golpes empezados: con esto sabe el dibujo cuándo hay uno nuevo. */
+    swings: new Uint8Array(MAX_UNITS),
+    /** 1 si ha dejado su sitio, o su marcha, para pelear. */
+    out: new Uint8Array(MAX_UNITS),
+    /** Adónde volverá después y hacia dónde mirará. */
+    homeX: floats(),
+    homeY: floats(),
+    faceX: floats(),
+    faceY: floats(),
+    /** Marcha con la que avanzaba, o 0, y su carril en ella. */
+    order: new Uint32Array(MAX_UNITS),
+    lane: floats(),
+    /** Desde dónde ataca, medido desde el centro del objetivo. `placed` vale 0 si no ha encontrado hueco. */
+    offX: floats(),
+    offY: floats(),
+    placed: new Uint8Array(MAX_UNITS),
+    /** Lo más cerca que ha estado de su objetivo, y pasos que lleva sin mejorarlo. */
+    best: floats(),
+    bored: new Uint8Array(MAX_UNITS),
+    /** Objetivo al que no ha podido llegar y paso hasta el que no lo vuelve a intentar. */
+    shun: new Int32Array(MAX_UNITS),
+    until: new Uint32Array(MAX_UNITS),
+  },
 })
 
 /** Las unidades de una partida. */
@@ -104,13 +182,13 @@ export class Units {
   private stale = false
 
   add(type: UnitType, player: number, x: number, y: number, faceX = 0, faceY = 1): number {
-    const { Unit, Position, Heading, Speed, Previous, Post, Job } = this.data
+    const { Unit, Position, Heading, Speed, Previous, Post, Job, Health, Fight } = this.data
     const id = addEntity(this.world)
     if (id >= MAX_UNITS) {
       removeEntity(this.world, id)
       throw new Error(`No caben más de ${MAX_UNITS - 1} unidades`)
     }
-    addComponents(this.world, id, Unit, Position, Heading, Speed, Previous, Post, Job)
+    addComponents(this.world, id, Unit, Position, Heading, Speed, Previous, Post, Job, Health, Fight)
     Unit.type[id] = UNIT_TYPES.indexOf(type)
     Unit.player[id] = player
     Unit.radius[id] = unidades[type].radio
@@ -124,8 +202,10 @@ export class Units {
     Post.pressed[id] = 0
     Post.tries[id] = 0
     Post.loose[id] = 0
-    for (const part of Object.values(Job)) part[id] = 0
+    Post.firm[id] = 0
+    for (const part of [...Object.values(Job), ...Object.values(Fight)]) part[id] = 0
     Job.cell[id] = -1
+    Health.now[id] = unidades[type].vida
     this.stale = true
     return id
   }

@@ -18,6 +18,32 @@ function groundOf(map: GameMap, scale: number, bare: boolean): HTMLCanvasElement
   return ground
 }
 
+/** Lo que tapa la niebla, a un píxel por casilla: al estirarlo se suaviza solo. */
+class VeilImage {
+  private readonly canvas = document.createElement('canvas')
+  private readonly image: ImageData
+  private version = -1
+
+  constructor(size: number) {
+    this.canvas.width = this.canvas.height = size
+    this.image = new ImageData(size, size)
+  }
+
+  draw(pen: CanvasRenderingContext2D, veil: Match['veil'], side: number): void {
+    if (!veil) return
+    if (veil.version !== this.version) {
+      const { data } = this.image
+      for (let k = 0; k < veil.now.length; k++) data.set([22, 19, 19, veil.now[k] ? 0 : veil.ever[k] ? 125 : 255], k * 4)
+      this.canvas.getContext('2d')!.putImageData(this.image, 0, 0)
+      this.version = veil.version
+    }
+    pen.drawImage(this.canvas, 0, 0, side, side)
+  }
+}
+
+/** Segundos que se señala un ataque en el minimapa. */
+const ALARM_TIME = 4
+
 /** Mapa pequeño con las tropas, los edificios y el trozo que se ve. Clic izquierdo: ir allí. Clic derecho: mandar allí. */
 export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -31,6 +57,7 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
     const brush = ground.getContext('2d')!
     // Debajo de cada árbol y cada mina: es lo que se ve cuando se acaban.
     const bare = groundOf(map, scale, true)
+    const veil = new VeilImage(map.size)
     let erased = 0
 
     let request = 0
@@ -50,9 +77,11 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
       }
       pen.imageSmoothingQuality = 'high'
       pen.drawImage(ground, 0, 0, side, side)
+      veil.draw(pen, match.veil, side)
       drawBuildings(pen, match, tile)
       drawUnits(pen, match, tile)
       drawView(pen, engine.outline, tile)
+      drawAlarms(pen, match, tile)
     }
     request = requestAnimationFrame(paint)
     return () => cancelAnimationFrame(request)
@@ -74,6 +103,7 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
         const { x, y } = spotOf(e)
         if (e.button === 2) return match.command(null, x, y)
         if (e.button !== 0) return
+        if (engine.commander.aiming) return engine.commander.strikeAt(null, x, y, e.shiftKey)
         e.currentTarget.setPointerCapture(e.pointerId)
         engine.lookAt(x, y)
       }}
@@ -108,10 +138,23 @@ function drawUnits(pen: CanvasRenderingContext2D, match: Match, tile: number): v
     pen.fillStyle = color
     for (const id of list) pen.fillRect(Position.x[id]! * tile - side / 2, Position.y[id]! * tile - side / 2, side, side)
   }
-  const { all } = match.units
+  const all = match.units.all.filter(match.shows)
   dots(all, 'rgb(20 16 12 / 0.75)', size + 1.5 * devicePixelRatio)
   PLAYER_COLORS.forEach(({ hex }, player) => dots(all.filter((id) => Unit.player[id] === player), hex, size))
   dots(match.selected, '#fff3d6', size)
+}
+
+/** Aros que se cierran sobre cada sitio donde acaban de atacar. */
+function drawAlarms(pen: CanvasRenderingContext2D, match: Match, tile: number): void {
+  for (const { x, y, age } of match.alarms) {
+    if (age > ALARM_TIME) continue
+    const turn = age % 1
+    pen.beginPath()
+    pen.arc(x * tile, y * tile, (3 + 17 * (1 - turn)) * devicePixelRatio, 0, Math.PI * 2)
+    pen.strokeStyle = `rgb(255 74 48 / ${0.35 + 0.65 * turn})`
+    pen.lineWidth = 2.5 * devicePixelRatio
+    pen.stroke()
+  }
 }
 
 function drawView(pen: CanvasRenderingContext2D, corners: { x: number; y: number }[], tile: number): void {

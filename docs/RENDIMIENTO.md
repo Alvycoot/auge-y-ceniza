@@ -6,9 +6,41 @@ La gráfica del equipo de medida rinde más o menos el doble que una de gama med
 
 ## Cómo repetir la medida
 
-Abre el juego con `?medir` al final de la dirección, cierra lo demás que use la gráfica y deja la ventana a la vista medio minuto. Juega con 500 unidades elegidas que van y vienen sin parar, a 1920 × 1080 y sin el tope de la pantalla, y espera a que la gráfica termine cada tanda. Incluye la simulación, las animaciones, las sombras y los aros de selección. Al final repite la medida con una base entera de 45 edificios.
+Abre el juego con `?medir` al final de la dirección, cierra lo demás que use la gráfica y deja la ventana a la vista medio minuto. Juega con 500 unidades elegidas que van y vienen sin parar, a 1920 × 1080 y sin el tope de la pantalla, y espera a que la gráfica termine cada tanda. Incluye la simulación, las animaciones, las sombras, los aros de selección y las barras de vida. Al final repite la medida con una base entera de 45 edificios y en plena batalla, con 250 unidades contra otras 250.
 
 Para comparar dos versiones hay que medirlas una detrás de otra: con el equipo ocupado, los resultados pueden bajar a la mitad.
+
+## Fase 4: combate y rival (24 de diciembre de 2026)
+
+Se añaden la niebla de guerra, los ataques, las flechas y piedras, el polvo y las chispas, los edificios que arden y se derrumban, y las barras de vida.
+
+**Antes y después, en un bosque mediano con calidad media y 500 unidades elegidas. Las dos versiones se midieron por turnos, dos veces cada una, con la ventana a la vista:**
+
+| Versión | Cámara de juego | Lejos | Cerca | Sin unidades |
+| --- | ---: | ---: | ---: | ---: |
+| Fase 3 | 595 y 637 | 517 y 505 | 604 y 602 | 828 y 832 |
+| **Fase 4** | **536 y 539** | **492 y 494** | **533 y 561** | **822 y 812** |
+| Fase 4, batalla de 250 contra 250 | 508 y 444 | 470 y 467 | 451 y 470 | |
+| Fase 3, con una base entera | 534 y 532 | 440 y 473 | 443 y 477 | |
+| Fase 4, con una base entera | 456 y 431 | 419 y 423 | 414 y 414 | |
+
+Lo nuevo cuesta unos 0,25 ms por imagen, casi todo de procesador: actualizar la niebla y colocar 500 barras de vida. Sigue muy por encima del listón.
+
+**Imágenes por segundo en cada calidad:**
+
+| Calidad | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Baja | 1.060 y 1.050 | 1.006 y 982 | 1.101 y 1.060 |
+| **Media** | **536 y 539** | **492 y 494** | **533 y 561** |
+| Alta | 475 y 486 | 410 y 416 | 442 y 394 |
+
+**Mapas grandes vistos desde lejos, en calidad media:**
+
+| Llanura | Bosque | Desierto | Paso de montaña |
+| ---: | ---: | ---: | ---: |
+| 512 y 480 | 457 y 455 | 493 y 501 | 462 y 469 |
+
+**La simulación.** Cada paso cuesta 0,86 ms con las 500 en marcha y 0,80 ms con todas peleando. Hay veinte por segundo, así que es menos del 2 % del tiempo. En una partida de media hora entre tres rivales automáticos, ningún paso pasó de 4 ms.
 
 ## Fase 3: economía (24 de diciembre de 2026)
 

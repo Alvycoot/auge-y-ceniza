@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import dificultades from '../data/dificultades.json'
 import mapas from '../data/mapas.json'
 import type { Engine } from '../app/engine.ts'
 import type { GeneratedMap } from '../app/map-client.ts'
 import { randomSeed } from '../app/seeds.ts'
+import { DIFFICULTIES, type Difficulty } from '../sim/ai/levels.ts'
 import { SEED_MAX_LENGTH } from '../sim/map/settings.ts'
 import { MAP_SIZES, MAP_TYPES, RESOURCES, type MapSettings, type ResourceId } from '../sim/map/types.ts'
 import { TerrainIcon } from './icons.tsx'
@@ -18,11 +20,13 @@ interface Props {
   result: GeneratedMap | null
   error: string | null
   busy: boolean
+  difficulty: Difficulty
   onChange(change: Partial<MapSettings>): void
+  onDifficulty(difficulty: Difficulty): void
   onEnter(): void
 }
 
-export function Workshop({ engine, settings, result, error, busy, onChange, onEnter }: Props) {
+export function Workshop({ engine, settings, result, error, busy, difficulty, onChange, onDifficulty, onEnter }: Props) {
   const left = useRef<HTMLElement>(null)
   const right = useRef<HTMLElement>(null)
 
@@ -67,8 +71,12 @@ export function Workshop({ engine, settings, result, error, busy, onChange, onEn
         <Scale label="Bosques" low="Claros" high="Espesura" value={settings.bosques} onChange={(bosques) => onChange({ bosques })} />
         <Scale label="Riqueza de recursos" low="Escasos" high="Abundantes" value={settings.riqueza} onChange={(riqueza) => onChange({ riqueza })} />
         <div className="acciones">
+          <div className="rivales">
+            <Choice legend={settings.jugadores > 2 ? 'Rivales' : 'Rival'} name="dificultad" value={difficulty} options={DIFFICULTIES.map((id) => [id, dificultades[id].nombre])} onChange={onDifficulty} />
+            <p className="nota">{dificultades[difficulty].descripcion}</p>
+          </div>
           <button type="button" className="principal" onClick={onEnter} disabled={!result || busy || error !== null}>
-            Entrar en el mapa
+            Empezar la partida
           </button>
           <CopyLink />
           <a href={`${import.meta.env.BASE_URL}licencias.txt`} target="_blank" rel="noreferrer">

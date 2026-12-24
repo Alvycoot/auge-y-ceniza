@@ -41,7 +41,8 @@ export class Marks {
     geometry.setAttribute('tone', new InterleavedBufferAttribute(this.buffer, 4, 4))
     geometry.instanceCount = 0
 
-    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+    // Las señales son de quien juega: la niebla no las tapa.
+    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false })
     material.name = 'Señales'
     const spot = attribute<'vec4'>('spot', 'vec4')
     const tone = attribute<'vec4'>('tone', 'vec4')

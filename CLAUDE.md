@@ -1,6 +1,6 @@
 # Auge y Ceniza: guía de trabajo
 
-Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases están en `docs/DISENO.md`. **Hechas: fases 1, 2 y 3.** Al acabar una fase se publica, se explica en español sencillo qué probar y se espera respuesta antes de seguir.
+Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases están en `docs/DISENO.md`. **Hechas: fases 1, 2, 3 y 4.** Al acabar una fase se publica, se explica en español sencillo qué probar y se espera respuesta antes de seguir.
 
 ## Órdenes
 
@@ -17,6 +17,8 @@ Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases e
 
 `tools/draw-maps.ts` y `tools/try-map.ts` dibujan mapas y buscan semillas problemáticas en cantidad. `node tools/try-marches.ts marcha` y `… revuelo` juegan 24 mapas con 500 unidades y cuentan las que se atascan: pásalos al tocar `movement.ts`, `formation.ts` o `paths/`. `node tools/try-economy.ts` juega 24 partidas de 15 minutos con un jugador automático y dice en qué minuto llega a cada meta: pásalo al tocar `economy/` o los costes. Todos los fallos tienen que salir a 0; las pruebas normales no cubren tantos casos.
 
+`node tools/try-battles.ts` enfrenta ejércitos del mismo precio: pásalo al tocar `unidades.json` o `combat/`. `node tools/try-matches.ts dificil-normal,normal-facil 4` juega partidas enteras entre rivales automáticos, unas veinte en veinte segundos: pásalo al tocar `ai/`, los costes o las armas. Cada dificultad tiene que ganar a la de debajo; entre iguales es normal que no acaben.
+
 Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bucle, y `engine.match.advance(1 / 60)` seguido de `view.render(1 / 60)` avanza un fotograma. Para que se muevan también los paneles y lo que señala el cursor, añade `engine.commander.update()` y `engine.pulse(performance.now())`.
 
 ## Partes
@@ -27,8 +29,8 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - `src/app`: bucle, partida en curso (`match.ts`), selección, órdenes, teclas, ajustes guardados y medición.
 - `src/render`: Three.js. No decide nada del juego. Las unidades, en `units/`; los edificios, en `buildings/`.
 - `src/worker`: hilos aparte, para mapas y rutas.
-- `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `paths/`, los caminos; `economy/`, recursos, edificios, aldeanos y colas.
-- `src/data`: JSON con unidades, tropas, edificios, edades, mapas, recursos, colores, cámara, teclas y calidad.
+- `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `paths/`, los caminos; `economy/`, recursos, edificios, aldeanos y colas; `combat/`, armas y pelea; `sight.ts`, la niebla de guerra; `ai/`, el rival automático.
+- `src/data`: JSON con unidades, tropas, edificios, edades, dificultades, mapas, recursos, colores, cámara, teclas y calidad.
 
 ## Reglas
 
@@ -36,7 +38,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - **La partida solo cambia con `simulation.order`.** El dibujo y los menús la miran sin tocarla. Las rutas se recogen siempre dos pasos después de pedirlas, tarde lo que tarde el hilo.
 - **El suelo solo se cambia con `Ground.change`**, que avisa también al hilo de rutas. Si se toca la rejilla por otro lado, las dos copias dejan de coincidir.
 - Lo que se puede hacer o no lo dice la economía (`refusesBuilding`, `refusesTraining`, `refusesAdvance`, `site`). Los paneles preguntan ahí en vez de repetir las cuentas.
-- Recorre las unidades con `units.all`: el orden de bitECS depende de las altas y bajas anteriores. Los números se reutilizan, así que al retirar unidades hay que llamar a `selection.prune`.
+- Recorre las unidades con `units.all`: el orden de bitECS depende de las altas y bajas anteriores. Los números se reutilizan enseguida: quien guarde alguno tiene que olvidarlo con el suceso `died`.
 - Si cambian a propósito los mapas que da cada semilla, actualiza las huellas con `npx vitest run -u` y dilo: los enlaces compartidos darán otro mapa.
 - **Sombreadores solo en TSL**, con materiales `*NodeMaterial`. Ni `ShaderMaterial` ni GLSL.
 - El color del terreno sale siempre de `ambientes.json`; de las texturas ajenas solo se usan relieve y brillo. El de cada bando sale de `bandos.json` y se aplica con la máscara guardada en los vértices.
@@ -59,6 +61,15 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Una obra no cierra el suelo hasta que llega el primer aldeano (`solid`). Entonces sale quien esté encima.
 - Un hueco pequeño que se quedaría sin salida se cierra con el edificio (`pockets`). Si lo que se cierra es un paso de verdad, no se puede construir.
 - Al terminar una obra, cada aldeano va a la siguiente que tenga cerca o encargada; si no hay, usa lo que ha levantado o vuelve a lo que hacía.
+
+## Combate y niebla
+
+- `simulation.events` cuenta lo que ha pasado en el paso: bajas, golpes, derrumbes, final. De ahí salen los avisos, el dibujo y lo que aprende el rival.
+- Un objetivo (`Fight.foe`) es el número de una unidad, o el de un edificio en negativo.
+- Los golpes de un paso se aplican todos juntos al final. Si no, ganaría siempre el del número más bajo.
+- El dibujo y los paneles preguntan a `Lookout` qué se ve, nunca a la economía: los edificios rivales se enseñan como se vieron la última vez, aunque ya no existan.
+- El rival decide con `sight.known` y `sight.seesAt`. Si mira la vida o el sitio de algo que no ve, hace trampas.
+- La casa (`household.ts`) y el ejército (`warband.ts`) del rival piensan por turnos; sus órdenes pasan por `refusesBuilding` y `site` como las de cualquiera.
 
 ## Trampas de Three.js r188
 

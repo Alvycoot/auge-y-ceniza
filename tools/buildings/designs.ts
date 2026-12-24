@@ -160,7 +160,26 @@ export async function taller(kit: Kit): Promise<Soup> {
 }
 
 /** Dónde arden los braseros de cada edificio, a la altura de la llama. */
-export const FIRES: Record<string, [number, number, number][]> = { centro: [[-0.22, 0.55, 1.3], [1.32, 0.55, 1.16]] }
+export const FIRES: Record<string, [number, number, number][]> = { centro: [[-0.22, 0.55, 1.3], [1.32, 0.55, 1.16]], torre: [[0.7, 0.5, 0.72]] }
+
+/** Pie de hierro para un fuego. */
+function brazier(s: Shape, x: number, y: number, z: number): void {
+  for (let k = 0; k < 3; k++) {
+    const a = k * 2.094 + 0.5
+    s.tube(v(x + Math.cos(a) * 0.17, 0, z + Math.sin(a) * 0.17), v(x + Math.cos(a) * 0.08, y - 0.1, z + Math.sin(a) * 0.08), 0.026, 0.026, 4, IRON)
+  }
+  s.tube(v(x, y - 0.16, z), v(x, y, z), 0.07, 0.19, 7, IRON)
+}
+
+/** Torre de vigía, con galería de madera y flechas de repuesto al pie. */
+export async function torre(kit: Kit): Promise<Soup> {
+  return [
+    ...base(2, 'torre'),
+    ...on(await kit.building('tower_B'), { z: -0.06, scale: 1.62 }),
+    ...own((s) => FIRES.torre!.forEach(([x, y, z]) => brazier(s, x, y, z))),
+    ...on(await kit.prop('bucket_arrows'), { x: -0.68, z: 0.72, scale: 2.3, turn: 0.4 }),
+  ]
+}
 
 /** Gran casa de piedra y madera, con su torre, un pozo y un puesto de mercado. */
 export async function centro(kit: Kit): Promise<Soup> {
@@ -187,13 +206,7 @@ export async function centro(kit: Kit): Promise<Soup> {
       }
       pennant(s, -0.24, 1.62, front + 0.05, 0.3, 0.72)
       pennant(s, 1.34, 1.62, front + 0.05, 0.3, 0.72)
-      for (const [x, y, z] of FIRES.centro!) {
-        for (let k = 0; k < 3; k++) {
-          const a = k * 2.094 + 0.5
-          s.tube(v(x + Math.cos(a) * 0.17, 0, z + Math.sin(a) * 0.17), v(x + Math.cos(a) * 0.08, y - 0.1, z + Math.sin(a) * 0.08), 0.026, 0.026, 4, IRON)
-        }
-        s.tube(v(x, y - 0.16, z), v(x, y, z), 0.07, 0.19, 7, IRON)
-      }
+      for (const [x, y, z] of FIRES.centro!) brazier(s, x, y, z)
       // Chimenea.
       block(s, { x: 1.5, y: 2.3, z: -1.1, w: 0.36, h: 1.15, d: 0.36 }, STONE)
       block(s, { x: 1.5, y: 3.4, z: -1.1, w: 0.48, h: 0.12, d: 0.48 }, DARK_STONE)

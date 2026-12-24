@@ -1,16 +1,19 @@
 import recursos from '../data/recursos.json' with { type: 'json' }
 import tropas from '../data/tropas.json' with { type: 'json' }
 import type { Stage } from '../render/view.ts'
+import type { Difficulty } from '../sim/ai/levels.ts'
 import { centerOf, type Building } from '../sim/economy/buildings.ts'
 import type { Economy } from '../sim/economy/economy.ts'
 import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, queueTicks, START, trains, UNIT_COST, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
-import type { Player } from '../sim/economy/treasury.ts'
+import type { Player, Tally } from '../sim/economy/treasury.ts'
+import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
 import type { PathSource } from '../sim/paths/service.ts'
 import type { WalkGrid } from '../sim/paths/walk-grid.ts'
 import { Simulation, TICKS } from '../sim/simulation.ts'
 import { Task, UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
-import { eventText, listOf, refusalText, SITE_TEXT, type Message } from './messages.ts'
+import { Lookout } from './lookout.ts'
+import { ALARM_TEXT, eventText, listOf, refusalText, SITE_TEXT, type Message } from './messages.ts'
 import { Selection } from './selection.ts'
 
 /** Pasos de simulación que se recuperan como mucho tras un parón. */
@@ -20,6 +23,15 @@ const GOAL_TIME = 1
 /** Segundos que se lee un aviso y cuántos hay a la vez. */
 const MESSAGE_TIME = 5
 const MESSAGES = 3
+/** Segundos que se enseña al empezar cómo se gana. */
+const WELCOME_TIME = 12
+/** Un ataque a menos de estas casillas de otro es el mismo, y se da por acabado tras estos segundos de calma. */
+const ALARM_REACH = 14
+const ALARM_REST = 10
+/** Segundos de partida sin repetir el mismo aviso de ataque: en una batalla larga cansaría. */
+const HUSH = { tropa: 30, aldeano: 15, edificio: 15 }
+/** Segundos de partida a partir de los que se pregunta antes de dejarla. */
+const STAKE = 60
 /** Bando de quien juega. */
 export const PLAYER = 0
 /** Lo rápido que puede ir el tiempo. */
@@ -29,6 +41,22 @@ type Goal = Stage['goals'][number]
 type Source = PathSource & { dispose?(): void }
 /** Lo que hay bajo el cursor, además del suelo. */
 export type Target = { kind: 'unit' | 'building' | 'node'; id: number }
+
+/** Un sitio donde han atacado a los de quien juega. */
+export interface Alarm {
+  x: number
+  y: number
+  /** Segundos desde que empezó, y desde el último golpe. */
+  age: number
+  calm: number
+}
+
+export interface Options {
+  /** Lo bien que juegan los demás bandos. Si no se dice, no hacen nada. */
+  difficulty?: Difficulty
+  /** Se empieza con un ejército de tantos en vez de con unos aldeanos: es para medir. */
+  army?: number
+}
 
 /** Reparte un número de tropas según el peso de cada tipo; lo que sobra va al primero. */
 export function composeArmy(size: number, share: Partial<Record<UnitType, number>>): UnitType[] {
@@ -42,15 +70,32 @@ export function composeArmy(size: number, share: Partial<Record<UnitType, number
 /** Una partida en marcha: hace avanzar la simulación y recuerda qué hay elegido. */
 export class Match implements Stage {
   readonly simulation: Simulation
+  /** Lo que ve quien juega. */
+  readonly lookout: Lookout
   readonly selection = new Selection()
+  readonly player = PLAYER
   readonly stepsPerSecond = TICKS
   between = 0
   speed = 1
   goals: Goal[] = []
   ghost: Stage['ghost'] = null
   hover: Stage['hover'] = null
+  paused = false
+  /** Cómo le ha ido a quien juega, o `null` si sigue en la partida. */
+  outcome: 'gana' | 'pierde' | null = null
+  /** Las cuentas de cada bando al acabar, y el paso en el que fue. */
+  report: readonly { player: number; tally: Tally }[] = []
+  private ended = 0
+  /** Hasta qué paso no se vuelve a dar cada aviso de ataque. */
+  private readonly hushed = { tropa: 0, aldeano: 0, edificio: 0 }
+  /** Ataques que está sufriendo, y el último que ha habido. */
+  alarms: readonly Alarm[] = []
+  lastAlarm: Alarm | null = null
+  /** ¿Se ve ese punto en la pantalla? De lo que se está viendo no hace falta avisar. */
+  onScreen: (x: number, y: number) => boolean = () => false
   /** Avisos que se están enseñando, del más viejo al más nuevo. */
   messages: readonly Message[] = []
+  news: Stage['news'] = []
   onMessages: () => void = () => {}
   /** Pasos pendientes de dar. */
   private debt = 0
@@ -60,19 +105,23 @@ export class Match implements Stage {
   private lastIdle = -1
   private readonly paths: Source
 
-  /** Con `army` se empieza con ese ejército, para medir; sin él, con unos pocos aldeanos. */
-  constructor(map: GameMap, paths: (grid: WalkGrid) => Source, army?: number) {
+  constructor(map: GameMap, paths: (grid: WalkGrid) => Source, { difficulty, army }: Options = {}) {
     let source!: Source
-    this.simulation = new Simulation(map, (grid) => (source = paths(grid)))
+    const rivals = difficulty ? Object.fromEntries(map.bases.filter(({ jugador }) => jugador !== PLAYER).map(({ jugador }) => [jugador, difficulty])) : {}
+    this.simulation = new Simulation(map, (grid) => (source = paths(grid)), { fog: true, rivals })
+    this.lookout = new Lookout(this.simulation, PLAYER)
     this.paths = source
-    const { guarnicion, ejercito } = tropas
-    const size = Object.values(guarnicion).reduce((a, b) => a + b, 0)
+    // Todos empiezan igual: un centro urbano y unos aldeanos.
     for (const { jugador, x, y } of map.bases) {
       this.simulation.found('centro', jugador, x, y)
-      if (jugador !== PLAYER) this.simulation.spawn(jugador, composeArmy(size, guarnicion), x + 0.5, y + 6)
-      else if (army !== undefined) this.simulation.spawn(jugador, composeArmy(army, ejercito), x + 0.5, y + 7)
+      if (jugador === PLAYER && army !== undefined) this.simulation.spawn(jugador, composeArmy(army, tropas.ejercito), x + 0.5, y + 7)
       else this.simulation.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x + 0.5, y + 4.6)
     }
+    this.simulation.begin()
+    this.lookout.update()
+    if (!difficulty) return
+    const goal = map.bases.length > 2 ? 'Derriba los centros urbanos de tus rivales' : 'Derriba el centro urbano de tu rival'
+    this.messages = [{ id: 0, text: `${goal} y protege el tuyo`, tone: 'bien', left: WELCOME_TIME }]
   }
 
   // --- Qué hay ---
@@ -85,16 +134,45 @@ export class Match implements Stage {
     return this.simulation.economy
   }
 
-  get buildings() {
-    return this.economy.buildings
-  }
-
   get nodes() {
     return this.economy.nodes
   }
 
+  /** Los edificios que se ven o se recuerdan. */
+  get buildings(): Lookout['buildings'] {
+    return this.lookout.buildings
+  }
+
   get gone(): readonly number[] {
-    return this.economy.nodes.gone
+    return this.lookout.gone
+  }
+
+  get veil(): Stage['veil'] {
+    return this.lookout.veil
+  }
+
+  get shots(): Stage['shots'] {
+    return this.simulation.combat.shots
+  }
+
+  get tick(): number {
+    return this.simulation.tick
+  }
+
+  /** Veces que va el tiempo más rápido de lo normal; en pausa, ninguna. */
+  get pace(): number {
+    return this.paused ? 0 : this.speed
+  }
+
+  /** Segundos de partida. */
+  get seconds(): number {
+    return Math.floor((this.outcome ? this.ended : this.tick) / TICKS)
+  }
+
+  shows = (id: number): boolean => this.lookout.shows(id)
+
+  sees(x: number, z: number): boolean {
+    return this.lookout.sees(x, z)
   }
 
   /** Las reservas, la edad y los habitantes de quien juega. */
@@ -108,7 +186,7 @@ export class Match implements Stage {
 
   /** Dónde está el primer centro urbano que quede en pie; si no hay ninguno, donde se empezó. */
   get home(): { x: number; y: number; building: Building | null } | null {
-    for (const building of this.buildings.all) if (building.player === PLAYER && building.type === 'centro' && building.done) return { ...centerOf(building), building }
+    for (const building of this.economy.buildings.all) if (building.player === PLAYER && building.type === 'centro' && building.done) return { ...centerOf(building), building }
     return this.base ? { x: this.base.x + 0.5, y: this.base.y + 0.5, building: null } : null
   }
 
@@ -142,7 +220,7 @@ export class Match implements Stage {
   /** Cuánto falta para la edad siguiente, de 0 a 1, o `null` si no se está pasando. */
   get ageProgress(): number | null {
     if (!this.me.advancing) return null
-    for (const { player, queue, spent, started } of this.buildings.all) if (player === PLAYER && started && queue[0] === ADVANCE) return spent / queueTicks(ADVANCE, this.me.age)
+    for (const { player, queue, spent, started } of this.economy.buildings.all) if (player === PLAYER && started && queue[0] === ADVANCE) return spent / queueTicks(ADVANCE, this.me.age)
     return 0
   }
 
@@ -183,7 +261,7 @@ export class Match implements Stage {
   }
 
   get chosen(): Building | null {
-    return this.buildings.get(this.selection.building) ?? null
+    return this.economy.buildings.get(this.selection.building) ?? null
   }
 
   /** ¿Lo elegido es de otro bando? Entonces solo se puede mirar. */
@@ -222,20 +300,37 @@ export class Match implements Stage {
 
   // --- Órdenes ---
 
+  /** ¿Se perdería algo que merezca la pena si se dejara ahora? */
+  get atStake(): boolean {
+    return this.outcome === null && this.seconds > STAKE
+  }
+
+  /** ¿Es de otro bando? */
+  isFoe({ kind, id }: Target): boolean {
+    if (kind === 'unit') return !this.isMine(id)
+    return kind === 'building' && this.lookout.building(id)?.player !== PLAYER
+  }
+
+  /** ¿Hay elegidas unidades propias a las que mandar? */
+  get commands(): boolean {
+    return this.selected.length > 0 && !this.watching
+  }
+
   /** Clic derecho: lo que haga falta según lo que haya en ese punto. */
   command(target: Target | null, x: number, y: number): void {
     const { nodes, ready } = this
     // El suelo que se ve detrás de un árbol no es donde está el árbol.
     const node = target?.kind === 'node' ? { x: nodes.x[target.id]! + 0.5, y: nodes.y[target.id]! + 0.5 } : null
     if (ready) return this.setRally(ready, node?.x ?? x, node?.y ?? y)
+    if (!this.commands) return
+    if (target && this.isFoe(target)) return this.attack(target)
     const units = [...this.selected]
-    if (units.length === 0 || this.watching) return
     const villagers = this.builders.length > 0
     if (node && villagers) {
       this.simulation.order({ kind: 'gather', player: PLAYER, units, node: target!.id })
       return this.point(units, node.x, node.y, 0.8)
     }
-    const building = target?.kind === 'building' ? this.buildings.get(target.id) : undefined
+    const building = target?.kind === 'building' ? this.economy.buildings.get(target.id) : undefined
     if (building?.player === PLAYER && villagers) {
       this.simulation.order({ kind: 'work', player: PLAYER, units, building: building.id })
       const center = centerOf(building)
@@ -245,22 +340,48 @@ export class Match implements Stage {
   }
 
   move(x: number, y: number): void {
-    const units = [...this.selected]
-    if (units.length === 0 || this.watching) return
-    this.simulation.order({ kind: 'move', player: PLAYER, units, x, y })
-    this.point(units, x, y, 0.6)
+    this.march('move', x, y)
   }
 
-  /** Señala adónde se acaba de mandar a unas unidades. */
-  private point(units: readonly number[], x: number, y: number, radius: number): void {
+  /** Ir a un sitio peleando con lo que se encuentre por el camino. */
+  assault(x: number, y: number): void {
+    this.march('assault', x, y)
+  }
+
+  private march(kind: 'move' | 'assault', x: number, y: number): void {
+    if (!this.commands) return
+    const units = [...this.selected]
+    this.simulation.order({ kind, player: PLAYER, units, x, y })
+    this.point(units, x, y, 0.6, kind === 'assault')
+  }
+
+  /** A por alguien de otro bando, o a por un edificio suyo. */
+  attack({ kind, id }: Target): void {
+    if (!this.commands) return
+    const units = [...this.selected]
+    if (kind === 'unit') {
+      const { Position, Unit } = this.units.data
+      this.simulation.order({ kind: 'attack', player: PLAYER, units, foe: id })
+      return this.point([], Position.x[id]!, Position.y[id]!, Unit.radius[id]! * 1.6, true)
+    }
+    const building = this.lookout.building(id)
+    if (!building) return
+    const { x, y } = centerOf(building)
+    // Si es un recuerdo de algo que ya no está, van hasta allí y lo descubren.
+    if (this.economy.buildings.get(id)) this.simulation.order({ kind: 'attack', player: PLAYER, units, foe: -id })
+    else this.simulation.order({ kind: 'assault', player: PLAYER, units, x, y })
+    this.point([], x, y, building.side * 0.62, true)
+  }
+
+  /** Señala adónde se acaba de mandar a unas unidades; `foe` lo pinta como un ataque. */
+  private point(units: readonly number[], x: number, y: number, radius: number, foe = false): void {
     this.sent = units
-    this.goals = [{ x, z: y, radius, age: 0 }]
+    this.goals = [{ x, z: y, radius, age: 0, foe }]
   }
 
   stop(): void {
-    const units = this.selected
-    if (units.length === 0 || this.watching) return
-    this.simulation.order({ kind: 'stop', player: PLAYER, units: [...units] })
+    if (!this.commands) return
+    this.simulation.order({ kind: 'stop', player: PLAYER, units: [...this.selected] })
     this.goals = []
     this.sent = []
   }
@@ -282,7 +403,7 @@ export class Match implements Stage {
   /** Empieza una obra con la esquina noroeste en una casilla. Con `later`, quien ya esté en otra la acaba antes. */
   build(type: BuildingType, x: number, y: number, later: boolean): boolean {
     if (!this.canPlace(type)) return false
-    const { problem } = this.economy.site(type, x, y)
+    const { problem } = this.economy.site(PLAYER, type, x, y)
     if (problem) {
       this.say(SITE_TEXT[problem], 'mal')
       return false
@@ -327,17 +448,38 @@ export class Match implements Stage {
 
   // --- Avisos ---
 
-  say(text: string, tone: Message['tone']): void {
+  say(text: string, tone: Message['tone'], place?: Message['place']): void {
     // Repetido no se amontona: solo se alarga.
-    this.messages = [...this.messages.filter((message) => message.text !== text), { id: ++this.written, text, tone, left: MESSAGE_TIME }].slice(-MESSAGES)
+    this.messages = [...this.messages.filter((message) => message.text !== text), { id: ++this.written, text, tone, left: MESSAGE_TIME, place }].slice(-MESSAGES)
     this.onMessages()
+  }
+
+  /** Avisa de un ataque una sola vez, dure lo que dure. */
+  private raiseAlarm({ what, x, y }: Extract<GameEvent, { kind: 'hurt' }>): void {
+    const same = this.alarms.find((alarm) => (alarm.x - x) * (alarm.x - x) + (alarm.y - y) * (alarm.y - y) < ALARM_REACH * ALARM_REACH)
+    if (same) {
+      same.calm = 0
+      return
+    }
+    this.lastAlarm = { x, y, age: 0, calm: 0 }
+    this.alarms = [...this.alarms, this.lastAlarm]
+    // De las tropas que se están viendo pelear no hace falta decir nada.
+    if (this.tick < this.hushed[what] || (what === 'tropa' && this.onScreen(x, y))) return
+    this.hushed[what] = this.tick + HUSH[what] * TICKS
+    this.say(ALARM_TEXT[what], 'mal', { x, y })
+  }
+
+  /** Levanta la niebla, para mirar el mapa al acabar. */
+  reveal(): void {
+    this.lookout.open()
   }
 
   // --- El tiempo ---
 
   /** Avanza la partida lo que ha durado el último fotograma. */
   advance(dt: number): void {
-    this.debt = Math.min(this.debt + dt * TICKS * this.speed, CATCH_UP)
+    this.debt = Math.min(this.debt + dt * TICKS * this.pace, CATCH_UP)
+    const news: GameEvent[] = []
     while (this.debt >= 1) {
       // Si falta una ruta por llegar se espera: saltársela daría una partida distinta.
       if (!this.simulation.ready) {
@@ -345,13 +487,21 @@ export class Match implements Stage {
         break
       }
       this.simulation.step()
+      this.lookout.update()
       this.debt--
       this.markPosts()
       this.tell()
+      news.push(...this.simulation.events.filter((event) => this.lookout.notices(event)))
     }
+    if (news.length > 0) this.news = news
     this.between = this.debt
     for (const goal of this.goals) goal.age += dt / GOAL_TIME
     if (this.goals.some((goal) => goal.age >= 1)) this.goals = this.goals.filter((goal) => goal.age < 1)
+    for (const alarm of this.alarms) {
+      alarm.age += dt
+      alarm.calm += dt * this.pace
+    }
+    if (this.alarms.some(({ calm }) => calm > ALARM_REST)) this.alarms = this.alarms.filter(({ calm }) => calm <= ALARM_REST)
     for (const message of this.messages) message.left -= dt
     if (this.messages.some(({ left }) => left <= 0)) {
       this.messages = this.messages.filter(({ left }) => left > 0)
@@ -359,13 +509,32 @@ export class Match implements Stage {
     }
   }
 
-  /** Cuenta lo que ha pasado en el último paso y suelta el edificio elegido si ya no está. */
+  /** Cuenta lo que ha pasado en el último paso y suelta lo que ya no está. */
   private tell(): void {
-    for (const event of this.economy.events) {
-      const message = event.player === PLAYER ? eventText(event) : null
-      if (message) this.say(message.text, message.tone)
+    const { events } = this.simulation
+    if (events.length > 0) {
+      const gone = new Set<number>()
+      for (const event of events) {
+        if (event.kind === 'died') gone.add(event.unit)
+        else if (event.kind === 'hurt' && event.player === PLAYER) this.raiseAlarm(event)
+        else if (event.kind === 'fallen' && event.player === PLAYER) this.finish('pierde')
+        else if (event.kind === 'won' && event.player === PLAYER) this.finish('gana')
+        // Cuando ya ha acabado, lo que se derrumbe no es noticia.
+        const message = this.outcome ? null : eventText(event, PLAYER)
+        if (message) this.say(message.text, message.tone)
+      }
+      if (gone.size > 0) this.selection.drop(gone)
     }
     if (this.selection.building && !this.chosen) this.selection.set([])
+  }
+
+  private finish(outcome: 'gana' | 'pierde'): void {
+    if (this.outcome) return
+    this.outcome = outcome
+    this.ended = this.tick
+    this.report = this.economy.players.flatMap(({ seated, tally }, player) => (seated ? [{ player, tally: { ...tally } }] : []))
+    this.messages = []
+    this.onMessages()
   }
 
   /** Enseña dónde se va a colocar cada una. */

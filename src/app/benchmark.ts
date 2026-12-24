@@ -3,12 +3,14 @@ import { loadAssets } from '../render/assets.ts'
 import { QUALITY_LEVELS, qualityOf, type Quality } from '../render/quality.ts'
 import { View } from '../render/view.ts'
 import mapas from '../data/mapas.json'
+import tropas from '../data/tropas.json'
 import { isWalkable, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
 import { normalizeSettings } from '../sim/map/settings.ts'
 import { RESOURCES, type MapSettings } from '../sim/map/types.ts'
 import { InstantPaths } from '../sim/paths/service.ts'
+import { UNIT_STATS } from '../sim/units.ts'
 import { MapClient } from './map-client.ts'
-import { Match, PLAYER } from './match.ts'
+import { composeArmy, Match, PLAYER } from './match.ts'
 
 /** Unidades en pantalla que fija el encargo. */
 export const UNITS = 500
@@ -19,6 +21,8 @@ const BATCH = 48
 const BATCHES = 5
 /** Fotogramas entre dos órdenes: el ejército va y viene sin llegar a pararse. */
 const TURN = 150
+/** Fotogramas entre dos curas, en las batallas. */
+const HEAL = 30
 /** Los edificios de una base grande, y cuántos quedan en obras. */
 const TOWN: Partial<Record<BuildingType, number>> = { almacen: 3, molino: 2, cuartel: 2, galeria: 1, establo: 1, taller: 1, cultivo: 12, casa: 18 }
 const SITES = 4
@@ -40,8 +44,9 @@ export interface Report {
   equipo: string
   resolucion: string
   unidades: number
-  /** Milisegundos de cada paso de simulación con todas las unidades en marcha. */
+  /** Milisegundos de cada paso de simulación con todas las unidades en marcha, y con todas peleando. */
   paso: number
+  pasoPelea: number
   muestras: Sample[]
 }
 
@@ -56,6 +61,8 @@ interface Step {
   map: MapSettings
   /** Con una base entera y sus aldeanos trabajando. */
   town?: boolean
+  /** Peleando, mitad contra mitad. */
+  battle?: boolean
 }
 
 const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1]!
@@ -78,7 +85,9 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
   let match: Match | null = null
   let clock = 0
   let shown: MapSettings | null = null
-  const prepare = async ({ quality, count, map, town }: Step) => {
+  /** Las que pelean de cada bando, o ninguna si solo se anda. */
+  let sides: number[][] = []
+  const prepare = async ({ quality, count, map, town, battle }: Step) => {
     if (map !== shown) {
       const generated = await client.generate(map)
       view.setMap(generated!.map)
@@ -87,13 +96,23 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
       shown = map
     }
     view.setQuality(quality)
-    match = view.stage = new Match(view.landscape!.map, (grid) => new InstantPaths(grid), count)
+    match = view.stage = new Match(view.landscape!.map, (grid) => new InstantPaths(grid), { army: battle ? count / 2 : count })
     if (town) settle(match)
-    match.selection.set(town ? match.army : match.units.all.filter(match.isMine))
+    const mine = match.units.all.filter(match.isMine)
+    sides = battle ? [mine, match.simulation.spawn(1, composeArmy(count / 2, tropas.ejercito), spot.x + 14, spot.z + 7)] : []
+    match.selection.set(town ? match.army : mine)
     clock = 0
   }
+  const command = () => {
+    if (sides.length === 0) {
+      if (clock % TURN === 0) match!.move(spot.x + (clock % (2 * TURN) === 0 ? 8 : -8), spot.z + 6)
+      return
+    }
+    if (clock % TURN === 0) for (const [player, units] of sides.entries()) match!.simulation.order({ kind: 'assault', player, units, x: spot.x + 7, y: spot.z + 7 })
+    if (clock % HEAL === 0) heal(match!)
+  }
   const frame = () => {
-    if (clock % TURN === 0) match!.move(spot.x + (clock % (2 * TURN) === 0 ? 8 : -8), spot.z + 6)
+    command()
     clock++
     match!.advance(1 / 60)
     view.render(1 / 60)
@@ -126,6 +145,9 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
   for (const [prueba, distance] of [['cámara de juego', 40], ['lejos', 96], ['cerca', 16]] as const) {
     steps.push({ grupo: 'Con una base entera, en calidad media', prueba, quality: media, count: UNITS, distance, map: forest, town: true })
   }
+  for (const [prueba, distance] of [['cámara de juego', 40], ['lejos', 96], ['cerca', 16]] as const) {
+    steps.push({ grupo: 'En plena batalla, 250 contra 250, en calidad media', prueba, quality: media, count: UNITS, distance, map: forest, battle: true })
+  }
   for (const tipo of ['llanura', 'bosque', 'desierto', 'paso'] as const) {
     const map = normalizeSettings({ semilla: 'medida', tipo, tamano: 'grande', jugadores: 4 })
     steps.push({ grupo: 'Mapas grandes desde lejos, en calidad media', prueba: mapas.tipos[tipo].nombre, quality: media, count: UNITS, distance: 96, map })
@@ -134,11 +156,12 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
   const samples: Sample[] = []
   const timer = new GPUTimer(view.renderer)
   let built = ''
+  let pasoPelea = 0
   for (const [k, step] of steps.entries()) {
     onProgress(k, steps.length)
     // Un respiro para que la página pueda pintar el avance.
     await new Promise((resolve) => setTimeout(resolve, 30))
-    const key = JSON.stringify([step.quality, step.count, step.map, step.town])
+    const key = JSON.stringify([step.quality, step.count, step.map, step.town, step.battle])
     if (key !== built) await prepare(step)
     built = key
     view.rig!.lookAt(spot.x, spot.z, step.distance, true)
@@ -177,13 +200,15 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
       llamadas: drawCalls,
       triangulos: triangles,
     })
+    if (step.battle) pasoPelea = round(timeSteps(match!, 200, (k) => k % 10 === 0 && heal(match!)), 3)
   }
   onProgress(steps.length, steps.length)
-  const paso = round(timeSteps(match!), 3)
+  match!.move(match!.simulation.map.size / 2, match!.simulation.map.size / 2)
+  const paso = round(timeSteps(match!, 200), 3)
   client.dispose()
   view.dispose()
   const info = device.adapterInfo
-  return { equipo: [info.vendor, info.architecture].filter(Boolean).join(' ') || 'desconocido', resolucion: `${WIDTH} × ${HEIGHT}`, unidades: UNITS, paso, muestras: samples }
+  return { equipo: [info.vendor, info.architecture].filter(Boolean).join(' ') || 'desconocido', resolucion: `${WIDTH} × ${HEIGHT}`, unidades: UNITS, paso, pasoPelea, muestras: samples }
 }
 
 /** Levanta una base entera alrededor del centro urbano, con obras a medias, y pone a cada aldeano a trabajar. */
@@ -194,7 +219,7 @@ function settle(match: Match): void {
   const room = (type: BuildingType): [number, number] => {
     for (let r = 4; r < 40; r++) {
       for (let i = -r; i < r; i++) {
-        for (const [dx, dy] of [[i, -r], [r, i], [-i, r], [-r, -i]] as const) if (economy.site(type, x + dx, y + dy).problem === null) return [x + dx, y + dy]
+        for (const [dx, dy] of [[i, -r], [r, i], [-i, r], [-r, -i]] as const) if (economy.site(PLAYER, type, x + dx, y + dy).problem === null) return [x + dx, y + dy]
       }
     }
     throw new Error(`No hay sitio para ${type}`)
@@ -217,11 +242,19 @@ function settle(match: Match): void {
   for (const [k, id] of villagers.entries()) simulation.order({ kind: 'gather', player: PLAYER, units: [id], node: nearest[k % nearest.length]! })
 }
 
-/** Media de milisegundos por paso en una marcha de diez segundos hasta el centro del mapa. */
-function timeSteps(match: Match): number {
-  const { simulation } = match
-  match.move(simulation.map.size / 2, simulation.map.size / 2)
+/** Cura a todos y arregla los edificios: así la batalla no se acaba y pelean siempre las mismas. */
+function heal({ units, economy }: Match): void {
+  const { Health, Unit } = units.data
+  for (const id of units.all) Health.now[id] = UNIT_STATS[Unit.type[id]!]!.vida
+  for (const building of economy.buildings.all) building.health = building.strength
+}
+
+/** Media de milisegundos por paso. */
+function timeSteps({ simulation }: Match, count: number, each: (k: number) => void = () => {}): number {
   const start = performance.now()
-  for (let k = 0; k < 200; k++) simulation.step()
-  return (performance.now() - start) / 200
+  for (let k = 0; k < count; k++) {
+    each(k)
+    simulation.step()
+  }
+  return (performance.now() - start) / count
 }

@@ -1,12 +1,13 @@
+import type { Report } from '../events.ts'
 import { fits } from '../formation.ts'
 import type { Ground } from '../ground.ts'
 import type { Movement } from '../movement.ts'
 import { STEP_X, STEP_Y } from '../paths/finder.ts'
 import { Task, UNIT_STATS, type Units } from '../units.ts'
-import { centerOf, distanceTo, type Building, type Buildings } from './buildings.ts'
+import { centerOf, distanceTo, isDamaged, type Building, type Buildings } from './buildings.ts'
 import type { Nodes } from './nodes.ts'
-import { accepts, BUILDINGS, FARM_RATE, FIRST_BUILDER, FOOD, GATHER_RATE, isWalkable, LOAD, NEXT_BUILDER, VILLAGER } from './rules.ts'
-import type { Player } from './treasury.ts'
+import { accepts, BUILDINGS, FARM_RATE, FIRST_BUILDER, FOOD, GATHER_RATE, healthAt, isWalkable, LOAD, mendOf, NEXT_BUILDER, PATCH_COST, patchOf, VILLAGER } from './rules.ts'
+import { canPay, pay, type Player } from './treasury.ts'
 
 /** A qué distancia del centro de un árbol o una mina se pone a trabajar: de lado y en diagonal. */
 const REACH_SIDE = 0.8
@@ -45,13 +46,14 @@ export class Workers {
   /** El primer aldeano ha llegado a una obra. */
   private readonly onStart: (site: Building) => void
   private readonly onBuilt: (building: Building) => void
+  private readonly report: Report
   /** Aldeano que tiene reservada cada casilla, más uno. */
   private readonly spots: Int32Array
   private tick = 0
 
   constructor(
     { units, movement, ground, nodes, buildings, players }: { units: Units; movement: Movement; ground: Ground; nodes: Nodes; buildings: Buildings; players: readonly Player[] },
-    { onStart, onBuilt }: { onStart(site: Building): void; onBuilt(building: Building): void },
+    { onStart, onBuilt, report }: { onStart(site: Building): void; onBuilt(building: Building): void; report: Report },
   ) {
     this.units = units
     this.movement = movement
@@ -61,6 +63,7 @@ export class Workers {
     this.players = players
     this.onStart = onStart
     this.onBuilt = onBuilt
+    this.report = report
     this.spots = new Int32Array(ground.size * ground.size)
   }
 
@@ -75,7 +78,7 @@ export class Workers {
     return this.byDistance(ids, x, y).filter((id) => !this.goGather(id, nodes.kind[node]!, node, x, y))
   }
 
-  /** Manda a levantar una obra. Al acabar volverán a lo que estuvieran haciendo. */
+  /** Manda a levantar una obra o a reparar un edificio. Al acabar volverán a lo que estuvieran haciendo. */
   build(ids: readonly number[], site: Building): number[] {
     const { x, y } = centerOf(site)
     for (const id of ids) {
@@ -158,21 +161,14 @@ export class Workers {
     const target = Job.target[id]!
     if (Job.task[id] === Task.Gather) return this.nodes.has(target)
     const building = this.buildings.get(target)
-    return building !== undefined && (Job.task[id] === Task.Build ? !building.done : building.farmer === id)
+    return building !== undefined && (Job.task[id] === Task.Build ? !building.done || isDamaged(building) : building.farmer === id)
   }
 
   private work(id: number): void {
     const { Job } = this.units.data
     const task = Job.task[id]
     const target = Job.target[id]!
-    if (task === Task.Build) {
-      const site = this.buildings.get(target)!
-      if (!site.solid) this.onStart(site)
-      site.work = Math.min(site.effort, site.work + (site.tended === this.tick ? NEXT_BUILDER : FIRST_BUILDER))
-      site.tended = this.tick
-      if (site.work === site.effort) this.onBuilt(site)
-      return
-    }
+    if (task === Task.Build) return this.raise(id, this.buildings.get(target)!)
     const kind = task === Task.Farm ? FOOD : this.nodes.kind[target]!
     Job.work[id]! += task === Task.Farm ? FARM_RATE : GATHER_RATE[kind]!
     if (Job.work[id]! < 1000) return
@@ -187,6 +183,36 @@ export class Workers {
     } else if (task === Task.Farm && Job.load[id]! % PER_PLOT === 0) this.changePlot(id)
   }
 
+  /** Pone trabajo en una obra o repone la vida de un edificio dañado. */
+  private raise(id: number, site: Building): void {
+    const effort = site.tended === this.tick ? NEXT_BUILDER : FIRST_BUILDER
+    const { type } = site
+    if (site.done) {
+      const mine = this.players[site.player]!
+      if (site.patch === 0) {
+        if (!canPay(mine, PATCH_COST[type])) {
+          // Sin con qué pagar lo deja, y vuelve a lo que hacía.
+          this.report({ kind: 'broke', player: site.player })
+          return this.next(id)
+        }
+        pay(mine, PATCH_COST[type])
+        site.patch = patchOf(type)
+      }
+      const more = Math.min(site.patch, site.strength - site.health, mendOf(type, effort))
+      site.patch -= more
+      site.health += more
+      site.tended = this.tick
+      return
+    }
+    if (!site.solid) this.onStart(site)
+    const before = healthAt(type, site.work)
+    site.work = Math.min(site.effort, site.work + effort)
+    // Lo que se levanta suma vida; los golpes que ya llevara siguen ahí.
+    site.health += healthAt(type, site.work) - before
+    site.tended = this.tick
+    if (site.work === site.effort) this.onBuilt(site)
+  }
+
   /** De camino al almacén. Deja la carga en cuanto está al lado, sin pararse. */
   private carry(id: number): void {
     const { Job, Position, Unit } = this.units.data
@@ -196,7 +222,9 @@ export class Workers {
       if (!this.units.isMoving(id)) this.retry(id)
       return
     }
-    this.players[Unit.player[id]!]!.stock[Job.kind[id]!]! += Job.load[id]!
+    const mine = this.players[Unit.player[id]!]!
+    mine.stock[Job.kind[id]!]! += Job.load[id]!
+    mine.tally.gathered += Job.load[id]!
     Job.load[id] = Job.home[id] = Job.tries[id] = 0
     if (Job.task[id] === Task.Deliver) this.rest(id)
     else if (this.targetStands(id)) this.goToPost(id)

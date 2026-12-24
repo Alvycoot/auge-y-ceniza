@@ -2,7 +2,7 @@ import { RESOURCES, type GameMap, type ResourceId } from '../../src/sim/map/type
 import { InstantPaths, type PathAnswer, type PathQuery, type PathSource } from '../../src/sim/paths/service.ts'
 import { NORMAL, passWidths, type GridChange, type WalkGrid } from '../../src/sim/paths/walk-grid.ts'
 import { createRng } from '../../src/sim/random.ts'
-import { Simulation, TICKS } from '../../src/sim/simulation.ts'
+import { Simulation, TICKS, type Rules } from '../../src/sim/simulation.ts'
 import type { UnitType } from '../../src/sim/units.ts'
 
 /** Convierte un dibujo en rejilla: `#` bloquea. */
@@ -36,7 +36,7 @@ export function flatMap(size: number, walls: Wall[] = [], nodes: Node[] = [], ba
   } as unknown as GameMap
 }
 
-export const simulate = (map: GameMap) => new Simulation(map, (grid) => new InstantPaths(grid))
+export const simulate = (map: GameMap, rules?: Rules) => new Simulation(map, (grid) => new InstantPaths(grid), rules)
 
 /** Lista de unidades repitiendo los tipos dados. */
 export const squad = (amount: number, ...types: UnitType[]): UnitType[] => Array.from({ length: amount }, (_, i) => types[i % types.length]!)

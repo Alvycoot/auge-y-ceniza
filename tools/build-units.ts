@@ -13,13 +13,15 @@ import { join } from 'node:path'
 import { Color, Matrix4, SRGBColorSpace, Vector3 } from 'three/webgpu'
 import type { Shape } from '../src/render/shape.ts'
 import { packLists } from '../src/render/lists.ts'
-import { FIRST_LOAD, type Clip, type Rig, type UnitFile } from '../src/render/units/unit-file.ts'
-import { bow, crest, lance, loads, quiver, strawHat, tools } from './units/gear.ts'
-import { createHorse, GAITS, HORSE_BONES, poseHorse, SEAT, strideOf, type GaitName } from './units/horse.ts'
-import { human, HUMAN_BONES, loadCharacter, STRETCH, type Character, type Corner } from './units/kaykit.ts'
+import { FIRST_LOAD, PARTS, type Clip, type Rig, type UnitFile } from '../src/render/units/unit-file.ts'
+import { shootPose, SHOT } from './units/fight.ts'
+import { arrow, bow, crest, lance, loads, quiver, strawHat, tools } from './units/gear.ts'
+import { createHorse, GAITS, HORSE_BONES, strideOf } from './units/horse.ts'
+import { human, HUMAN_BONES, loadCharacter, type Character, type Corner } from './units/kaykit.ts'
 import { buildModel, dropHidden, type Vertex } from './units/mesh.ts'
 import { KIND } from './units/paint.ts'
-import { createSiege, poseSiege, SIEGE_BONES, TURN } from './units/siege.ts'
+import { ridePose, THRUST, thrustPose, TUMBLE, tumblePose } from './units/ride.ts'
+import { createSiege, fireSiege, poseSiege, SIEGE_BONES, SIEGE_SHOT, stone, TURN, WRECK, wreckSiege } from './units/siege.ts'
 
 const work = process.argv[2]
 if (!work) throw new Error('Falta la carpeta de trabajo')
@@ -100,21 +102,44 @@ const wear = (shape: Shape, bone: number) => soupOf(shape.build(), () => [[bone,
 
 const scaled = (pose: Matrix4[]) => pose.map((m) => new Matrix4().makeScale(SIZE, SIZE, SIZE).multiply(m))
 
-/** Graba una animación tras otra. `pose` recibe el momento del ciclo, de 0 a 1. */
-function record(bones: number, clips: { name: string; seconds: number; rate: number; stride: number; pose(t: number): Matrix4[] }[]): Rig {
+interface Take {
+  name: string
+  seconds: number
+  /** Posturas por segundo. */
+  rate: number
+  stride?: number
+  /** Se hace una sola vez, sin volver a la primera postura. */
+  once?: boolean
+  /** Parte de la animación, de 0 a 1, en la que cae el golpe, y segundos que dura lo que queda. */
+  hit?: number
+  after?: number
+  bare?: [from: number, to: number]
+  /** Recibe el momento de la animación, de 0 a 1. */
+  pose(t: number): Matrix4[]
+}
+
+/** Graba una animación tras otra. */
+function record(bones: number, clips: readonly Take[]): Rig {
   const poses: number[] = []
   const list: Record<string, Clip> = {}
   let from = 0
-  for (const { name, seconds, rate, stride, pose } of clips) {
+  for (const { name, seconds, rate, stride = 0, once, hit, after = seconds * (1 - (hit ?? 0)), bare, pose } of clips) {
     const frames = Math.round(seconds * rate)
-    for (let f = 0; f < frames; f++) {
+    const count = frames + (once ? 1 : 0)
+    for (let f = 0; f < count; f++) {
       for (const m of scaled(pose(f / frames))) for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) poses.push(m.elements[col * 4 + row]!)
     }
-    list[name] = { from, frames, seconds, stride: stride * SIZE }
-    from += frames
+    list[name] = { from, frames, seconds, stride: stride * SIZE, ...(once && { once }), ...(hit && { hit, after }), ...(bare && { bare }) }
+    from += count
   }
   return { bones, clips: list, poses: Float32Array.from(poses) }
 }
+
+/**
+ * Un disparo es un instante rápido y una recarga lenta: cada parte se lleva las posturas que
+ * se le digan. Devuelve los segundos que corresponden a un momento de la animación.
+ */
+const uneven = (seconds: number, split: number, hit: number) => (t: number) => (t < hit ? (t / hit) * split : split + ((t - hit) / (1 - hit)) * (seconds - split))
 
 /** Avance de un ciclo: lo que el pie apoyado recorre hacia atrás, llevado a todo el ciclo. */
 function measureStride(who: Character, clip: string): number {
@@ -132,62 +157,41 @@ function measureStride(who: Character, clip: string): number {
 
 const [knight, rogue, hooded] = await Promise.all(['Knight', 'Rogue', 'Rogue_Hooded'].map(character)) as [Character, Character, Character]
 
-const HUMAN_CLIPS = [
+const HUMAN_CLIPS: { name: string; source: string; rate: number; walks?: boolean; hit?: number; once?: boolean; part?: [number, number] }[] = [
   { name: 'quieto', source: 'Idle', rate: 14 },
   { name: 'andar', source: 'Walking_A', rate: 24, walks: true },
   { name: 'correr', source: 'Running_A', rate: 26, walks: true },
   // Los trabajos son golpes sueltos que acaban en la misma postura en la que empiezan.
   { name: 'talar', source: '2H_Melee_Attack_Slice', rate: 22 },
   { name: 'picar', source: '2H_Melee_Attack_Chop', rate: 20 },
-  { name: 'martillar', source: '1H_Melee_Attack_Chop', rate: 22 },
+  { name: 'martillar', source: '1H_Melee_Attack_Chop', rate: 22, hit: 0.58 },
   { name: 'recoger', source: 'PickUp', rate: 16 },
+  { name: 'cortar', source: '1H_Melee_Attack_Slice_Diagonal', rate: 24, hit: 0.4 },
+  { name: 'caer', source: 'Death_A', rate: 24, once: true },
+  // De la otra caída solo interesa el final: cuando se vence hacia delante.
+  { name: 'desplomarse', source: 'Death_B', rate: 24, once: true, part: [0.49, 0.8] },
 ]
-const person = record(
-  HUMAN_BONES.length,
-  HUMAN_CLIPS.map(({ name, source, rate, walks }) => {
-    const seconds = knight.seconds(source)
-    return { name, seconds, rate, stride: walks ? measureStride(knight, source) : 0, pose: (t) => knight.pose(source, seconds * t) }
+const person = record(HUMAN_BONES.length, [
+  ...HUMAN_CLIPS.map(({ name, source, rate, walks, hit, once, part: [from, to] = [0, 1] }): Take => {
+    const whole = knight.seconds(source)
+    // El último instante de una animación es ya el primero de la vuelta siguiente.
+    const pose = (t: number) => knight.pose(source, Math.min(whole * (from + (to - from) * t), whole - 0.001))
+    return { name, seconds: whole * (to - from), rate, stride: walks ? measureStride(knight, source) : 0, hit, once, pose }
   }),
-)
-const siege = record(SIEGE_BONES.length, [
-  { name: 'quieto', seconds: 2.4, rate: 4, stride: 0, pose: (t) => poseSiege(false, t) },
-  { name: 'andar', seconds: 1.2, rate: 20, stride: TURN, pose: (t) => poseSiege(true, t) },
+  { name: 'tirar', seconds: SHOT.seconds, rate: 22, hit: SHOT.loose / SHOT.seconds, bare: [SHOT.loose / SHOT.seconds, SHOT.drawn / SHOT.seconds], pose: (t) => shootPose(knight, SHOT.seconds * t) },
 ])
-
-/** El jinete va sentado: las piernas se colocan por código a los lados del caballo. */
-function ridePose(gait: GaitName, t: number): Matrix4[] {
-  const { bones, saddle } = poseHorse(GAITS[gait], t)
-  const pose = knight.pose('Idle', knight.seconds('Idle') * t)
-  const stretch = new Matrix4().makeScale(STRETCH.x, STRETCH.y, STRETCH.z)
-  const joint = (name: string) => knight.joints[human(name)]!
-  for (const [side, x] of [['l', 1], ['r', -1]] as const) {
-    let at = new Vector3(0.275 * x, 0.57, 0.03)
-    const chain = [`upperleg${side}`, `lowerleg${side}`, `foot${side}`, `toes${side}`]
-    const turns = [
-      new Matrix4().makeRotationZ(0.5 * x).multiply(new Matrix4().makeRotationX(-0.95)),
-      new Matrix4().makeRotationZ(0.1 * x).multiply(new Matrix4().makeRotationX(0.2)),
-      new Matrix4().makeRotationY(0.2 * x).multiply(new Matrix4().makeRotationX(-0.12)),
-    ]
-    chain.forEach((name, k) => {
-      const turn = turns[Math.min(k, 2)]!.clone().multiply(stretch)
-      const from = joint(name)
-      pose[human(name)] = new Matrix4().makeTranslation(at).multiply(turn).multiply(new Matrix4().makeTranslation(from.clone().negate()))
-      const next = chain[k + 1]
-      if (next) at = at.clone().add(joint(next).clone().sub(from).applyMatrix4(turn))
-    })
-  }
-  // La lanza va casi recta, algo caída hacia delante al correr.
-  const slot = human('handslotr')
-  const grip = joint('handslotr').clone().applyMatrix4(pose[slot]!)
-  const low = { quieto: 0.06, paso: 0.12, trote: 0.3, galope: 0.55 }[gait]
-  pose[slot] = new Matrix4().makeTranslation(grip).multiply(new Matrix4().makeRotationZ(-0.06)).multiply(new Matrix4().makeRotationX(low)).multiply(new Matrix4().makeTranslation(joint('handslotr').clone().negate()))
-  const mount = saddle.clone().multiply(new Matrix4().makeTranslation(SEAT.clone().sub(new Vector3(0, 0.47, 0))))
-  return [...pose.map((m) => mount.clone().multiply(m)), ...bones]
-}
-const rider = record(
-  HUMAN_BONES.length + HORSE_BONES.length,
-  ([['quieto', 'quieto', 10], ['paso', 'andar', 22], ['trote', 'trotar', 28], ['galope', 'correr', 32]] as const).map(([gait, name, rate]) => ({ name, seconds: GAITS[gait].seconds, rate, stride: strideOf(GAITS[gait]), pose: (t) => ridePose(gait, t) })),
-)
+const FIRED = 0.25
+const siege = record(SIEGE_BONES.length, [
+  { name: 'quieto', seconds: 2.4, rate: 4, pose: (t) => poseSiege(false, t) },
+  { name: 'andar', seconds: 1.2, rate: 20, stride: TURN, pose: (t) => poseSiege(true, t) },
+  { name: 'disparar', seconds: SIEGE_SHOT.seconds, rate: 22, once: true, hit: FIRED, after: SIEGE_SHOT.seconds - SIEGE_SHOT.loose, bare: [FIRED, FIRED + ((1 - FIRED) * (SIEGE_SHOT.loaded - SIEGE_SHOT.loose)) / (SIEGE_SHOT.seconds - SIEGE_SHOT.loose)], pose: (t) => fireSiege(uneven(SIEGE_SHOT.seconds, SIEGE_SHOT.loose, FIRED)(t)) },
+  { name: 'caer', seconds: WRECK, rate: 24, once: true, pose: (t) => wreckSiege(WRECK * t) },
+])
+const rider = record(HUMAN_BONES.length + HORSE_BONES.length, [
+  ...([['quieto', 'quieto', 10], ['paso', 'andar', 22], ['trote', 'trotar', 28], ['galope', 'correr', 32]] as const).map(([gait, name, rate]): Take => ({ name, seconds: GAITS[gait].seconds, rate, stride: strideOf(GAITS[gait]), pose: (t) => ridePose(knight, gait, t) })),
+  { name: 'lancear', seconds: THRUST.seconds, rate: 24, hit: THRUST.hit / THRUST.seconds, pose: (t) => thrustPose(knight, THRUST.seconds * t) },
+  { name: 'caer', seconds: TUMBLE, rate: 24, once: true, pose: (t) => tumblePose(knight, TUMBLE * t) },
+])
 
 const pick = (who: Character, names: string[]) => names.map((name) => ({ name, corners: who.part(name) }))
 const body = (prefix: string) => ['Body', 'ArmLeft', 'ArmRight', 'LegLeft', 'LegRight'].map((part) => `${prefix}_${part}`)
@@ -196,23 +200,26 @@ const rightHand = knight.joints[human('handslotr')]!
 
 const horse = createHorse().flatMap(({ geometry, weigh }) => soupOf(geometry, (p) => weigh(p).map(([bone, k]): [number, number] => [bone + HUMAN_BONES.length, k])))
 const WALKS = ['quieto', 'andar', 'correr']
-/** Lo que un aldeano se pone y se quita, cada cosa con su número. */
-const parts = [
+const FALLS = ['caer', 'desplomarse']
+const TRADES = ['talar', 'picar', 'martillar', 'recoger']
+/** Lo que se pone y se quita, cada cosa con su número. */
+const extra = (name: string, shape: Shape, bone: number) => [{ part: PARTS.indexOf(name), soup: wear(shape, bone), targets: LEVELS.tool }]
+const worn = [
   ...tools(rightHand).map((shape, k) => ({ part: k + 1, soup: wear(shape, human('handslotr')), targets: LEVELS.tool })),
   ...loads().map((shape, k) => ({ part: FIRST_LOAD + k, soup: wear(shape, human('chest')), targets: LEVELS.load })),
 ]
 const RECIPES = {
-  aldeano: { rig: 'persona', clips: HUMAN_CLIPS.map(({ name }) => name), levels: LEVELS.person, parts, soup: [...paint(pick(rogue, [...body('Rogue'), 'Rogue_Head']), 'own'), ...wear(strawHat(), human('head'))] },
-  soldado: { rig: 'persona', clips: WALKS, levels: LEVELS.person, parts: [], soup: [...paint(pick(knight, [...body('Knight'), 'Knight_Head', 'Knight_Helmet', 'Knight_Cape', '1H_Sword', 'Rectangle_Shield']), 'own'), ...wear(crest(), human('head'))] },
+  aldeano: { rig: 'persona', clips: [...WALKS, ...TRADES, ...FALLS], levels: LEVELS.person, parts: worn, soup: [...paint(pick(rogue, [...body('Rogue'), 'Rogue_Head']), 'own'), ...wear(strawHat(), human('head'))] },
+  soldado: { rig: 'persona', clips: [...WALKS, 'martillar', 'cortar', ...FALLS], levels: LEVELS.person, parts: [], soup: [...paint(pick(knight, [...body('Knight'), 'Knight_Head', 'Knight_Helmet', 'Knight_Cape', '1H_Sword', 'Rectangle_Shield']), 'own'), ...wear(crest(), human('head'))] },
   jinete: { rig: 'jinete', clips: Object.keys(rider.clips), levels: LEVELS.rider, parts: [], soup: [...paint(pick(knight, [...body('Knight'), 'Knight_Head', 'Knight_Helmet', 'Knight_Cape', 'Round_Shield']), 'own'), ...wear(crest(), human('head')), ...wear(lance(rightHand), human('handslotr')), ...horse] },
-  arquero: { rig: 'persona', clips: WALKS, levels: LEVELS.person, parts: [], soup: [...paint(pick(hooded, [...body('Rogue'), 'Rogue_Head_Hooded', 'Rogue_Cape']), 'secondary'), ...wear(bow(leftHand), human('handslotl')), ...wear(quiver(), human('chest'))] },
-  catapulta: { rig: 'maquina', clips: Object.keys(siege.clips), levels: LEVELS.siege, parts: [], soup: createSiege().flatMap(({ geometry, bone }) => soupOf(geometry, () => [[bone, 1]])) },
+  arquero: { rig: 'persona', clips: [...WALKS, 'tirar', ...FALLS], levels: LEVELS.person, parts: extra('flecha', arrow(rightHand), human('handslotr')), soup: [...paint(pick(hooded, [...body('Rogue'), 'Rogue_Head_Hooded', 'Rogue_Cape']), 'secondary'), ...wear(bow(leftHand), human('handslotl')), ...wear(quiver(), human('chest'))] },
+  catapulta: { rig: 'maquina', clips: Object.keys(siege.clips), levels: LEVELS.siege, parts: extra('bala', stone(), SIEGE_BONES.indexOf('brazo')), soup: createSiege().flatMap(({ geometry, bone }) => soupOf(geometry, () => [[bone, 1]])) },
 }
 
 const rigs: UnitFile['rigs'] = { persona: person, jinete: rider, maquina: siege }
 /** Posturas sueltas de un esqueleto, para comprobar desde ellas qué se ve. */
 function samples({ bones, clips, poses }: Rig, names: readonly string[]): Matrix4[][] {
-  return names.map((name) => clips[name]!).flatMap(({ from, frames }) => [0, 0.3, 0.6].map((t) => {
+  return names.map((name) => clips[name]!).flatMap(({ from, frames, once }) => (once ? [0.4, 1] : [0, 0.3, 0.6]).map((t) => {
     const at = (from + Math.floor(t * frames)) * bones * 12
     return Array.from({ length: bones }, (_, b) => {
       const e = poses.subarray(at + b * 12, at + b * 12 + 12)

@@ -69,10 +69,10 @@ describe('selección y grupos', () => {
     expect(selection.group(1)).toEqual([4])
   })
 
-  it('olvida a las que ya no existen, también en los grupos', () => {
+  it('olvida a las que caen, también en los grupos', () => {
     selection.set([1, 2, 3])
     selection.saveGroup(1)
-    selection.prune((id) => id !== 2)
+    selection.drop(new Set([2, 8]))
     expect(selection.ids).toEqual([1, 3])
     expect(selection.group(1)).toEqual([1, 3])
   })

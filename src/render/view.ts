@@ -18,26 +18,31 @@ import {
   type Mesh,
   type OrthographicCamera,
 } from 'three/webgpu'
-import { builtinAOContext, fog, mrt, normalView, packNormalToRGB, pass, positionWorld, sample, screenUV, smoothstep, texture, unpackRGBToNormal, vec3 } from 'three/tsl'
+import { builtinAOContext, mrt, normalView, packNormalToRGB, pass, sample, screenUV, unpackRGBToNormal } from 'three/tsl'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
 import { ssao } from 'three/addons/tsl/display/SSAONode.js'
 import camara from '../data/camara.json' with { type: 'json' }
 import ambientes from '../data/ambientes.json'
 import { SHADOW_PRESETS, type Quality } from './quality.ts'
+import type { Shot } from '../sim/combat/combat.ts'
 import { BUILDINGS } from '../sim/economy/rules.ts'
+import type { GameEvent } from '../sim/events.ts'
 import type { GameMap } from '../sim/map/types.ts'
-import type { Units } from '../sim/units.ts'
+import type { Units, UnitType } from '../sim/units.ts'
 import type { Assets } from './assets.ts'
 import { BuildingView, type BuildingLook, type Ghost } from './buildings/building-view.ts'
 import { CameraRig } from './camera-rig.ts'
-import { BORDER, createLandscape, type Landscape } from './landscape.ts'
+import { Effects } from './effects.ts'
+import { createLandscape, type Landscape } from './landscape.ts'
 import { CUT_LAYER, SHADOW_LAYER, WHOLE } from './layers.ts'
+import { LifeBars } from './life-bars.ts'
 import { createProps, type Props } from './props.ts'
+import { ShotView } from './shots.ts'
 import { createTerrain, type Ambience } from './terrain.ts'
-import { createWater } from './water.ts'
-import { rgb } from './tsl.ts'
 import { Marks, type Tone } from './units/marks.ts'
 import { UnitView } from './units/unit-view.ts'
+import { WarFog, type Veil } from './war-fog.ts'
+import { createWater } from './water.ts'
 
 /** Pasa un punto del mundo a píxeles de la página. Devuelve `false` si queda detrás de la cámara. */
 export type Projector = (x: number, y: number, z: number, out: { x: number; y: number; depth: number }) => boolean
@@ -45,6 +50,20 @@ export type Projector = (x: number, y: number, z: number, out: { x: number; y: n
 /** Lo que hay que enseñar de la partida en un fotograma. */
 export interface Stage {
   units: Units
+  /** Bando de quien juega, y si una unidad es suya. */
+  player: number
+  isMine(id: number): boolean
+  /** ¿Se ve esa unidad, o la tapa la niebla? */
+  shows(id: number): boolean
+  /** ¿Se ve ese punto del mapa? */
+  sees(x: number, z: number): boolean
+  /** Lo que ve quien juega, o `null` si lo ve todo. */
+  veil: Veil | null
+  /** Lo que ha pasado a la vista en los últimos pasos. Es otra lista cada vez que hay algo nuevo. */
+  news: readonly GameEvent[]
+  /** Lo que va por el aire, y el paso de simulación por el que va la partida. */
+  shots: readonly Shot[]
+  tick: number
   /** Árboles, matas y minas: qué recurso da cada uno, por su número en `RESOURCES`. */
   nodes: { readonly kind: ArrayLike<number> }
   /** Momento entre los dos últimos pasos de simulación, de 0 a 1. */
@@ -53,14 +72,14 @@ export interface Stage {
   selected: readonly number[]
   /** ¿Lo elegido es de otro bando? */
   watching: boolean
-  /** Destinos de la última orden; `age` va de 0 a 1. Los pequeños son el sitio de cada unidad. */
-  goals: readonly { x: number; z: number; radius: number; age: number; small?: boolean }[]
+  /** Destinos de la última orden; `age` va de 0 a 1. Los pequeños son el sitio de cada unidad, y con `foe` se va a atacar. */
+  goals: readonly { x: number; z: number; radius: number; age: number; small?: boolean; foe?: boolean }[]
   /** `version` cambia cuando aparece, desaparece o se termina algún edificio. */
   buildings: { readonly version: number; readonly all: Iterable<BuildingLook> }
-  /** Veces que va el tiempo más rápido de lo normal. */
-  speed: number
-  /** Lo que hay bajo el cursor, si se puede mandar algo ahí. */
-  hover: { x: number; z: number; radius: number } | null
+  /** Veces que va el tiempo más rápido de lo normal; en pausa, 0. */
+  pace: number
+  /** Lo que hay bajo el cursor, si se puede mandar algo ahí. Con `side` es un edificio, y se da su esquina noroeste. */
+  hover: { x: number; z: number; radius: number; side?: number; foe?: boolean } | null
   /** Recursos agotados, por orden. */
   gone: readonly number[]
   /** El edificio elegido y adónde irán las unidades que salgan de él. */
@@ -75,6 +94,8 @@ const WATCHED: Tone = [1, 0.14, 0.08, 1]
 const GOAL: Tone = [1, 0.5, 0.12, 0.95]
 const POST: Tone = [1, 0.72, 0.4, 0.6]
 const HOVER: Tone = [1, 0.95, 0.8, 0.75]
+/** Lo que se va a atacar. */
+const FOE: Tone = [1, 0.1, 0.05, 0.95]
 const FREE: Tone = [0.32, 0.85, 0.2, 0.42]
 const TAKEN: Tone = [1, 0.12, 0.05, 0.6]
 
@@ -87,6 +108,7 @@ interface World {
   scene: Scene
   props: Props
   marks: Marks
+  fog: WarFog
   /** Lo que ya se ha apartado del paisaje: recursos agotados y suelo de los edificios. */
   cleared: { version: number; gone: number; buildings: Set<number> }
   csm: CSMShadowNode | null
@@ -101,6 +123,11 @@ export class View {
   rig: CameraRig | null = null
   readonly units: UnitView
   readonly buildings: BuildingView
+  private readonly shots = new ShotView()
+  private readonly effects = new Effects()
+  private readonly life = new LifeBars()
+  /** Las últimas novedades que ya se han dibujado. */
+  private heard: Stage['news'] | null = null
   private shown: Stage | null = null
   /** Los centros urbanos que se enseñan cuando no hay ninguna partida. */
   private founded: Stage['buildings'] = { version: 0, all: [] }
@@ -152,7 +179,11 @@ export class View {
 
   set stage(stage: Stage | null) {
     this.shown = stage
+    this.heard = null
     this.units.forget()
+    this.shots.clear()
+    this.effects.clear()
+    this.life.forget()
     this.resetScenery()
   }
 
@@ -161,6 +192,7 @@ export class View {
     this.buildings.forget()
     const { world } = this
     if (!world) return
+    world.fog.reset()
     world.props.falling.clear()
     world.props.scatter.restore()
     world.cleared = { version: -1, gone: 0, buildings: new Set() }
@@ -170,7 +202,7 @@ export class View {
     const land = createLandscape(map)
     const { lado: side } = BUILDINGS.centro
     const corner = (at: number) => at - (side - 1) / 2
-    this.founded = { version: 0, all: map.bases.map(({ x, y, jugador }) => ({ id: jugador + 1, type: 'centro', player: jugador, x: corner(x), y: corner(y), side, work: 1, effort: 1, done: true, solid: true })) }
+    this.founded = { version: 0, all: map.bases.map(({ x, y, jugador }) => ({ id: jugador + 1, type: 'centro', player: jugador, x: corner(x), y: corner(y), side, work: 1, effort: 1, done: true, solid: true, health: 1, strength: 1 })) }
     this.buildings.forget()
     const previous = this.world?.land
     this.rig = new CameraRig({ size: map.size, maxHeight: land.maxHeight, heightAt: land.heightAt })
@@ -194,7 +226,8 @@ export class View {
     const ambience = ambientes[land.map.settings.tipo] as Ambience
     const scene = new Scene()
     scene.background = new Color(ambience.luz.bruma)
-    scene.fogNode = borderMist(land, assets, ambience)
+    const fog = new WarFog(land.map.size)
+    scene.fogNode = fog.node(assets, ambience)
 
     const sun = new DirectionalLight(ambience.luz.sol, ambience.luz.intensidad)
     const center = new Vector3(land.map.size / 2, 0, land.map.size / 2)
@@ -207,7 +240,7 @@ export class View {
     const water = createWater(land, assets, ambience)
     const props = createProps(land, assets, ambience, { relief: quality.relieve, detail: quality.detalle })
     const marks = new Marks(land.depth, land.side)
-    scene.add(terrain, props.scatter.group, props.falling.group, this.buildings.group, this.units.group, marks.mesh)
+    scene.add(terrain, props.scatter.group, props.falling.group, this.buildings.group, this.units.group, this.shots.group, this.effects.group, marks.mesh, this.life.mesh)
     if (water) scene.add(water)
 
     const { pipeline, dispose: disposePipeline } = this.setupPipeline(scene, quality)
@@ -216,6 +249,7 @@ export class View {
       scene,
       props,
       marks,
+      fog,
       cleared: { version: -1, gone: 0, buildings: new Set() },
       csm,
       pipeline,
@@ -225,6 +259,7 @@ export class View {
         sun.dispose()
         props.dispose()
         marks.dispose()
+        fog.dispose()
         const materials = new Set<{ dispose(): void }>()
         for (const object of [...terrain.children, ...(water ? [water] : [])] as Mesh[]) {
           object.geometry.dispose()
@@ -325,11 +360,17 @@ export class View {
     }
     if (world.csm) adjustShadowBias(world.csm)
     this.seconds += dt
+    world.fog.update(this.stage?.veil ?? null, dt)
     this.clearScenery(world)
     world.props.falling.update(dt)
     world.props.scatter.update(camera)
-    this.placeBuildings(world)
-    this.placeUnits(world, dt)
+    const passed = dt * (this.stage?.pace ?? 1)
+    this.showNews(world)
+    this.placeBuildings(world, passed)
+    this.placeUnits(world, passed)
+    this.placeLife(passed)
+    this.placeShots(world)
+    this.effects.update(passed)
     world.pipeline.render()
   }
 
@@ -349,9 +390,48 @@ export class View {
     }
   }
 
-  private placeBuildings({ land }: World): void {
-    const { stage } = this
-    this.buildings.update({ buildings: (stage?.buildings ?? this.founded).all, ghost: stage?.ghost ?? null, rally: stage?.rally ?? null, seconds: this.seconds }, this.camera, this.renderer.domElement.height, land.heightAt)
+  /** Caídas, derrumbes y pedradas: lo que pasa una vez y deja algo que ver. */
+  private showNews({ land: { heightAt } }: World): void {
+    const news = this.stage?.news
+    if (!news || news === this.heard) return
+    this.heard = news
+    const { effects } = this
+    for (const event of news) {
+      if (event.kind === 'died') this.units.fell(event, heightAt)
+      else if (event.kind === 'razed') {
+        const { lado: side } = BUILDINGS[event.type]
+        const y = heightAt(event.x, event.y)
+        this.buildings.collapse(event, heightAt)
+        effects.dust(event.x, y, event.y, side * 0.62, event.done ? 14 + side * 6 : 10)
+        if (event.done) {
+          effects.dust(event.x, y + 0.7, event.y, side * 0.3, side * 5)
+          effects.debris(event.x, y + 0.4, event.y, side * 0.45, side * 9)
+        }
+      } else if (event.kind === 'crash') {
+        const y = heightAt(event.x, event.y)
+        effects.dust(event.x, y, event.y, 0.75, 11)
+        effects.debris(event.x, y, event.y, 0.3, 9)
+      }
+    }
+  }
+
+  private placeBuildings({ land }: World, dt: number): void {
+    const { stage, effects } = this
+    this.buildings.update({ buildings: (stage?.buildings ?? this.founded).all, ghost: stage?.ghost ?? null, rally: stage?.rally ?? null, seconds: this.seconds, dt, effects }, this.camera, this.renderer.domElement.height, land.heightAt)
+  }
+
+  private placeShots({ land: { heightAt } }: World): void {
+    const { stage, effects } = this
+    // Lo que se dibuja va un paso por detrás de lo que ya se ha calculado.
+    this.shots.update({
+      shots: stage?.shots ?? [],
+      now: stage ? stage.tick - 1 + stage.between : 0,
+      sees: (x, z) => stage?.sees(x, z) ?? false,
+      heightAt,
+      onLand: (x, y, z, stone) => {
+        if (!stone) effects.puff(x, y, z)
+      },
+    })
   }
 
   private placeUnits({ land, marks }: World, dt: number): void {
@@ -359,19 +439,38 @@ export class View {
     units.group.visible = stage !== null
     marks.begin()
     if (stage) {
-      units.update(stage.units, stage.nodes.kind, stage.between, stage.stepsPerSecond, dt * stage.speed, this.camera, this.renderer.domElement.height, land.heightAt)
+      const { shows, between, stepsPerSecond } = stage
+      units.update({ units: stage.units, shows, sources: stage.nodes.kind, between, stepsPerSecond, camera: this.camera, pixels: this.renderer.domElement.height, heightAt: land.heightAt, onHit: this.showHit }, dt)
       const { radius } = stage.units.data.Unit
       const tone = stage.watching ? WATCHED : SELECTED
       for (const id of stage.selected) marks.ring(units.shown.x[id]!, units.shown.z[id]!, radius[id]! * 1.22, tone)
-      for (const { x, z, radius: size, age, small } of stage.goals) {
+      for (const { x, z, radius: size, age, small, foe } of stage.goals) {
         if (small) marks.dot(x, z, size, age, POST)
-        else marks.goal(x, z, size, age, GOAL)
+        else marks.goal(x, z, size, age, foe ? FOE : GOAL)
       }
-      if (stage.hover) marks.ring(stage.hover.x, stage.hover.z, stage.hover.radius, HOVER, true)
+      if (stage.hover) {
+        const { x, z, radius: size, side, foe } = stage.hover
+        if (side) marks.frame(x, z, side, foe ? FOE : HOVER)
+        else marks.ring(x, z, size, foe ? FOE : HOVER, !foe)
+      }
       if (stage.chosen) marks.frame(stage.chosen.x, stage.chosen.y, stage.chosen.side, tone)
       for (const { x, y, allowed } of stage.ghost?.cells ?? []) marks.tile(x, y, allowed ? FREE : TAKEN)
     }
     marks.end()
+  }
+
+  private placeLife(dt: number): void {
+    const { stage } = this
+    this.life.mesh.visible = false
+    if (!stage) return
+    const { units, shows, isMine, player, selected, chosen, buildings } = stage
+    this.life.update({ units, shown: this.units.shown, shows, isMine, player, selected, chosen, buildings: buildings.all, floorOf: this.floorOf, camera: this.camera }, dt)
+  }
+
+  /** Chispas donde da un golpe; bajo una catapulta que dispara, polvo. */
+  private showHit = (type: UnitType, x: number, y: number, z: number): void => {
+    if (type === 'catapulta') this.effects.dust(x, y - 0.5, z, 0.45, 5)
+    else if (type !== 'arquero') this.effects.sparks(x, y, z, 3)
   }
 
   /** Altura a la que se apoya un edificio. */
@@ -437,6 +536,9 @@ export class View {
     this.world = null
     this.units.dispose()
     this.buildings.dispose()
+    this.shots.dispose()
+    this.effects.dispose()
+    this.life.dispose()
     this.renderer.dispose()
   }
 }
@@ -457,15 +559,4 @@ function disposeShadows(csm: CSMShadowNode | null): void {
   if (!csm) return
   for (const node of (csm as unknown as { _shadowNodes: { dispose(): void }[] })._shadowNodes) node.dispose()
   csm.dispose()
-}
-
-/** Bruma que se traga el paisaje fuera del mapa y deja claro dónde acaba. */
-function borderMist(land: Landscape, assets: Assets, ambience: Ambience) {
-  const half = land.map.size / 2
-  const p = positionWorld.xz
-  const out = p.sub(half).abs().sub(half)
-  const drift = texture(assets.noise, p.mul(1 / 47)).x.mul(0.6).add(texture(assets.noise, p.mul(1 / 17)).y.mul(0.4))
-  const distance = out.x.max(out.y).add(drift.sub(0.5).mul(9))
-  const amount = smoothstep(-1.5, BORDER * 0.66, distance)
-  return fog(vec3(rgb(ambience.luz.bruma)), amount)
 }

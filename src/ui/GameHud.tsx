@@ -8,11 +8,14 @@ import type { Quality } from '../render/quality.ts'
 import type { MapSettings } from '../sim/map/types.ts'
 import { GraphicsPanel } from './GraphicsPanel.tsx'
 import { Sign } from './icons.tsx'
+import { Key } from './Key.tsx'
 import { KeysPanel } from './KeysPanel.tsx'
 import { Minimap } from './Minimap.tsx'
 import { ResourceBar } from './ResourceBar.tsx'
 import { SelectionPanel } from './SelectionPanel.tsx'
-import { useMatch } from './use-match.ts'
+import { ResultPanel } from './ResultPanel.tsx'
+import { useMatch, usePulse } from './use-match.ts'
+import { useSure } from './use-sure.ts'
 
 interface Props {
   engine: Engine
@@ -45,6 +48,15 @@ export function GameHud({ engine, settings, quality, keys, onQuality, onKeys, on
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
 
+  // Cerrar la pestaña sin querer costaría la partida: el navegador pregunta antes.
+  useEffect(() => {
+    const ask = (event: BeforeUnloadEvent) => {
+      if (engine.match?.atStake) event.preventDefault()
+    }
+    addEventListener('beforeunload', ask)
+    return () => removeEventListener('beforeunload', ask)
+  }, [engine])
+
   const toggle = (id: SidePanel) => setPanel(panel === id ? null : id)
   return (
     <div className="partida" onFocus={returnKeyboard}>
@@ -53,6 +65,7 @@ export function GameHud({ engine, settings, quality, keys, onQuality, onKeys, on
       <div className="cabecera">
         {match && <ResourceBar engine={engine} match={match} keys={keys} />}
         <div className="barra derecha" data-panel>
+          {match && <Clock engine={engine} match={match} />}
           {match && <Speed engine={engine} match={match} />}
           <Fps engine={engine} />
           <button type="button" aria-expanded={panel === 'controles'} onClick={() => toggle('controles')}>
@@ -64,11 +77,9 @@ export function GameHud({ engine, settings, quality, keys, onQuality, onKeys, on
           <button type="button" className="icono" aria-pressed={fullscreen} title={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} aria-label="Pantalla completa" onClick={() => void toggleFullscreen(keys)}>
             <Sign name="completa" />
           </button>
-          <button type="button" title={`${settings.semilla}, ${mapas.tipos[settings.tipo].nombre.toLowerCase()}`} onClick={onBack}>
-            Volver<span className="largo"> al taller</span>
-          </button>
+          <Leave match={match} title={`${settings.semilla}, ${mapas.tipos[settings.tipo].nombre.toLowerCase()}`} onBack={onBack} />
         </div>
-        {match && <Messages messages={match.messages} />}
+        {match && <Messages engine={engine} match={match} keys={keys} />}
       </div>
       {panel === 'graficos' && <GraphicsPanel quality={quality} onChange={onQuality} />}
       {panel === 'controles' && <KeysPanel keys={keys} onChange={onKeys} />}
@@ -80,7 +91,24 @@ export function GameHud({ engine, settings, quality, keys, onQuality, onKeys, on
           <SelectionPanel engine={engine} match={match} keys={keys} />
         </div>
       )}
+      {match && <ResultPanel key={match.outcome} match={match} onRestart={() => engine.restart()} onBack={onBack} />}
     </div>
+  )
+}
+
+/** Deja la partida. Si ya va avanzada hay que pulsar dos veces, porque no se guarda. */
+function Leave({ match, title, onBack }: { match: Match | null; title: string; onBack(): void }) {
+  const [asking, ask] = useSure()
+  return (
+    <button type="button" className={asking ? 'principal' : undefined} title={title} onClick={() => (asking || !match?.atStake ? onBack() : ask())}>
+      {asking ? (
+        '¿Dejar la partida?'
+      ) : (
+        <>
+          Volver<span className="largo"> al taller</span>
+        </>
+      )}
+    </button>
   )
 }
 
@@ -124,16 +152,39 @@ function CursorHint({ engine }: { engine: Engine }) {
   return <div className="letrero" ref={sign} />
 }
 
-/** Avisos cortos: lo que se termina y lo que no se puede hacer. */
-function Messages({ messages }: { messages: Match['messages'] }) {
+/** Avisos cortos: lo que se termina, lo que no se puede hacer y dónde atacan. */
+function Messages({ engine, match, keys }: { engine: Engine; match: Match; keys: KeyMap }) {
   return (
     <ul className="avisos" role="status">
-      {messages.map(({ id, text, tone }) => (
+      {match.paused && (
+        <li>
+          En pausa <Key code={keys.pausa[0]} />
+          <small>Puedes mirar el mapa y dar órdenes: se cumplirán al seguir.</small>
+        </li>
+      )}
+      {match.messages.map(({ id, text, tone, place }) => (
         <li key={id} data-tono={tone}>
-          {text}
+          {place ? (
+            <button type="button" title="Ir allí" onClick={() => engine.lookAt(place.x, place.y)}>
+              {text} <Key code={keys.alarma[0]} />
+            </button>
+          ) : (
+            text
+          )}
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Tiempo de partida. */
+function Clock({ engine, match }: { engine: Engine; match: Match }) {
+  const text = () => `${Math.floor(match.seconds / 60)}:${String(match.seconds % 60).padStart(2, '0')}`
+  usePulse(engine, text)
+  return (
+    <p className="reloj" title="Tiempo de partida">
+      <strong>{text()}</strong>
+    </p>
   )
 }
 
@@ -141,6 +192,9 @@ function Speed({ engine, match }: { engine: Engine; match: Match }) {
   return (
     <fieldset className="opciones velocidad" title="Lo rápido que pasa el tiempo">
       <div>
+        <button type="button" className="icono" aria-pressed={match.paused} title={match.paused ? 'Seguir' : 'Pausa'} aria-label="Pausa" onClick={() => engine.setPaused(!match.paused)}>
+          <Sign name="pausa" />
+        </button>
         {SPEEDS.map((speed) => (
           <label key={speed}>
             <input type="radio" name="velocidad" aria-label={`Velocidad por ${speed}`} checked={match.speed === speed} onChange={() => engine.setSpeed(speed)} />

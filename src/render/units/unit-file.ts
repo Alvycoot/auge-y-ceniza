@@ -11,6 +11,13 @@ export interface Clip {
   seconds: number
   /** Casillas que se avanzan en un ciclo; 0 si no se mueve del sitio. */
   stride: number
+  /** Se hace una vez y se queda en la última postura. */
+  once?: boolean
+  /** En los golpes: a qué parte de la animación caen, de 0 a 1, y segundos que dura lo que queda después. */
+  hit?: number
+  after?: number
+  /** Entre qué momentos no lleva encima lo que lanza: ya ha salido y aún no ha cogido otro. */
+  bare?: [from: number, to: number]
 }
 
 export interface Rig {
@@ -38,8 +45,11 @@ export interface UnitModel {
   levels: { start: number; count: number }[]
 }
 
-/** Lo que un aldeano se pone y se quita: primero las herramientas y después la carga, en el orden de los recursos. */
-export const PARTS = ['', 'hacha', 'pico', 'martillo', 'azada', 'comida', 'madera', 'oro', 'piedra']
+/**
+ * Lo que se pone y se quita: las herramientas del aldeano, su carga en el orden de los
+ * recursos, la flecha que tiene en la mano el arquero y la bala de la catapulta.
+ */
+export const PARTS = ['', 'hacha', 'pico', 'martillo', 'azada', 'comida', 'madera', 'oro', 'piedra', 'flecha', 'bala']
 /** Número de la primera carga. */
 export const FIRST_LOAD = PARTS.indexOf('comida')
 

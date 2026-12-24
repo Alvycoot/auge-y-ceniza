@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Engine, Mode } from '../app/engine.ts'
 import { MapClient, type GeneratedMap } from '../app/map-client.ts'
 import type { KeyMap } from '../app/keys.ts'
-import { saveKeys, saveQuality } from '../app/storage.ts'
+import { loadDifficulty, saveDifficulty, saveKeys, saveQuality } from '../app/storage.ts'
 import type { Quality } from '../render/quality.ts'
+import type { Difficulty } from '../sim/ai/levels.ts'
 import { settingsFromQuery, settingsToQuery } from '../sim/map/settings.ts'
 import type { MapSettings } from '../sim/map/types.ts'
 import { GameHud } from './GameHud.tsx'
@@ -20,6 +21,7 @@ export function App({ engine, initialQuality, initialKeys }: { engine: Engine; i
   const [mode, setMode] = useState<Mode>('taller')
   const [quality, setQuality] = useState(initialQuality)
   const [keys, setKeys] = useState(initialKeys)
+  const [difficulty, setDifficulty] = useState(loadDifficulty)
   const client = useRef<MapClient | null>(null)
   const shown = useRef<GeneratedMap | null>(null)
 
@@ -61,6 +63,7 @@ export function App({ engine, initialQuality, initialKeys }: { engine: Engine; i
       shown.current = result
       engine.setMap(result.map)
     }
+    engine.difficulty = difficulty
     engine.setMode(next)
     setMode(next)
   }
@@ -68,6 +71,11 @@ export function App({ engine, initialQuality, initialKeys }: { engine: Engine; i
     setQuality(next)
     saveQuality(next)
     engine.setQuality(next)
+  }
+
+  const changeDifficulty = (next: Difficulty) => {
+    setDifficulty(next)
+    saveDifficulty(next)
   }
 
   const changeKeys = useCallback(
@@ -82,7 +90,7 @@ export function App({ engine, initialQuality, initialKeys }: { engine: Engine; i
   return (
     <div className="interfaz" data-tipo={settings.tipo}>
       {mode === 'taller' ? (
-        <Workshop engine={engine} settings={settings} result={result} error={error} busy={busy} onChange={change} onEnter={() => go('jugar')} />
+        <Workshop engine={engine} settings={settings} result={result} error={error} busy={busy} difficulty={difficulty} onChange={change} onDifficulty={changeDifficulty} onEnter={() => go('jugar')} />
       ) : (
         <GameHud engine={engine} settings={settings} quality={quality} keys={keys} onQuality={changeQuality} onKeys={changeKeys} onBack={() => go('taller')} />
       )}

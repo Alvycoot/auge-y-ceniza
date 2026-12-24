@@ -20,8 +20,9 @@ export interface Baked {
  * Calcula dónde está cada vértice en cada fotograma. La tarjeta gráfica solo tiene que
  * leerlo, sin huesos: así se mueven cientos de unidades sin esfuerzo.
  *
- * Al final de cada animación se repite el primer fotograma, para que al mezclar dos
- * filas seguidas el último enlace con el primero.
+ * Al final de las que dan vueltas se repite el primer fotograma, para que al mezclar dos
+ * filas seguidas el último enlace con el primero. Las que se hacen una sola vez ya traen
+ * una postura de más, la última.
  */
 export function bakeUnit(model: UnitModel, rig: Rig): Baked {
   const { position, bones, weights, part } = model
@@ -36,8 +37,8 @@ export function bakeUnit(model: UnitModel, rig: Rig): Baked {
 
   const data = new Uint16Array(width * height * 4)
   const mixed = new Float32Array(12)
-  for (const { row, from, frames } of Object.values(clips)) {
-    for (let f = 0; f < frames; f++) {
+  for (const { row, from, frames, once } of Object.values(clips)) {
+    for (let f = 0; f < frames + (once ? 1 : 0); f++) {
       const pose = (from + f) * rig.bones * 12
       for (let v = 0; v < width; v++) {
         mixed.fill(0)
@@ -55,6 +56,7 @@ export function bakeUnit(model: UnitModel, rig: Rig): Baked {
         data[o + 3] = DataUtils.toHalfFloat(part[v]!)
       }
     }
+    if (once) continue
     const first = row * width * 4
     data.copyWithin((row + frames) * width * 4, first, first + width * 4)
   }

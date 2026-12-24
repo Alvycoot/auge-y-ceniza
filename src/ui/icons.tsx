@@ -136,6 +136,13 @@ const BUILDING_DRAWINGS: Record<BuildingType, ReactNode> = {
       <path d="m15.500 21 7-7M12.500 21l-7-7M20 18l4 5M8 18l-4 5" />
     </>
   ),
+  torre: (
+    <>
+      <path d="M9.500 25 10.500 11h7l1 14z" />
+      <path d="M8 11V4.500h3V7h1.500V4.500h3V7H17V4.500h3V11z" />
+      <path d="M14 15v3.500M12.500 25v-3h3v3" />
+    </>
+  ),
   galeria: (
     <>
       <circle cx="12.500" cy="15.500" r="9" />
@@ -168,6 +175,7 @@ const BUILDING_DRAWINGS: Record<BuildingType, ReactNode> = {
 const SIGNS = {
   gente: <path d="M14 13a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM5 24.500c0-6 4-8.500 9-8.500s9 2.500 9 8.500" />,
   edad: <path d="M14.500 3c1 5 7 7 7 13.500a7.500 7.500 0 0 1-15 0c0-3 2-4.500 2.500-7.500 2 1 3 2.500 3 4.500 1.700-2 3-6 2.500-10.500z" />,
+  pausa: <path d="M10 6v16M18 6v16" />,
   completa: <path d="M5 10.500V5h5.500M23 10.500V5h-5.500M5 17.500V23h5.500M23 17.500V23h-5.500" />,
 }
 
