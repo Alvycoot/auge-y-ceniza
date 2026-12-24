@@ -109,7 +109,7 @@ La campaña llega en la fase 7; hasta entonces, en el menú solo se anuncia.
 
 ## Partidas guardadas
 
-- **Solas.** La partida se guarda a los 30 segundos y luego cada minuto, al salir al menú, al empezar otra y al esconder o cerrar la pestaña. Hay sitio para cinco automáticas; la sexta borra la más antigua. Al acabar una partida se borra la suya.
+- **Solas.** La partida se guarda a los 30 segundos y luego cada minuto, al parar el juego, al salir al menú, al empezar otra, al pasar a otra ventana y al esconder o cerrar la pestaña. Hay sitio para cinco automáticas; la sexta borra la más antigua. Al acabar una partida se borra la suya.
 - **A mano.** Desde el menú de pausa, todas las que se quiera.
 - **Qué se guarda.** Todo: al abrirla sigue exactamente igual que si no se hubiera parado, también lo que estaba pensando el rival. Una prueba lo comprueba paso a paso. Se abre en pausa.
 - **Dónde.** En el propio navegador (IndexedDB), no en internet. No pasan a otro navegador ni a otro equipo, y se pierden si se borran los datos de la página.

@@ -77,6 +77,8 @@ export class Engine {
     this.observer.observe(canvas)
     document.addEventListener('visibilitychange', this.onVisibility)
     addEventListener('pagehide', this.onLeave)
+    // Un clic fuera de la página puede ser para cerrarla, y no todos los programas avisan al hacerlo.
+    addEventListener('blur', this.onLeave)
   }
 
   static async create(canvas: HTMLCanvasElement, quality: Quality): Promise<Engine> {
@@ -343,6 +345,7 @@ export class Engine {
     this.music.stop()
     document.removeEventListener('visibilitychange', this.onVisibility)
     removeEventListener('pagehide', this.onLeave)
+    removeEventListener('blur', this.onLeave)
     this.observer.disconnect()
     this.photographer.dispose()
     this.camera.dispose()

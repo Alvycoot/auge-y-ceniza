@@ -221,6 +221,11 @@ export class Match implements Stage {
     return this.simulation.tick
   }
 
+  /** Órdenes que esperan a que siga el tiempo. */
+  get queued(): number {
+    return this.simulation.queued
+  }
+
   /** Veces que va el tiempo más rápido de lo normal; en pausa, ninguna. */
   get pace(): number {
     return this.paused || this.held ? 0 : this.speed

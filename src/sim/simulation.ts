@@ -169,6 +169,11 @@ export class Simulation {
     this.commands.push(command)
   }
 
+  /** Cuántas órdenes esperan al paso siguiente. Con el tiempo parado se van juntando. */
+  get queued(): number {
+    return this.commands.length
+  }
+
   /** ¿Se puede dar el paso siguiente, o falta alguna ruta por llegar? */
   get ready(): boolean {
     return this.routes.ready(this.tick + 1)

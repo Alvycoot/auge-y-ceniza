@@ -150,9 +150,12 @@ export class Keeper {
   private photo: Blob | null = null
   /** ¿Es el primer fotograma de esta partida? */
   private fresh = false
-  /** Cuándo y en qué paso se guardó sola por última vez. */
+  /** Cuándo se guardó sola por última vez, en qué paso y con cuántas órdenes esperando. */
   private time = 0
   private tick = -1
+  private queued = 0
+  /** La ficha de la última copia automática. */
+  private newest: Card | null = null
   private wishes: Wish[] = []
   /** ¿Se ha avisado ya de que esta partida no se puede guardar sola? */
   private warned = false
@@ -172,6 +175,7 @@ export class Keeper {
     // Una partida nueva se guarda en cuanto lleva algo que perder. Una abierta ya está guardada.
     this.time = card ? performance.now() : -Infinity
     this.tick = match?.tick ?? -1
+    this.queued = match?.queued ?? 0
     this.warned = false
     // Lo que se pidiera para la anterior ya no se puede hacer.
     for (const { done } of this.wishes.splice(0)) done()
@@ -195,7 +199,9 @@ export class Keeper {
     // La primera foto da un tirón, porque pone en marcha su hilo. Si se hace nada más empezar, el telón lo tapa.
     if (this.fresh) this.screen.photo().catch(() => {})
     this.fresh = false
-    if (match.atStake && match.pace > 0 && now - this.time > EVERY && wishes.length === 0) {
+    // Cada minuto, y también al parar el juego: es lo que se suele hacer antes de irse, y hay cierres que no avisan.
+    const due = match.pace === 0 || now - this.time > EVERY
+    if (match.atStake && due && match.tick !== this.tick && wishes.length === 0) {
       this.time = now
       this.save(true).catch(() => {
         if (!this.warned) match.say(`La partida no se está guardando. ${this.saves.trouble}`, 'mal')
@@ -214,41 +220,42 @@ export class Keeper {
     const { card, game } = this.pack(match, auto)
     card.photo = (await photo) ?? card.photo
     if (this.match === match) this.photo = card.photo
-    // Si mientras tanto ha acabado, ya no hay nada que seguir.
-    if (!match.outcome) await this.saves.keep(card, game)
+    // Mientras llegaba la foto puede haberse guardado algo más nuevo en el mismo hueco. Y si ha acabado, ya no hay nada que seguir.
+    const old = auto && this.newest !== card && this.newest?.id === card.id
+    if (!old && !match.outcome) await this.saves.keep(card, game)
   }
 
   private pack(match: Match, auto: boolean): { card: Card; game: SavedGame } {
-    if (auto) {
-      this.time = performance.now()
-      this.tick = match.tick
-    }
     const { settings, report } = match.simulation.map
     // Solo estos tres números: lo que da la pantalla puede llevar detrás el terreno entero, que no se puede guardar.
     const { x, z, distance } = this.screen.camera()
-    return {
-      card: {
-        id: auto ? this.slot : this.newId('mano'),
-        auto,
-        format: FORMAT,
-        version,
-        date: Date.now(),
-        settings,
-        fingerprint: report.fingerprint,
-        sides: match.sides,
-        difficulty: match.difficulty ?? 'normal',
-        seconds: match.seconds,
-        age: match.me.age,
-        photo: this.photo,
-      },
-      game: { match: match.save(), camera: { x, z, distance } },
+    const card: Card = {
+      id: auto ? this.slot : this.newId('mano'),
+      auto,
+      format: FORMAT,
+      version,
+      date: Date.now(),
+      settings,
+      fingerprint: report.fingerprint,
+      sides: match.sides,
+      difficulty: match.difficulty ?? 'normal',
+      seconds: match.seconds,
+      age: match.me.age,
+      photo: this.photo,
     }
+    if (auto) {
+      this.time = performance.now()
+      this.tick = match.tick
+      this.queued = match.queued
+      this.newest = card
+    }
+    return { card, game: { match: match.save(), camera: { x, z, distance } } }
   }
 
   /** La página se va o se tapa: se guarda ya, con la última foto que haya. */
   rescue(): void {
     const { match } = this
-    if (!match?.atStake || match.tick === this.tick) return
+    if (!match?.atStake || (match.tick === this.tick && match.queued === this.queued)) return
     const { card, game } = this.pack(match, true)
     this.saves.keep(card, game).catch(() => {})
   }

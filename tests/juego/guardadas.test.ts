@@ -140,7 +140,7 @@ describe('guardar en el navegador', () => {
     expect([...shelf.games.keys()]).toEqual([card!.id])
   })
 
-  it('se guarda sola en cuanto hay algo que perder y luego cada minuto, siempre en el mismo hueco, y no en pausa', async () => {
+  it('se guarda sola en cuanto hay algo que perder y luego cada minuto, siempre en el mismo hueco', async () => {
     const { shelf, keeper } = setUp()
     const match = start()
     keeper.follow(match)
@@ -158,11 +158,42 @@ describe('guardar en el navegador', () => {
     const [{ id }] = [...shelf.cards.values()] as [Card]
     play(match, 5)
     expect(await saved(EVERY / 2)).toEqual([31])
-    match.paused = true
-    expect(await saved(EVERY * 2)).toEqual([31])
-    match.paused = false
     expect(await saved(EVERY * 2)).toEqual([36])
     expect([...shelf.cards.values()]).toMatchObject([{ auto: true, id }])
+  })
+
+  it.each(['paused', 'held'] as const)('al parar el juego se guarda en el momento, y no se repite mientras siga parado (%s)', async (way) => {
+    const { shelf, keeper } = setUp()
+    const match = start()
+    keeper.follow(match)
+    play(match, 40)
+    keeper.update(performance.now())
+    await settle()
+    play(match, 3)
+    match[way] = true
+    const write = vi.spyOn(shelf, 'write')
+    for (let k = 0; k < 4; k++) {
+      keeper.update(performance.now() + EVERY * k)
+      await settle()
+    }
+    expect(write).toHaveBeenCalledOnce()
+    expect([...shelf.cards.values()]).toMatchObject([{ auto: true, seconds: 43 }])
+  })
+
+  it('las órdenes que se dan en pausa tampoco se pierden al cerrar', async () => {
+    const { shelf, keeper } = setUp()
+    const match = start()
+    keeper.follow(match)
+    play(match, 40)
+    match.paused = true
+    keeper.update(performance.now())
+    await settle()
+    const before = match.queued
+    match.simulation.order({ kind: 'stop', player: PLAYER, units: match.idle.slice(0, 1) })
+    keeper.rescue()
+    await settle()
+    const [game] = [...shelf.games.values()]
+    expect(game!.match.simulation.commands).toHaveLength(before + 1)
   })
 
   it('una partida abierta no se vuelve a guardar hasta que pasa un minuto', async () => {
@@ -175,6 +206,7 @@ describe('guardar en el navegador', () => {
     keeper.update(performance.now())
     await settle()
     expect(shelf.cards.size).toBe(1)
+    play(match, 1)
     keeper.update(performance.now() + EVERY + 100)
     await settle()
     expect(shelf.cards.size).toBe(2)
@@ -268,6 +300,21 @@ describe('guardar en el navegador', () => {
     play(match, 1)
     keeper.rescue()
     expect(write).toHaveBeenCalledOnce()
+  })
+
+  it('si se cierra mientras llega la foto, lo de antes no pisa a lo más nuevo', async () => {
+    let arrive!: (photo: Blob | null) => void
+    const { shelf, keeper } = setUp(new Memory(), () => new Promise((resolve) => (arrive = resolve)))
+    const match = start()
+    keeper.follow(match)
+    play(match, 40)
+    keeper.update(performance.now())
+    play(match, 2)
+    keeper.rescue()
+    keeper.follow(null)
+    arrive(null)
+    await settle()
+    expect([...shelf.cards.values()]).toMatchObject([{ auto: true, seconds: 42 }])
   })
 
   it('cuando la partida acaba, deja de ofrecerse', async () => {
