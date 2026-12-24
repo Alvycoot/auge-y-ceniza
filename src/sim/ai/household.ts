@@ -18,8 +18,11 @@ const SHARES = [
 const SCHOOLS: readonly BuildingType[] = ['cuartel', 'galeria', 'establo', 'taller', 'cuartel', 'galeria', 'taller', 'establo', 'cuartel']
 /** Un almacén a menos de estas casillas de un recurso ya le sirve. */
 const NEAR = 6.5
-/** Lo más lejos de su base que va a por recursos. */
+/** Lo más lejos de su base que va a por recursos. A por comida, menos: antes que cruzar el mapa pone cultivos. */
 const FAR = 75
+const FAR_FOOD = 34
+/** Casillas de más que caminaría por no recoger en el lado del mapa de otro. */
+const ABROAD = 40
 /** Reservas a partir de las que ya no mira en qué gasta. */
 const PLENTY = 250
 /** Cultivos que se ponen alrededor de un molino o de un centro. */
@@ -27,6 +30,9 @@ const FIELDS = 9
 /** Casillas a las que huye un aldeano de un rival que ve venir, y a las que no se acerca a trabajar. */
 const FEAR = 6
 const AVOID = 11
+/** Casillas alrededor de un edificio rival que da por ajenas, y lo que se aparta del alcance de los que disparan. */
+const THEIRS = 16
+const RESPECT = 2
 /** Segundos antes de volver a buscar sitio para algo que no cupo. */
 const RETRY = 20
 
@@ -263,7 +269,7 @@ export class Household {
     // Mejor en calles; si no, donde quepa, y en último caso en cualquier parte de la base.
     const { player, base } = this.self
     const plot = findPlot(this.board, player, type, near, room) ?? (room.lane ? (findPlot(this.board, player, type, near, { ...room, lane: 0, to: room.to + 4 }) ?? findPlot(this.board, player, type, base, { from: 7, to: 25 })) : null)
-    const units = plot && !this.isScary(plot) ? this.crew(hands, plot) : []
+    const units = plot && !this.isScary(plot) && !this.isForeign(plot) ? this.crew(hands, plot) : []
     if (!plot || units.length === 0) {
       this.postponed.set(key, tick + RETRY * TICKS)
       return give()
@@ -289,6 +295,24 @@ export class Household {
   private isScary({ x, y }: Point, reach = AVOID): boolean {
     const { Position } = this.board.units.data
     return this.camp.foes.some((id) => (Position.x[id]! - x) * (Position.x[id]! - x) + (Position.y[id]! - y) * (Position.y[id]! - y) < reach * reach)
+  }
+
+  /** ¿Es tierra de otro, o está a tiro de sus torres? Cuenta con los edificios que recuerda y con las bases que aún no ha visto. */
+  private isForeign({ x, y }: Point): boolean {
+    const { map, sight, economy } = this.board
+    const { player } = this.self
+    let theirs = THEIRS
+    for (const building of sight.known[player]!.values()) {
+      const far = distanceTo(building, x, y)
+      const { arma } = BUILDINGS[building.type]
+      if (arma && building.done && far < arma.alcance + RESPECT) return true
+      theirs = Math.min(theirs, far)
+    }
+    for (const base of map.bases) {
+      if (base.jugador === player || economy.players[base.jugador]!.fallen || sight.ever[player]![base.y * map.size + base.x]) continue
+      if (gapBetween(base, { x, y }) < THEIRS) return true
+    }
+    return theirs < THEIRS && this.camp.buildings.every((building) => distanceTo(building, x, y) > theirs)
   }
 
   /** Quien tiene al enemigo encima corre al centro, salvo que el peligro esté justo allí. */
@@ -323,8 +347,11 @@ export class Household {
     const idle: number[] = []
     for (const id of camp.villagers) {
       const task = Job.task[id]!
-      if (task === Task.Gather) working[economy.nodes.kind[Job.target[id]!]!]!++
-      else if (task === Task.Farm) working[FOOD]!++
+      if (task === Task.Gather) {
+        // Al llenarse o agotarse un sitio pasan solos al de al lado, que puede ser de otro.
+        if (!this.busy.has(id) && this.isForeign(this.placeOf(Job.target[id]!))) idle.push(id)
+        else working[economy.nodes.kind[Job.target[id]!]!]!++
+      } else if (task === Task.Farm) working[FOOD]!++
       else if (!task && !this.busy.has(id) && !units.isMoving(id)) idle.push(id)
     }
     const lack = (kind: number) => (pull[kind]! / sum) * camp.villagers.length - working[kind]!
@@ -414,6 +441,8 @@ export class Household {
     const { nodes } = economy
     const { base, player } = this.self
     const stores = this.camp.buildings.filter(({ type }) => accepts(type, kind))
+    const others = map.bases.filter(({ jugador }) => jugador !== player && !economy.players[jugador]!.fallen)
+    const reach = kind === FOOD ? FAR_FOOD : FAR
     const ever = sight.ever[player]!
     let best = -1
     let least = Infinity
@@ -421,13 +450,14 @@ export class Household {
       if (nodes.kind[node] !== kind || !nodes.left[node] || !ever[nodes.cellOf(node)]) continue
       const at = this.placeOf(node)
       const far = gapBetween(at, base)
-      if (far > FAR || far >= least) continue
+      if (far > reach || far >= least) continue
       let walk = 12
       for (const store of stores) walk = Math.min(walk, distanceTo(store, at.x, at.y))
       let cost = far + walk * 1.5
       // Un árbol suelto no compensa.
       if (kind === WOOD) cost += Math.max(0, 6 - this.company(node, map.size)) * 1.5
-      if (cost >= least || this.isScary(at)) continue
+      if (others.some((other) => gapBetween(at, other) < far)) cost += ABROAD
+      if (cost >= least || this.isScary(at) || this.isForeign(at)) continue
       least = cost
       best = node
     }

@@ -69,6 +69,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Los golpes de un paso se aplican todos juntos al final. Si no, ganaría siempre el del número más bajo.
 - El dibujo y los paneles preguntan a `Lookout` qué se ve, nunca a la economía: los edificios rivales se enseñan como se vieron la última vez, aunque ya no existan.
 - El rival decide con `sight.known` y `sight.seesAt`. Si mira la vida o el sitio de algo que no ve, hace trampas.
+- Cuando un recurso se llena o se agota, los aldeanos pasan solos al de al lado, y puede ser de otro bando. El rival lo mira con `isForeign` antes de recoger o construir.
 - La casa (`household.ts`) y el ejército (`warband.ts`) del rival piensan por turnos; sus órdenes pasan por `refusesBuilding` y `site` como las de cualquiera.
 
 ## Trampas de Three.js r188

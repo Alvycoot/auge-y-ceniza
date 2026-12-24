@@ -46,6 +46,21 @@ describe('rival automático', () => {
     }
   })
 
+  it('no manda a sus aldeanos a la base de otro, aunque la haya visto', { timeout: 60_000 }, () => {
+    const sim = start('ceniza', ['nadie', 'normal'], undefined, 'desierto')
+    const base = sim.map.bases[0]!
+    const { Job } = sim.units.data
+    while (sim.winner < 0 && sim.tick < 25 * 60 * TICKS) {
+      run(sim, 5)
+      const minute = `minuto ${(sim.tick / TICKS / 60).toFixed(1)}`
+      const near = [...sim.economy.buildings.all].filter((building) => building.player === 1 && gap(building, base) < 18).map(({ type }) => type)
+      expect(near, minute).toEqual([])
+      const workers = villagersOf(sim, 1).filter((id) => Job.task[id] && gap(position(sim, id), base) < 18)
+      expect(workers, minute).toEqual([])
+    }
+    expect(sim.winner).toBe(1)
+  })
+
   it('manda a sus tropas contra quien se mete en su base', () => {
     const sim = start('defensa', ['normal', 'nadie'])
     const base = sim.map.bases[0]!
