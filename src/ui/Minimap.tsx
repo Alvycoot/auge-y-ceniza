@@ -4,7 +4,6 @@ import type { Match } from '../app/match.ts'
 import { isWalkable } from '../sim/economy/rules.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import { paintMap } from './map-image.ts'
-import { PLAYER_COLORS } from './players.ts'
 
 /** Milisegundos entre dos repintados: con 30 por segundo se ve fluido y no cuesta nada. */
 const EVERY = 33
@@ -124,8 +123,14 @@ function drawBuildings(pen: CanvasRenderingContext2D, match: Match, tile: number
     if (!isWalkable(type)) pen.fillRect(at[0] - edge, at[1] - edge, at[2] + edge * 2, at[2] + edge * 2)
     // Las obras y los cultivos, más apagados: lo que importa son los edificios.
     pen.globalAlpha = done && !isWalkable(type) ? 1 : 0.55
-    pen.fillStyle = PLAYER_COLORS[player]!.hex
+    pen.fillStyle = match.sides[player]!.primary
     pen.fillRect(at[0], at[1], at[2], at[2])
+    // Los edificios llevan en medio el color secundario.
+    if (!isWalkable(type)) {
+      const inset = at[2] * 0.34
+      pen.fillStyle = match.sides[player]!.secondary
+      pen.fillRect(at[0] + inset, at[1] + inset, at[2] - inset * 2, at[2] - inset * 2)
+    }
     pen.globalAlpha = 1
   }
 }
@@ -140,7 +145,7 @@ function drawUnits(pen: CanvasRenderingContext2D, match: Match, tile: number): v
   }
   const all = match.units.all.filter(match.shows)
   dots(all, 'rgb(20 16 12 / 0.75)', size + 1.5 * devicePixelRatio)
-  PLAYER_COLORS.forEach(({ hex }, player) => dots(all.filter((id) => Unit.player[id] === player), hex, size))
+  match.sides.forEach(({ primary }, player) => dots(all.filter((id) => Unit.player[id] === player), primary, size))
   dots(match.selected, '#fff3d6', size)
 }
 

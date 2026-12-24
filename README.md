@@ -2,7 +2,7 @@
 
 Juego de estrategia en tiempo real para el navegador: recolectar, levantar una base, entrenar ejércitos y combatir con romanos, vikingos o egipcios.
 
-Está en construcción y se publica por fases jugables. Ahora mismo se puede jugar una partida completa contra uno, dos o tres rivales automáticos, con tres dificultades: crear un mapa, levantar una base, entrenar un ejército y derribar los centros urbanos de los demás.
+Está en construcción y se publica por fases jugables. Ahora mismo se puede jugar una partida completa contra uno, dos o tres rivales automáticos, con tres dificultades: crear un mapa, elegir la civilización y los colores de cada bando, levantar una base, entrenar un ejército y derribar los centros urbanos de los demás.
 
 **[Jugar](https://alvycoot.github.io/auge-y-ceniza/)** · Chrome o Edge actualizados, en un PC con tarjeta gráfica.
 
@@ -12,7 +12,7 @@ Está en construcción y se publica por fases jugables. Ahora mismo se puede jug
 2. **Unidades y movimiento**: hecha.
 3. **Economía**: hecha.
 4. **Combate e IA**: hecha.
-5. Civilizaciones y colores.
+5. **Civilizaciones y colores**: hecha.
 6. Menús.
 7. Misiones.
 8. Pulido.

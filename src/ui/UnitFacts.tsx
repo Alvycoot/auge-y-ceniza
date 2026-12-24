@@ -1,6 +1,6 @@
 import type { Engine } from '../app/engine.ts'
 import type { Match } from '../app/match.ts'
-import { MATCHUPS } from '../app/matchups.ts'
+import { matchupOf } from '../app/matchups.ts'
 import { listOf } from '../app/messages.ts'
 import unidades from '../data/unidades.json'
 import { UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
@@ -10,9 +10,9 @@ import { usePulse } from './use-match.ts'
 const number = new Intl.NumberFormat('es-ES')
 const plurals = (types: readonly UnitType[]) => types.map((type) => unidades[type].plural.toLowerCase())
 
-/** Contra qué es bueno: «jinetes», «edificios»… */
-export function strongAgainst(type: UnitType): string {
-  const { strong, breaker } = MATCHUPS[type]
+/** Contra qué es bueno, entre lo que puede encontrarse enfrente: «jinetes», «edificios»… */
+export function strongAgainst(type: UnitType, foes: readonly UnitType[]): string {
+  const { strong, breaker } = matchupOf(type, foes)
   return listOf([...plurals(strong), ...(breaker ? ['edificios'] : [])])
 }
 
@@ -35,15 +35,18 @@ export function UnitFacts({ engine, match, ids }: { engine: Engine; match: Match
   return (
     <div className="hechos">
       <Life now={now} whole={whole} />
-      {types.size === 1 && <Skills type={UNIT_TYPES[only!]!} />}
+      {types.size === 1 && <Skills match={match} player={Unit.player[ids[0]!]!} index={only!} />}
     </div>
   )
 }
 
-function Skills({ type }: { type: UnitType }) {
-  const { arma } = UNIT_STATS[UNIT_TYPES.indexOf(type)]!
-  const { weak } = MATCHUPS[type]
-  const strong = strongAgainst(type)
+function Skills({ match, player, index }: { match: Match; player: number; index: number }) {
+  // Con las ventajas de su civilización ya puestas.
+  const { arma } = match.economy.players[player]!.traits.units[index]!
+  const type = UNIT_TYPES[index]!
+  const foes = match.foesOf(player)
+  const { weak } = matchupOf(type, foes)
+  const strong = strongAgainst(type, foes)
   return (
     <p className="nota">
       Ataque <strong>{arma.dano}</strong>

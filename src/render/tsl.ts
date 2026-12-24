@@ -1,5 +1,5 @@
 import { float, uniform, uniformArray, vec3 } from 'three/tsl'
-import { Color, type Node } from 'three/webgpu'
+import { Color, type ColorRepresentation, type Node } from 'three/webgpu'
 
 /**
  * Listas que el sombreador lee con un índice calculado en cada píxel.
@@ -10,8 +10,9 @@ export function floatList(values: number[]) {
   return (index: Node<'int'>) => float(list.element(index) as unknown as Node<'float'>)
 }
 
-export function colorList(values: string[]) {
-  const list = uniformArray(values.map((v) => new Color(v)), 'color')
+/** Si se le dan colores ya hechos y luego se tocan, el cambio se ve en la imagen siguiente. */
+export function colorList(values: readonly ColorRepresentation[]) {
+  const list = uniformArray(values.map((v) => (v instanceof Color ? v : new Color(v))), 'color')
   return (index: Node<'int'>) => vec3(list.element(index) as unknown as Node<'vec3'>)
 }
 

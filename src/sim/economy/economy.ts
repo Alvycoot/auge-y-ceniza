@@ -1,3 +1,4 @@
+import type { CivId } from '../civs.ts'
 import type { Report } from '../events.ts'
 import type { Ground } from '../ground.ts'
 import type { GameMap } from '../map/types.ts'
@@ -7,8 +8,8 @@ import { Task, UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../unit
 import { Buildings, centerOf, isDamaged, type Building, type Rally } from './buildings.ts'
 import { Nodes } from './nodes.ts'
 import { checkSite, type Site } from './placement.ts'
-import { ADVANCE, AGES, AGE_COST, BUILDINGS, BUILDING_COST, BUILDING_TYPES, isWalkable, MAX_POPULATION, MAX_QUEUE, queueTicks, trains, UNIT_COST, VILLAGER, type BuildingType } from './rules.ts'
-import { canPay, createPlayer, pay, refund, type Player } from './treasury.ts'
+import { ADVANCE, AGES, AGE_COST, type Bag, BUILDINGS, BUILDING_COST, BUILDING_TYPES, isWalkable, MAX_POPULATION, MAX_QUEUE, queueTicks, UNIT_COST, VILLAGER, type BuildingType } from './rules.ts'
+import { canPay, createPlayer, pay, refund, shareOf, type Player } from './treasury.ts'
 import { Workers } from './workers.ts'
 
 export type EconomyCommand =
@@ -48,8 +49,10 @@ export class Economy {
   private readonly explored: (player: number, x: number, y: number, side: number) => boolean
   private readonly report: Report
 
+  /** `civs` dice la civilización de cada bando; los que no salgan juegan sin ventajas. */
   constructor(
     map: GameMap,
+    civs: readonly (CivId | null)[],
     { units, movement, ground }: { units: Units; movement: Movement; ground: Ground },
     { march, onClosed, explored, report }: { march(ids: number[], x: number, y: number): void; onClosed(): void; explored(player: number, x: number, y: number, side: number): boolean; report: Report },
   ) {
@@ -62,7 +65,7 @@ export class Economy {
     this.report = report
     this.nodes = new Nodes(map)
     this.buildings = new Buildings(map.size)
-    this.players = map.bases.map(createPlayer)
+    this.players = map.bases.map((_, player) => createPlayer(civs[player]))
     this.workers = new Workers({ units, movement, ground, nodes: this.nodes, buildings: this.buildings, players: this.players }, {
       onStart: (site) => this.raise(site),
       onBuilt: (building) => this.finish(building),
@@ -182,8 +185,9 @@ export class Economy {
   }
 
   private train(building: Building, unit: number): void {
-    if (unit < 0 || !trains(building.type, unit) || this.refusesTraining(building.player, building, unit)) return
-    pay(this.players[building.player]!, UNIT_COST[unit]!)
+    const mine = this.players[building.player]!
+    if (!mine.traits.trains[building.type].includes(unit) || this.refusesTraining(building.player, building, unit)) return
+    pay(mine, UNIT_COST[unit]!)
     building.queue.push(unit)
   }
 
@@ -216,7 +220,7 @@ export class Economy {
 
   /** Derriba un edificio propio. De una obra se recupera lo que aún no se había gastado. */
   private demolish(building: Building): void {
-    if (!building.done) refund(this.players[building.player]!, BUILDING_COST[building.type], 1 - building.work / building.effort)
+    if (!building.done) refund(this.players[building.player]!, shareOf(BUILDING_COST[building.type], 1 - building.work / building.effort))
     this.raze(building, -1)
   }
 
@@ -224,11 +228,17 @@ export class Economy {
   raze(building: Building, from: number): void {
     const { id, type, player, done } = building
     while (building.queue.length) this.cancel(building, building.queue.length - 1)
+    let loot: Bag | null = null
     if (from >= 0 && done) {
+      const winner = this.players[from]!
       this.players[player]!.tally.ruined++
-      this.players[from]!.tally.razed++
+      winner.tally.razed++
+      if (winner.traits.loot > 0) {
+        loot = shareOf(BUILDING_COST[type], winner.traits.loot)
+        refund(winner, loot)
+      }
     }
-    this.report({ kind: 'razed', player, from, building: id, type, ...centerOf(building), done })
+    this.report({ kind: 'razed', player, from, building: id, type, ...centerOf(building), done, loot })
     this.buildings.remove(building)
     if (building.solid && !isWalkable(building.type)) this.ground.change(this.buildings.cells(building), 0)
     this.countPeople()

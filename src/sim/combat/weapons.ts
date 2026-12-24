@@ -18,7 +18,7 @@ export interface Weapon {
   golpe?: number
   /** Casillas por segundo de lo que lanza. */
   vuelo?: number
-  /** Radio del destrozo al caer. */
+  /** Radio del destrozo al caer. En las que golpean de cerca, hasta dónde llega a los que hay junto al objetivo. */
   area?: number
   /** Lo que lanza de una vez. */
   salva?: number
@@ -27,6 +27,6 @@ export interface Weapon {
 }
 
 /** Vida que quita un golpe. Siempre algo, por dura que sea la coraza. */
-export const damageOf = ({ tipo, dano, ventaja }: Weapon, target: TargetClass, armour: Armour): number => Math.max(1, Math.round(dano * (ventaja[target] ?? 1)) - armour[tipo])
+export const damageOf = ({ tipo, dano, ventaja }: Weapon, target: TargetClass, armour: Armour, share = 1): number => Math.max(1, Math.round(dano * (ventaja[target] ?? 1) * share) - armour[tipo])
 
 export const ticksOf = (seconds: number) => Math.max(1, Math.round(seconds * TICKS))

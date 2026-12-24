@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { PLAYER, type Match } from '../app/match.ts'
-import { PLAYER_COLORS } from './players.ts'
+import type { Match } from '../app/match.ts'
+import { sideName } from '../app/sides.ts'
+import { CIVS } from '../sim/civs.ts'
+import { Blazon } from './Blazon.tsx'
 
 const number = new Intl.NumberFormat('es-ES')
 
@@ -14,7 +16,7 @@ function timeText(seconds: number): string {
 /** Cómo ha acabado la partida, con las cuentas de cada bando. */
 export function ResultPanel({ match, onRestart, onBack }: { match: Match; onRestart(): void; onBack(): void }) {
   const [closed, setClosed] = useState(false)
-  const { outcome, seconds, report } = match
+  const { outcome, seconds, report, sides } = match
   if (!outcome || closed) return null
   const won = outcome === 'gana'
   return (
@@ -38,8 +40,8 @@ export function ResultPanel({ match, onRestart, onBack }: { match: Match; onRest
             {report.map(({ player, tally }) => (
               <tr key={player}>
                 <th scope="row">
-                  <i style={{ background: PLAYER_COLORS[player]!.hex }} />
-                  {player === PLAYER ? 'Tú' : `Jugador ${player + 1}`}
+                  <Blazon side={sides[player]!} />
+                  {sideName(player, sides.length)} <small>{CIVS[sides[player]!.civ].nombre}</small>
                 </th>
                 {[tally.trained, tally.killed, tally.lost, tally.built, tally.razed, tally.gathered].map((value, k) => (
                   <td key={k}>{number.format(value)}</td>
@@ -53,7 +55,7 @@ export function ResultPanel({ match, onRestart, onBack }: { match: Match; onRest
             Otra partida en este mapa
           </button>
           <button type="button" onClick={onBack}>
-            Volver al taller
+            Preparar otra
           </button>
           <button
             type="button"

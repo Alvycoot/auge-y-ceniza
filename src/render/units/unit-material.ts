@@ -1,7 +1,7 @@
 import { FrontSide, MeshStandardNodeMaterial, type DataTexture, type Node } from 'three/webgpu'
-import { attribute, float, Fn, int, mix, select, texture, vec2, vec3, vec4, vertexIndex } from 'three/tsl'
-import bandos from '../../data/bandos.json'
+import { attribute, float, Fn, int, mix, select, texture, uniform, vec2, vec3, vec4, vertexIndex } from 'three/tsl'
 import pelajes from '../../data/pelajes.json'
+import type { TeamColors } from '../liveries.ts'
 import { colorList } from '../tsl.ts'
 
 /**
@@ -19,12 +19,17 @@ const face = () => attribute<'vec4'>('face', 'vec4')
 export const packWorn = (player: number, tool: number, load: number): number => player + tool * 8 + load * 128
 const worn = () => int(pose().w.add(0.5))
 
-/** Coloca cada vértice leyendo su posición de la textura de animaciones. */
+/**
+ * Coloca cada vértice leyendo su posición de la textura de animaciones. Las medidas van como
+ * datos y no escritas en el programa: así es el mismo para todos los modelos y la gráfica solo
+ * lo prepara una vez.
+ */
 function animate(frames: DataTexture) {
   const { width, height } = frames.image as { width: number; height: number }
   return Fn(() => {
-    const column = float(vertexIndex).add(0.5).mul(1 / width).toVar()
-    const at = (row: Node<'float'>) => texture(frames, vec2(column, row.add(0.5).mul(1 / height)), 0)
+    const column = float(vertexIndex).add(0.5).mul(uniform(1 / width)).toVar()
+    const tall = uniform(1 / height)
+    const at = (row: Node<'float'>) => texture(frames, vec2(column, row.add(0.5).mul(tall)), 0)
     const now = pose()
     const first = at(now.x).toVar()
     const p = mix(first.xyz, at(now.y).xyz, now.z).mul(face().z).toVar()
@@ -41,20 +46,19 @@ function animate(frames: DataTexture) {
 }
 
 /** Material de las unidades: un solo dibujo para todos los bandos y pelajes. */
-export function createUnitMaterial(name: string, frames: DataTexture): MeshStandardNodeMaterial {
+export function createUnitMaterial(name: string, frames: DataTexture, teams: TeamColors): MeshStandardNodeMaterial {
   const material = new MeshStandardNodeMaterial()
   material.name = `Unidad ${name}`
   material.positionNode = animate(frames)
   // Al modelo le faltan las caras que no se ven nunca, así que la sombra la dan las de fuera.
   material.shadowSide = FrontSide
 
-  const teams = colorList(bandos.colores)
   const coats = colorList(pelajes)
   const paint = attribute<'vec4'>('paint', 'vec4')
   const kind = int(paint.w.mul(8).add(0.5)).toVar()
-  const main = teams(worn().bitAnd(7))
+  const side = worn().bitAnd(7)
   const coat = coats(int(face().w.mul(pelajes.length)))
-  const tint = select(kind.equal(1), main, select(kind.equal(2), main.mul(0.42), select(kind.equal(3), coat, vec3(1))))
+  const tint = select(kind.equal(1), colorList(teams.primary)(side), select(kind.equal(2), colorList(teams.secondary)(side), select(kind.equal(3), coat, vec3(1))))
   material.colorNode = vec4(paint.xyz.mul(2).mul(tint), 1)
   const metal = select(kind.equal(4), float(1), float(0))
   material.roughnessNode = mix(float(0.82), float(0.38), metal)

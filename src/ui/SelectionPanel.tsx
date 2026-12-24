@@ -4,11 +4,11 @@ import type { Match } from '../app/match.ts'
 import { GROUPS } from '../app/selection.ts'
 import unidades from '../data/unidades.json'
 import { UNIT_TYPES } from '../sim/units.ts'
+import { Blazon } from './Blazon.tsx'
 import { BuildingPanel } from './BuildingPanel.tsx'
 import { BuildMenu } from './BuildMenu.tsx'
 import { UnitIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
-import { PLAYER_COLORS } from './players.ts'
 import { UnitFacts } from './UnitFacts.tsx'
 import { useClickMode, usePulse } from './use-match.ts'
 
@@ -102,7 +102,7 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
             {builders.length === 0 && <UnitFacts engine={engine} match={match} ids={selected} />}
             {watching ? (
               <p className="rival">
-                <i style={{ background: PLAYER_COLORS[match.units.data.Unit.player[selected[0]!]!]!.hex }} />
+                <Blazon side={match.sides[match.units.data.Unit.player[selected[0]!]!]!} />
                 Es de otro bando: solo puedes mirarlo.
               </p>
             ) : builders.length > 0 ? (

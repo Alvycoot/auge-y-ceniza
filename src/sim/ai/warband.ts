@@ -1,3 +1,4 @@
+import type { TargetClass } from '../combat/weapons.ts'
 import { distanceTo } from '../economy/buildings.ts'
 import { BUILDINGS, type BuildingType } from '../economy/rules.ts'
 import { Suelo } from '../map/types.ts'
@@ -28,12 +29,15 @@ const ZONE = 14
 
 /** Lo que apetece atacar cada edificio, en casillas: cuanto menos, antes. */
 const TASTE: Partial<Record<BuildingType, number>> = { casa: 3, cultivo: 25, torre: 5, almacen: -2, molino: -2 }
-/** Ejército de partida, y cuánto anima ver a cada tipo de rival. */
-const MIX: Record<UnitType, { base: number; against: Partial<Record<UnitType, number>> }> = {
+/** Ejército de partida, y cuánto anima ver a cada clase de rival. */
+const MIX: Record<UnitType, { base: number; against: Partial<Record<TargetClass, number>> }> = {
   aldeano: { base: 0, against: {} },
-  soldado: { base: 1, against: { jinete: 1.6 } },
-  arquero: { base: 0.8, against: { soldado: 1.6 } },
-  jinete: { base: 0.55, against: { arquero: 1.6, catapulta: 2 } },
+  soldado: { base: 1, against: { caballeria: 1.6 } },
+  legionario: { base: 0.8, against: { infanteria: 0.6, arqueria: 0.6 } },
+  berserker: { base: 0.8, against: { infanteria: 1.2 } },
+  arquero: { base: 0.8, against: { infanteria: 1.6 } },
+  jinete: { base: 0.55, against: { arqueria: 1.6, asedio: 2 } },
+  carro: { base: 0.6, against: { caballeria: 0.8, asedio: 1 } },
   catapulta: { base: 0.45, against: {} },
 }
 
@@ -120,13 +124,14 @@ export class Warband {
     const { units, economy, sight } = this.board
     const { player, level } = this.self
     const { type, player: owner } = units.data.Unit
-    const age = economy.players[player]!.age
+    const { age, traits } = economy.players[player]!
     const { enemy } = this
+    const own = Object.values(traits.trains).flat()
     const pull = UNIT_TYPES.map((name, k) => {
-      if (UNIT_STATS[k]!.edad > age) return 0
+      if (UNIT_STATS[k]!.edad > age || !own.includes(k)) return 0
       const { base, against } = MIX[name]
       if (!level.contrarresta || enemy < 1) return base
-      return base + UNIT_TYPES.reduce((sum, other, n) => sum + ((against[other] ?? 0) * this.seen[n]!) / enemy, 0)
+      return base + UNIT_STATS.reduce((sum, { clase }, n) => sum + ((against[clase] ?? 0) * this.seen[n]!) / enemy, 0)
     })
     const have = UNIT_TYPES.map(() => 0)
     for (const id of units.all) if (owner[id] === player) have[type[id]!]! += WORTH[type[id]!]!

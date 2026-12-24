@@ -2,9 +2,9 @@ AUGE Y CENIZA: CRÉDITOS Y LICENCIAS
 
 MODELOS
 - KayKit : Medieval Hexagon Pack (1.0), de Kay Lousberg. CC0 1.0. https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0
-  Coníferas, rocas y plantas de agua, juntas en modelos.glb. También las casas, el molino, el cuartel, la galería de tiro, la fragua, la torre, el pozo y los enseres de los edificios, juntos en edificios.bin. En los dos casos los colores van guardados en cada vértice.
+  Coníferas, rocas y plantas de agua, juntas en modelos.glb. También barriles, sacos, cajas, troncos, piedras y cubos de flechas en los patios de los edificios, que van en edificios.bin. En los dos casos los colores van guardados en cada vértice.
 - KayKit : Adventurers Character Pack (1.0), de Kay Lousberg. CC0 1.0. https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
-  Cuerpos, tonos de piel y cuero y movimientos de aldeanos, soldados, arqueros y jinetes. Los caballos, la catapulta, los penachos, las lanzas, los arcos, los sombreros, las herramientas y las cargas son propios. Va todo junto en unidades.bin.
+  Cuerpos y movimientos de todas las personas, con otros colores, y además la espada, las hachas, las capas, la capucha y el gorro de piel. Los caballos, la catapulta, el carro de guerra y el resto de la ropa, las armas, los escudos y las herramientas son propios. Va todo junto en unidades.bin.
 
 TEXTURAS (Poly Haven, CC0 1.0)
 Solo se aprovechan el relieve y el brillo, juntos en superficies.webp y alturas.webp; los colores del juego son propios.
@@ -17,10 +17,17 @@ Solo se aprovechan el relieve y el brillo, juntos en superficies.webp y alturas.
 
 CC0 1.0 significa dominio público: https://creativecommons.org/publicdomain/zero/1.0/deed.es
 
+MÚSICA
+Compuesta y tocada por código para este juego, sin grabaciones ni sonidos de nadie.
+- Romanos: «Paso de legión», marcha para trompas de bronce, flauta doble, lira y tambores.
+- Vikingos: «Remos en la niebla», para arpa de crin, cuernos largos, coro y tambores graves.
+- Egipcios: «La crecida», danza para flauta de caña, laúd, arpa y darbuka.
+
 TIPOGRAFÍAS Y PROGRAMAS
 - @fontsource/alegreya-sans 5.3.1 (OFL-1.1). Código: https://github.com/fontsource/font-files
 - @fontsource/alegreya-sc 5.3.1 (OFL-1.1). Código: https://github.com/fontsource/font-files
 - bitecs 0.4.0 (MPL-2.0). Código: https://github.com/NateTheGreatt/bitECS
+- howler 2.2.4 (MIT). Código: https://github.com/goldfire/howler.js
 - react 19.3.1 (MIT). Código: https://github.com/react/react
 - react-dom 19.3.1 (MIT). Código: https://github.com/react/react
 - scheduler 0.28.0 (MIT). Código: https://github.com/react/react
@@ -602,6 +609,31 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
   This Source Code Form is "Incompatible With Secondary Licenses", as
   defined by the Mozilla Public License, v. 2.0.
+
+========================================================================
+howler 2.2.4
+========================================================================
+
+Copyright (c) 2013-2020 James Simpson and GoldFire Studios, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
 react 19.3.1

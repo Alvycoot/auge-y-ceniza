@@ -9,6 +9,8 @@ export interface UnitStats {
   nombre: string
   plural: string
   descripcion: string
+  /** La única que puede entrenarla; si no se dice, todas. */
+  civilizacion?: string
   /** Medidas, en casillas. */
   radio: number
   alto: number

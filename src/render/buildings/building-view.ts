@@ -1,9 +1,11 @@
 import { BufferAttribute, Frustum, Group, Matrix4, Sphere, type BufferGeometry, type MeshStandardNodeMaterial, type PerspectiveCamera } from 'three/webgpu'
 import type { Building } from '../../sim/economy/buildings.ts'
+import type { CivId } from '../../sim/civs.ts'
 import { BUILDINGS, isWalkable, type BuildingType } from '../../sim/economy/rules.ts'
 import { Copies, type Source } from '../copies.ts'
 import { CUT_LAYER } from '../layers.ts'
 import type { Effects } from '../effects.ts'
+import { styled, type Livery, type TeamColors } from '../liveries.ts'
 import { createPropMaterial } from '../prop-material.ts'
 import type { BuildingFile, Spot } from './building-file.ts'
 import { createBuildingMaterial, type Look } from './building-material.ts'
@@ -33,6 +35,22 @@ export interface Razed {
   y: number
   done: boolean
 }
+
+/** Un modelo listo para dibujarse: detallado, de lejos, a medio levantar y mientras se coloca. */
+interface Kit {
+  near: Copies
+  far: Copies
+  site: Copies
+  ghost: Copies
+  /** Lo que da vueltas y dónde está su eje. */
+  fan: Copies | null
+  hub: Spot
+  /** Dónde tiene un fuego y por dónde puede prender. */
+  fires: readonly Spot[]
+  hotspots: readonly Spot[]
+  /** Lo que mide de alto. */
+  tall: number
+}
 interface Ruin extends Razed {
   floor: number
   side: number
@@ -56,13 +74,12 @@ const COLLAPSE = 1.3
 const RUBBLE = 28
 const CLEAR = 4
 
-/** Qué modelo lleva: hay dos casas distintas y se van alternando según el sitio. */
-const modelOf = (type: BuildingType, x: number, y: number) => (type === 'casa' && (x + y) % 2 ? 'casa_b' : type)
+const tallest = (position: Float32Array): number => position.reduce((high, value, k) => (k % 3 === 1 ? Math.max(high, value) : high), 0)
 
 /** Puntos de un modelo, repartidos y ni muy bajos ni en la punta del tejado, donde se verán las llamas. */
 function hotspots(position: Float32Array): Spot[] {
   const all = Array.from({ length: position.length / 3 }, (_, k): Spot => [position[k * 3]!, position[k * 3 + 1]!, position[k * 3 + 2]!])
-  const top = all.reduce((high, [, y]) => Math.max(high, y), 0)
+  const top = tallest(position)
   const good = all.filter(([, y]) => y > top * 0.4 && y < top * 0.82)
   const gap = (a: Spot, b: Spot) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
   // Se empieza por el más cercano a la cámara y cada uno se pone lo más lejos posible de los demás.
@@ -84,13 +101,13 @@ function highest({ x, y, side }: Pick<Building, 'x' | 'y' | 'side'>, heightAt: H
 /** Dibuja los edificios, las obras con su andamio, los cultivos y la bandera de reunión. */
 export class BuildingView {
   readonly group = new Group()
-  /** De cada modelo: detallado, de lejos, a medio levantar y mientras se coloca. */
-  private readonly models = new Map<string, { near: Copies; far: Copies; site: Copies; ghost: Copies }>()
-  private readonly fan: Copies
+  private readonly file: BuildingFile
+  /** Los modelos que ya han hecho falta, por su nombre. */
+  private readonly kits = new Map<string, Kit>()
+  private civs: readonly CivId[] = []
   private readonly scaffolds = new Map<number, Copies>()
   private readonly plots = new Map<number, Copies>()
   private readonly rubbles = new Map<number, Copies>()
-  private readonly hotspots = new Map<string, Spot[]>()
   private ruins: Ruin[] = []
   /** Segundos que llevan ardiendo los fuegos: reparte las bocanadas de humo. */
   private smoulder = 0
@@ -99,42 +116,20 @@ export class BuildingView {
   private readonly markers: Copies
   private readonly flag: Copies
   private readonly flames: Copies
-  private readonly fires: BuildingFile['fires']
   private readonly drawn: Copies[] = []
   private readonly materials: Record<Look, MeshStandardNodeMaterial>
-  private readonly hub: BuildingFile['hub']
   private readonly floors = new Map<number, number>()
   private readonly frustum = new Frustum()
   private readonly matrix = new Matrix4()
   private readonly ball = new Sphere()
 
-  constructor({ models, hub, fires }: BuildingFile) {
+  constructor(file: BuildingFile, teams: TeamColors) {
     this.group.name = 'Edificios'
     this.group.matrixAutoUpdate = false
-    this.hub = hub
-    this.fires = fires
-    const look = createBuildingMaterial
-    const materials = (this.materials = { acabado: look('acabado'), obra: look('obra'), siembra: look('siembra'), aspas: look('aspas'), fantasma: look('fantasma') })
-    const put = (name: string, source: Source, material: Look, most = MOST) => {
-      const copies = new Copies(name, source, materials[material], CHANNELS, most)
-      copies.mesh.castShadow = material !== 'fantasma'
-      if (material === 'obra') copies.mesh.layers.set(CUT_LAYER)
-      this.group.add(copies.mesh)
-      this.drawn.push(copies)
-      return copies
-    }
-    const levelsOf = (name: string): Source[] => {
-      const { position, paint, index, levels } = models[name]!
-      const attributes = { position: new BufferAttribute(position, 3), paint: new BufferAttribute(paint, 4, true) }
-      return levels.map(({ start, count }) => ({ index: new BufferAttribute(index.slice(start, start + count), 1), attributes }))
-    }
-    for (const name of Object.keys(models)) {
-      if (name === 'aspas') continue
-      const [near, far] = levelsOf(name) as [Source, Source]
-      this.hotspots.set(name, hotspots(models[name]!.position))
-      this.models.set(name, { near: put(name, near, 'acabado'), far: put(`${name} de lejos`, far, 'acabado'), site: put(`${name} en obras`, near, 'obra'), ghost: put(`${name} por colocar`, far, 'fantasma', 1) })
-    }
-    this.fan = put('aspas', levelsOf('aspas')[0]!, 'aspas')
+    this.file = file
+    const look = (name: Look) => createBuildingMaterial(name, teams)
+    this.materials = { acabado: look('acabado'), obra: look('obra'), siembra: look('siembra'), aspas: look('aspas'), fantasma: look('fantasma') }
+    const put = this.put.bind(this)
 
     const parts = createParts()
     const own = (geometry: BufferGeometry): Source => ({ index: null, attributes: { position: geometry.getAttribute('position') as BufferAttribute, paint: geometry.getAttribute('color') as BufferAttribute } })
@@ -151,11 +146,60 @@ export class BuildingView {
     this.drawn.push(this.flames)
   }
 
+  /** Dice de qué civilización es cada bando. */
+  dress(liveries: readonly Livery[]): void {
+    this.civs = liveries.map(({ civ }) => civ)
+  }
+
+  private put(name: string, source: Source, material: Look, most = MOST): Copies {
+    const copies = new Copies(name, source, this.materials[material], CHANNELS, most)
+    copies.mesh.castShadow = material !== 'fantasma'
+    if (material === 'obra') copies.mesh.layers.set(CUT_LAYER)
+    this.group.add(copies.mesh)
+    this.drawn.push(copies)
+    return copies
+  }
+
+  private levelsOf(name: string): Source[] {
+    const { position, paint, index, levels } = this.file.models[name]!
+    const attributes = { position: new BufferAttribute(position, 3), paint: new BufferAttribute(paint, 4, true) }
+    return levels.map(({ start, count }) => ({ index: new BufferAttribute(index.slice(start, start + count), 1), attributes }))
+  }
+
+  /** El modelo de un edificio, según de quién sea. Hay dos casas distintas y se van alternando según el sitio. */
+  private kitOf({ type, x, y, player }: Pick<BuildingLook, 'type' | 'x' | 'y' | 'player'>): Kit {
+    const { models, hubs, fires } = this.file
+    const civ = this.civs[player]!
+    const name = styled(models, type === 'casa' && (x + 7 * y) & 4 ? 'casa_b' : type, civ)
+    let kit = this.kits.get(name)
+    if (kit) return kit
+    const [near, far] = this.levelsOf(name) as [Source, Source]
+    const hub = hubs[name]
+    kit = {
+      near: this.put(name, near, 'acabado'),
+      far: this.put(`${name} de lejos`, far, 'acabado'),
+      site: this.put(`${name} en obras`, near, 'obra'),
+      ghost: this.put(`${name} por colocar`, far, 'fantasma', 1),
+      fan: hub ? this.put(`aspas de ${name}`, this.levelsOf(styled(models, 'aspas', civ))[0]!, 'aspas') : null,
+      hub: hub ?? [0, 0, 0],
+      fires: fires[name] ?? [],
+      hotspots: hotspots(models[name]!.position),
+      tall: tallest(models[name]!.position),
+    }
+    this.kits.set(name, kit)
+    return kit
+  }
+
   /** Altura a la que se apoya un edificio. Se calcula una vez y se recuerda. */
   floorOf(building: BuildingLook, heightAt: HeightAt): number {
     let floor = this.floors.get(building.id)
     if (floor === undefined) this.floors.set(building.id, (floor = highest(building, heightAt)))
     return floor
+  }
+
+  /** Lo que mide de alto un edificio ya terminado: cada pueblo los hace a su manera. */
+  tallOf(building: BuildingLook): number {
+    return this.kitOf(building).tall
   }
 
   /**
@@ -182,19 +226,19 @@ export class BuildingView {
       }
       const cx = x + side / 2
       const cz = y + side / 2
-      const model = this.models.get(modelOf(type, x, y))!
+      const kit = this.kitOf(building)
       if (building.done) {
         const near = scale / camera.position.distanceTo(this.ball.center) > NEAR
-        ;(near ? model.near : model.far).add(cx, floor, cz, 1, player, 0, 0, 0)
-        for (const [fx, fy, fz] of this.fires[type] ?? []) this.flames.add(cx + fx, floor + fy, cz + fz, 0.6, 1, 0, 0, 1)
-        this.burn(building, cx, floor, cz, dt, effects)
-        if (type === 'molino') this.fan.add(cx + this.hub[0], floor + this.hub[1], cz + this.hub[2], 1, player, id, 0, 0)
+        ;(near ? kit.near : kit.far).add(cx, floor, cz, 1, player, 0, 0, 0)
+        for (const [fx, fy, fz] of kit.fires) this.flames.add(cx + fx, floor + fy, cz + fz, 0.6, 1, 0, 0, 1)
+        this.burn(building, kit, cx, floor, cz, dt, effects)
+        kit.fan?.add(cx + kit.hub[0], floor + kit.hub[1], cz + kit.hub[2], 1, player, id, 0, 0)
       } else if (building.solid) {
         const progress = building.work / building.effort
-        const level = 0.14 + progress * (alto + 0.5)
-        model.site.add(cx, floor, cz, 1, player, level, 0, 0)
+        const level = 0.14 + progress * (kit.tall + 0.1)
+        kit.site.add(cx, floor, cz, 1, player, level, 0, 0)
         // El andamio va siempre algo por delante de lo construido.
-        this.scaffolds.get(side)!.add(cx, floor, cz, Math.min(alto * 0.94, Math.max(1.1, level + 0.7)), player, 0, 0, 0)
+        this.scaffolds.get(side)!.add(cx, floor, cz, Math.min(kit.tall * 0.94, Math.max(1.1, level + 0.7)), player, 0, 0, 0)
       } else this.plots.get(side)!.add(cx, floor, cz, 1, player, 0, 0, 0)
     }
 
@@ -205,11 +249,10 @@ export class BuildingView {
   }
 
   /** Llamas y humo, más cuanto más dañado está. */
-  private burn({ id, type, x, y, health, strength }: BuildingLook, cx: number, floor: number, cz: number, dt: number, effects: Effects): void {
+  private burn({ id, health, strength }: BuildingLook, { hotspots: spots }: Kit, cx: number, floor: number, cz: number, dt: number, effects: Effects): void {
     const lost = 1 - health / strength
     if (lost < BURNS) return
     const fierce = (lost - BURNS) / (1 - BURNS)
-    const spots = this.hotspots.get(modelOf(type, x, y))!
     const count = Math.min(spots.length, 1 + Math.floor(fierce * spots.length))
     for (let k = 0; k < count; k++) {
       // Cada edificio empieza a arder por un sitio.
@@ -235,12 +278,12 @@ export class BuildingView {
     for (const ruin of this.ruins) {
       ruin.seconds += dt
       const { type, x, y: z, side, player, done, floor, seconds } = ruin
-      const { alto } = BUILDINGS[type]
       const t = seconds / COLLAPSE
       if (done && t < 1) {
         // Cae cada vez más deprisa, dando bandazos.
         const shake = 0.05 * (1 - t) * Math.sin(seconds * 47)
-        this.models.get(modelOf(type, x - side / 2, z - side / 2))!.near.add(x + shake, floor - (alto + 0.6) * t * t, z + shake * 0.6, 1, player, 0, 0, 0)
+        const { near, tall } = this.kitOf({ type, player, x: x - side / 2, y: z - side / 2 })
+        near.add(x + shake, floor - (tall + 0.6) * t * t, z + shake * 0.6, 1, player, 0, 0, 0)
       }
       const gone = Math.max(0, (seconds - RUBBLE) / CLEAR)
       const rise = Math.min(1, t * 1.6)
@@ -264,14 +307,15 @@ export class BuildingView {
     copies.add(x, heightAt(x, z) + 0.02, z, 1, player, level, heightAt(x + 0.5, z) - heightAt(x - 0.5, z), heightAt(x, z + 0.5) - heightAt(x, z - 0.5))
   }
 
-  private drawGhost({ type, player, x, y, allowed }: Ghost, heightAt: HeightAt): void {
+  private drawGhost(ghost: Ghost, heightAt: HeightAt): void {
+    const { type, player, x, y, allowed } = ghost
     const { lado: side } = BUILDINGS[type]
     const valid = allowed ? 1 : 0
     if (isWalkable(type)) {
       for (let k = 0; k < side * side; k++) this.addTile(this.tileGhost, x + (k % side) + 0.5, y + Math.floor(k / side) + 0.5, player, valid, heightAt)
       return
     }
-    this.models.get(modelOf(type, x, y))!.ghost.add(x + side / 2, highest({ x, y, side }, heightAt), y + side / 2, 1, player, valid, 0, 0)
+    this.kitOf(ghost).ghost.add(x + side / 2, highest({ x, y, side }, heightAt), y + side / 2, 1, player, valid, 0, 0)
   }
 
   /** Olvida las alturas y las ruinas: hay que llamarlo al cambiar de mapa o de partida. */

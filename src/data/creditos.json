@@ -5,14 +5,14 @@
       "autor": "Kay Lousberg",
       "web": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
       "licencia": "CC0 1.0",
-      "uso": "Coníferas, rocas y plantas de agua, juntas en modelos.glb. También las casas, el molino, el cuartel, la galería de tiro, la fragua, la torre, el pozo y los enseres de los edificios, juntos en edificios.bin. En los dos casos los colores van guardados en cada vértice."
+      "uso": "Coníferas, rocas y plantas de agua, juntas en modelos.glb. También barriles, sacos, cajas, troncos, piedras y cubos de flechas en los patios de los edificios, que van en edificios.bin. En los dos casos los colores van guardados en cada vértice."
     },
     {
       "nombre": "KayKit : Adventurers Character Pack (1.0)",
       "autor": "Kay Lousberg",
       "web": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
       "licencia": "CC0 1.0",
-      "uso": "Cuerpos, tonos de piel y cuero y movimientos de aldeanos, soldados, arqueros y jinetes. Los caballos, la catapulta, los penachos, las lanzas, los arcos, los sombreros, las herramientas y las cargas son propios. Va todo junto en unidades.bin."
+      "uso": "Cuerpos y movimientos de todas las personas, con otros colores, y además la espada, las hachas, las capas, la capucha y el gorro de piel. Los caballos, la catapulta, el carro de guerra y el resto de la ropa, las armas, los escudos y las herramientas son propios. Va todo junto en unidades.bin."
     }
   ],
   "texturas": {

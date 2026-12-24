@@ -23,6 +23,8 @@ export interface Corner {
   w: Weights
   /** Color lineal del original. */
   rgb: [number, number, number]
+  /** Material: la casilla de la paleta en la que cae, «columna,fila» de 8 por 4. */
+  cell: string
 }
 
 export interface Character {
@@ -91,9 +93,8 @@ export async function loadCharacter(path: string): Promise<Character> {
           return pairs.filter(([, weight]) => weight > 0.001)
         }
         return Array.from(mesh.geometry.index!.array as ArrayLike<number>, (i): Corner => {
-          const p = new Vector3().fromBufferAttribute(position!, i).applyMatrix4(place)
-          const w = weigh(i)
-          return { p, w, rgb: texel(uv!.getX(i), uv!.getY(i)) }
+          const [u, v] = [uv!.getX(i), uv!.getY(i)]
+          return { p: new Vector3().fromBufferAttribute(position!, i).applyMatrix4(place), w: weigh(i), rgb: texel(u, v), cell: `${Math.floor(u * 8)},${Math.floor(v * 4)}` }
         })
       })
     },

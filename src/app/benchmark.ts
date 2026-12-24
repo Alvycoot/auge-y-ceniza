@@ -10,7 +10,8 @@ import { RESOURCES, type MapSettings } from '../sim/map/types.ts'
 import { InstantPaths } from '../sim/paths/service.ts'
 import { UNIT_STATS } from '../sim/units.ts'
 import { MapClient } from './map-client.ts'
-import { composeArmy, Match, PLAYER } from './match.ts'
+import { composeArmy, Match } from './match.ts'
+import { PLAYER, type Side } from './sides.ts'
 
 /** Unidades en pantalla que fija el encargo. */
 export const UNITS = 500
@@ -26,6 +27,8 @@ const HEAL = 30
 /** Los edificios de una base grande, y cuántos quedan en obras. */
 const TOWN: Partial<Record<BuildingType, number>> = { almacen: 3, molino: 2, cuartel: 2, galeria: 1, establo: 1, taller: 1, cultivo: 12, casa: 18 }
 const SITES = 4
+/** Siempre los mismos bandos, para poder comparar medidas. */
+const SIDES = (['romanos', 'vikingos', 'egipcios', 'romanos'] as const).map((civ, k): Side => ({ civ, primary: ['#c9302c', '#2f62d6', '#17b3ad', '#8ccf3e'][k]!, secondary: '#edbd2e' }))
 
 export interface Sample {
   grupo: string
@@ -96,7 +99,7 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
       shown = map
     }
     view.setQuality(quality)
-    match = view.stage = new Match(view.landscape!.map, (grid) => new InstantPaths(grid), { army: battle ? count / 2 : count })
+    match = view.stage = new Match(view.landscape!.map, (grid) => new InstantPaths(grid), { sides: SIDES.slice(0, map.jugadores), army: battle ? count / 2 : count })
     if (town) settle(match)
     const mine = match.units.all.filter(match.isMine)
     sides = battle ? [mine, match.simulation.spawn(1, composeArmy(count / 2, tropas.ejercito), spot.x + 14, spot.z + 7)] : []

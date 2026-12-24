@@ -1,11 +1,13 @@
+import { PLAIN } from '../civs.ts'
 import type { Building, Buildings } from '../economy/buildings.ts'
 import { BUILDINGS, isWalkable, VILLAGER, WALLS, type BuildingType } from '../economy/rules.ts'
+import type { Player } from '../economy/treasury.ts'
 import type { Report } from '../events.ts'
 import type { Ground } from '../ground.ts'
 import type { March, Movement } from '../movement.ts'
 import type { Routes } from '../paths/routes.ts'
 import type { Sight } from '../sight.ts'
-import { MAX_UNITS, Stance, UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../units.ts'
+import { MAX_UNITS, Stance, UNIT_STATS, UNIT_TYPES, type Units, type UnitStats, type UnitType } from '../units.ts'
 import { damageOf, ticksOf, type Weapon } from './weapons.ts'
 
 /** Lado de las celdas con las que se busca a los rivales cercanos. */
@@ -40,6 +42,8 @@ const ENOUGH = 5
 const TRAPPED = 2
 /** Pasos entre dos limpiezas de las marchas que ya nadie sigue. */
 const SWEEP = 100
+/** Parte del golpe que se llevan los que están junto al objetivo de un arma que da a varios. */
+const CLEAVE = 0.5
 
 /** Estado del hueco junto al rival: sin buscar, no hay, y ya lo tiene. */
 const Place = { Unknown: 0, None: 1, Found: 2 } as const
@@ -93,6 +97,7 @@ export class Combat {
   private readonly movement: Movement
   private readonly ground: Ground
   private readonly buildings: Buildings
+  private readonly players: readonly Player[]
   private readonly sight: Sight
   private readonly routes: Routes
   private readonly actions: Actions
@@ -123,16 +128,26 @@ export class Combat {
   /** Punto del rival hacia el que hay que mirar, según la última medida. */
   private readonly to = { x: 0, y: 0 }
 
-  constructor({ units, movement, ground, buildings, sight, routes }: { units: Units; movement: Movement; ground: Ground; buildings: Buildings; sight: Sight; routes: Routes }, actions: Actions) {
+  constructor(
+    { units, movement, ground, buildings, players, sight, routes }: { units: Units; movement: Movement; ground: Ground; buildings: Buildings; players: readonly Player[]; sight: Sight; routes: Routes },
+    actions: Actions,
+  ) {
     this.units = units
     this.movement = movement
     this.ground = ground
     this.buildings = buildings
+    this.players = players
     this.sight = sight
     this.routes = routes
     this.actions = actions
     this.perSide = Math.ceil(ground.size / CELL)
     this.cellStart = new Int32Array(this.perSide * this.perSide + 1)
+  }
+
+  /** Cómo es una unidad, con las ventajas de su bando. */
+  private statsOf(id: number): UnitStats {
+    const { type, player } = this.units.data.Unit
+    return (this.players[player[id]!]?.traits ?? PLAIN).units[type[id]!]!
   }
 
   // --- Órdenes ---
@@ -215,7 +230,7 @@ export class Combat {
   }
 
   private isMelee(id: number): boolean {
-    return UNIT_STATS[this.units.data.Unit.type[id]!]!.arma.tipo === 'filo'
+    return this.statsOf(id).arma.tipo === 'filo'
   }
 
   /** Lo que tiene que hacer una unidad en este paso. */
@@ -227,7 +242,7 @@ export class Combat {
     // Un aldeano solo pelea si se lo mandan.
     if (type === VILLAGER && !foe) return
     if (Fight.wind[id]) {
-      if (--Fight.wind[id]! === 0) this.land(id, UNIT_STATS[type]!.arma)
+      if (--Fight.wind[id]! === 0) this.land(id, this.statsOf(id).arma)
       return
     }
     if (Fight.stance[id] === Stance.Walk) {
@@ -252,7 +267,7 @@ export class Combat {
         this.take(id, foe)
       }
     }
-    this.engage(id, foe, UNIT_STATS[type]!.arma)
+    this.engage(id, foe, this.statsOf(id).arma)
   }
 
   /** Empieza a ir a por alguien. */
@@ -291,14 +306,14 @@ export class Combat {
 
   /** Sin nadie a quien atacar: sigue su marcha o vuelve a su sitio. */
   private carryOn(id: number): void {
-    const { Fight, Unit } = this.units.data
+    const { Fight } = this.units.data
     this.movement.relax(id)
     if (!Fight.out[id]) {
       if (Fight.stance[id] === Stance.Advance && !this.units.isMoving(id)) Fight.stance[id] = Stance.Guard
       return
     }
     Fight.out[id] = 0
-    const place = { x: Fight.homeX[id]!, y: Fight.homeY[id]!, faceX: Fight.faceX[id]!, faceY: Fight.faceY[id]!, pace: UNIT_STATS[Unit.type[id]!]!.velocidad }
+    const place = { x: Fight.homeX[id]!, y: Fight.homeY[id]!, faceX: Fight.faceX[id]!, faceY: Fight.faceY[id]!, pace: this.statsOf(id).velocidad }
     const order = Fight.stance[id] === Stance.Advance ? this.orders.get(Fight.order[id]!) : undefined
     if (order) this.movement.send(id, { ...order, ...place, lane: Fight.lane[id]! })
     else this.movement.send(id, { ...place, route: 0, group: 0, lane: 0.5, span: 0, near: 1.5, crowd: 1, loose: 0, tries: 0 })
@@ -323,13 +338,13 @@ export class Combat {
 
   /** Quien guarda un sitio no se deja llevar lejos de él. */
   private nearHome(id: number, foe: number, slack = 0): boolean {
-    const { Fight, Post, Position, Unit } = this.units.data
+    const { Fight, Post, Position } = this.units.data
     const x = Fight.out[id] ? Fight.homeX[id]! : Post.x[id]!
     const y = Fight.out[id] ? Fight.homeY[id]! : Post.y[id]!
     const building = foe < 0 ? this.buildings.get(-foe)! : null
     const dx = (building ? building.x + building.side / 2 : Position.x[foe]!) - x
     const dy = (building ? building.y + building.side / 2 : Position.y[foe]!) - y
-    const reach = (Fight.out[id] === 2 ? LONG_LEASH : LEASH) + UNIT_STATS[Unit.type[id]!]!.arma.alcance + slack
+    const reach = (Fight.out[id] === 2 ? LONG_LEASH : LEASH) + this.statsOf(id).arma.alcance + slack
     return dx * dx + dy * dy < reach * reach
   }
 
@@ -338,7 +353,7 @@ export class Combat {
   /** El mejor rival a mano, o 0. */
   private choose(id: number): number {
     const { Unit, Position, Fight } = this.units.data
-    const { arma, clase } = UNIT_STATS[Unit.type[id]!]!
+    const { arma, clase } = this.statsOf(id)
     const player = Unit.player[id]!
     const x = Position.x[id]!
     const y = Position.y[id]!
@@ -370,13 +385,13 @@ export class Combat {
 
   /** Cuanto menos, mejor rival: cuentan la distancia, la ventaja y los que ya hay encima. */
   private score(id: number, foe: number, gap = this.measure(id, foe)): number {
-    const { Unit, Fight } = this.units.data
-    const { arma, clase } = UNIT_STATS[Unit.type[id]!]!
+    const { Fight } = this.units.data
+    const { arma, clase } = this.statsOf(id)
     if (foe < 0) {
       const { type } = this.buildings.get(-foe)!
       return gap + (BUILDINGS[type].arma ? -3 : isWalkable(type) ? 6 : 0) - (clase === 'asedio' ? 12 : 0)
     }
-    const target = UNIT_STATS[Unit.type[foe]!]!.clase
+    const target = this.statsOf(foe).clase
     let score = gap - ((arma.ventaja[target] ?? 1) - 1) * 3
     if (target === 'civil') score += 3
     if (Fight.foe[foe] === id) score -= 1.5
@@ -387,8 +402,8 @@ export class Combat {
 
   /** Quien pelea de cerca tiene que poder ir andando; quien dispara, solo si aún no lo tiene a tiro. */
   private canReach(id: number, foe: number, gap: number): boolean {
-    const { Unit, Position } = this.units.data
-    const { arma } = UNIT_STATS[Unit.type[id]!]!
+    const { Position } = this.units.data
+    const { arma } = this.statsOf(id)
     if (arma.tipo !== 'filo' && gap <= arma.alcance) return true
     const { ground } = this
     const region = ground.regionAt(Position.x[id]!, Position.y[id]!)
@@ -452,7 +467,7 @@ export class Combat {
   }
 
   private approach(id: number, foe: number, weapon: Weapon, gap: number): void {
-    const { Fight, Post, Moving, Unit, Position } = this.units.data
+    const { Fight, Post, Moving, Position } = this.units.data
     const { x, y } = this.to
     const moving = this.units.isMoving(id)
     const strike = Fight.stance[id] === Stance.Strike
@@ -474,7 +489,7 @@ export class Combat {
       return this.lose(id)
     }
 
-    const pace = UNIT_STATS[Unit.type[id]!]!.velocidad
+    const pace = this.statsOf(id).velocidad
     if (weapon.tipo !== 'filo' && foe > 0) return this.movement.follow(id, x, y, pace)
     if (Fight.placed[id] === Place.Unknown || (this.tick + id) % (Fight.placed[id] === Place.Found ? LOOK * 2 : 4) === 0) Fight.placed[id] = this.findPlace(id, foe, weapon) ? Place.Found : Place.None
     if (Fight.placed[id] === Place.None) {
@@ -565,7 +580,19 @@ export class Combat {
     Fight.rest[id] = TIMING[Unit.type[id]!]!.rest
     if (!this.exists(foe)) return
     if (weapon.tipo !== 'filo') this.launch(weapon, Unit.player[id]!, id, Position.x[id]!, Position.y[id]!, foe)
-    else if (this.measure(id, foe) < weapon.alcance + LUNGE) this.strike(foe, weapon, id, Unit.player[id]!)
+    else if (this.measure(id, foe) < weapon.alcance + LUNGE) {
+      this.strike(foe, weapon, id, Unit.player[id]!)
+      if (weapon.area) this.sweep(id, foe, weapon, weapon.area)
+    }
+  }
+
+  /** El golpe alcanza también a los rivales que están pegados a quien lo da. */
+  private sweep(id: number, foe: number, weapon: Weapon, area: number): void {
+    const { Unit, Position } = this.units.data
+    const player = Unit.player[id]!
+    this.around(Position.x[id]!, Position.y[id]!, area + 1.5, (other) => {
+      if (other !== foe && Unit.player[other] !== player && this.measure(id, other) < area) this.strike(other, weapon, id, player, CLEAVE)
+    })
   }
 
   private launch(weapon: Weapon, player: number, by: number, fromX: number, fromY: number, foe: number): void {
@@ -649,13 +676,13 @@ export class Combat {
       this.shaken.set(building, { damage: (before?.damage ?? 0) + damageOf(weapon, 'edificio', WALLS), by: before?.by ?? by, from: before?.from ?? from })
       return
     }
-    const { clase, defensa } = UNIT_STATS[this.units.data.Unit.type[foe]!]!
+    const { clase, defensa } = this.statsOf(foe)
     if (!this.hurt[foe]) {
       this.wounded.push(foe)
       this.hurtBy[foe] = by
       this.hurtFrom[foe] = from
     }
-    this.hurt[foe]! += Math.max(1, Math.round(damageOf(weapon, clase, defensa) * share))
+    this.hurt[foe]! += damageOf(weapon, clase, defensa, share)
   }
 
   /** Descuenta el daño del paso, avisa a los que pueden ayudar y retira a los que han caído. */

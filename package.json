@@ -1,7 +1,7 @@
 {
   "name": "auge-y-ceniza",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Juego de estrategia en tiempo real para navegador",
   "engines": {
@@ -16,12 +16,14 @@
     "assets": "node tools/build-assets.ts",
     "unidades": "node tools/build-units.ts",
     "edificios": "node tools/build-buildings.ts",
+    "musica": "node tools/build-music.ts",
     "licencias": "node tools/build-licences.ts"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "^5.3.1",
     "@fontsource/alegreya-sc": "^5.3.1",
     "bitecs": "^0.4.0",
+    "howler": "^2.2.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "simplex-noise": "^4.0.3",
@@ -30,6 +32,7 @@
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "@types/howler": "^2.2.13",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -40,6 +43,7 @@
     "sharp": "^0.35.6",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wasm-media-encoders": "^0.7.0"
   }
 }

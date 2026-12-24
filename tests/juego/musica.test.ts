@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Music, normalizeSound, type Track } from '../../src/app/music.ts'
+import type { CivId } from '../../src/sim/civs.ts'
+
+/** Una pieza de mentira que apunta lo que se le pide. */
+class Fake implements Track {
+  readonly log: string[] = []
+  readonly civ: CivId
+  readonly end: () => void
+  readonly fail: () => void
+  constructor(civ: CivId, end: () => void, fail: () => void) {
+    this.civ = civ
+    this.end = end
+    this.fail = fail
+  }
+  play = () => this.log.push('suena')
+  pause = () => this.log.push('pausa')
+  volume = (value: number) => this.log.push(`volumen ${value.toFixed(2)}`)
+  fade = (from: number, to: number) => this.log.push(`de ${from.toFixed(2)} a ${to.toFixed(2)}`)
+  unload = () => this.log.push('fuera')
+}
+
+describe('la música', () => {
+  let tracks: Fake[]
+  let music: Music
+  beforeEach(() => {
+    vi.useFakeTimers()
+    tracks = []
+    music = new Music((civ, end, fail) => {
+      tracks.push(new Fake(civ, end, fail))
+      return tracks.at(-1)!
+    })
+    music.setSound({ musica: 50, silencio: false })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('entra poco a poco y no vuelve a empezar si ya es la suya', () => {
+    music.play('romanos', true)
+    music.play('romanos', true)
+    expect(tracks).toHaveLength(1)
+    expect(tracks[0]!.log).toEqual(['suena', 'de 0.00 a 0.25'])
+  })
+
+  it('en la partida descansa un rato y se repite', () => {
+    music.play('vikingos', true)
+    tracks[0]!.end()
+    expect(music.civ).toBe('vikingos')
+    vi.advanceTimersByTime(19_000)
+    expect(tracks[0]!.log).toHaveLength(2)
+    vi.advanceTimersByTime(2000)
+    expect(tracks[0]!.log.slice(2)).toEqual(['suena', 'de 0.00 a 0.25'])
+  })
+
+  it('cuando solo se quiere oír, se acaba sola y lo cuenta', () => {
+    const heard: (CivId | null)[] = []
+    music.subscribe(() => heard.push(music.civ))
+    music.play('egipcios', false)
+    tracks[0]!.end()
+    expect(heard).toEqual(['egipcios', null])
+    vi.runAllTimers()
+    expect(tracks[0]!.log.at(-1)).toBe('fuera')
+  })
+
+  it('al cambiar de pieza, la de antes se apaga y se suelta', () => {
+    music.play('romanos', false)
+    music.play('egipcios', true)
+    expect(music.civ).toBe('egipcios')
+    expect(tracks[0]!.log.at(-1)).toBe('de 0.25 a 0.00')
+    vi.advanceTimersByTime(2000)
+    expect(tracks[0]!.log.at(-1)).toBe('fuera')
+    expect(tracks[1]!.log).toEqual(['suena', 'de 0.00 a 0.25'])
+  })
+
+  it('en silencio no gasta nada, y vuelve al quitarlo', () => {
+    music.setSound({ musica: 50, silencio: true })
+    music.play('romanos', true)
+    expect(tracks[0]!.log).toEqual([])
+    music.setSound({ musica: 100, silencio: false })
+    expect(tracks[0]!.log).toEqual(['suena', 'de 0.00 a 1.00'])
+    music.setSound({ musica: 80, silencio: false })
+    expect(tracks[0]!.log.at(-1)).toBe('volumen 0.64')
+    music.setSound({ musica: 0, silencio: false })
+    expect(tracks[0]!.log.at(-1)).toBe('pausa')
+  })
+
+  it('espera mientras el juego está tapado, también si le tocaba repetirse', () => {
+    music.play('romanos', true)
+    music.setHidden(true)
+    expect(tracks[0]!.log.at(-1)).toBe('pausa')
+    music.setHidden(false)
+    expect(tracks[0]!.log.slice(-2)).toEqual(['suena', 'de 0.00 a 0.25'])
+    tracks[0]!.end()
+    music.setHidden(true)
+    const before = tracks[0]!.log.length
+    vi.advanceTimersByTime(60_000)
+    expect(tracks[0]!.log).toHaveLength(before)
+    music.setHidden(false)
+    expect(tracks[0]!.log.at(-2)).toBe('suena')
+  })
+
+  it('si no se puede cargar, no se queda como si sonara', () => {
+    music.play('romanos', false)
+    tracks[0]!.fail()
+    expect(music.civ).toBeNull()
+  })
+
+  it('los ajustes guardados siempre quedan entre 0 y 100', () => {
+    expect(normalizeSound(null)).toEqual({ musica: 60, silencio: false })
+    expect(normalizeSound({ musica: 250, silencio: true })).toEqual({ musica: 100, silencio: true })
+    expect(normalizeSound({ musica: -3 })).toEqual({ musica: 0, silencio: false })
+    expect(normalizeSound({ musica: 'alto', silencio: 'sí' })).toEqual({ musica: 60, silencio: false })
+  })
+})

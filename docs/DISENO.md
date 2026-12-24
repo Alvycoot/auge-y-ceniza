@@ -9,9 +9,30 @@ Juego de estrategia en tiempo real para navegador de PC. Se inspira en el géner
 - **Tropas:** infantería, arqueros, caballería y asedio, cada una con fortalezas y debilidades.
 - **Mapa:** niebla de guerra y minimapa.
 - **Rival:** IA con tres dificultades.
-- **Civilizaciones:** romanos, vikingos y egipcios. Cada una tiene una unidad única, dos bonificaciones, edificios y música propios.
+- **Civilizaciones:** romanos, vikingos y egipcios. Cada una tiene una unidad única, dos ventajas, edificios y música propios.
 - **Colores:** principal y secundario, de una paleta o a elección libre, con vista previa en 3D. Tiñen ropa, escudos, banderas, edificios y minimapa. Dos bandos no pueden llevar colores casi iguales.
 - **Campaña:** seis misiones, del tutorial al asedio final, con defensa, escolta y conquista. Objetivos principales y secundarios, diálogos y eventos definidos en JSON. El progreso se guarda.
+
+## Civilizaciones
+
+Todas comparten recursos, edades y tropas básicas. Lo que las distingue está en `src/data/civilizaciones.json`; la unidad propia, en `unidades.json`.
+
+| | Romanos | Vikingos | Egipcios |
+| --- | --- | --- | --- |
+| **Ventajas** | Construyen y reparan un 25 % más deprisa. A su infantería cada flecha le quita 1 punto menos. | Recogen la madera un 15 % más deprisa. Al derribar un edificio rival se llevan la mitad de lo que costó. | Sus cultivos dan un 10 % más. Sus arqueros disparan 1 casilla más lejos. |
+| **Unidad propia** | Legionario: lento y duro, con un escudo que para casi todas las flechas. | Berserker: rápido y frágil; cada golpe alcanza a varios. | Carro de guerra: un arquero sobre ruedas. |
+| **Edificios** | Columnas blancas, tejas y patios. | Madera, tejados muy inclinados y cabezas talladas. | Muros de adobe, pilonos, toldos y palmeras. |
+| **Música** | «Paso de legión», una marcha. | «Remos en la niebla», grave y con coro. | «La crecida», una danza. |
+
+- Las unidades propias salen en la Edad de la Fragua, del cuartel o del establo.
+- El rival automático también las usa. Con `civs` se comprueba que ninguna civilización gane siempre a las demás: entre rivales iguales, cada una acaba con entre el 47 % y el 53 % de la riqueza.
+- La música de la civilización de quien juega suena de fondo. Es original: las partituras están en `tools/music` y un programa las convierte en sonido, sin grabaciones ni instrumentos ajenos.
+
+## Colores
+
+- Cada bando lleva un color principal, el que lo identifica, y uno secundario para los detalles. Se eligen entre doce o con un selector libre, y se ven al momento sobre un pueblo de verdad.
+- Dos principales no pueden parecerse. La distancia se mide como la nota el ojo (OKLab) y el mínimo está en `bandos.json`. En la lista salen tachados los que no se pueden usar.
+- Cada civilización tiene sus colores de fábrica. Los que pone el juego se apartan de los que se eligen a mano.
 
 ## Economía
 
@@ -20,7 +41,7 @@ Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los coste
 | Edad | Edificios nuevos | Unidades nuevas |
 | --- | --- | --- |
 | Lumbre | Casa, almacén, molino, cultivo y cuartel | Aldeano y soldado |
-| Fragua | Galería de tiro, establo y torre | Arquero y jinete |
+| Fragua | Galería de tiro, establo y torre | Arquero, jinete y la unidad propia |
 | Auge | Taller de asedio y más centros urbanos | Catapulta |
 
 - **Recolectar.** Cada aldeano carga hasta diez y lo lleva al edificio más cercano que lo guarde: el centro urbano acepta de todo; el almacén, madera, oro y piedra; el molino, comida. Por eso conviene levantarlos junto a los recursos. Al agotarse uno, busca otro igual cerca.
@@ -35,12 +56,15 @@ Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los coste
 
 | Tropa | Fuerte contra | Débil ante |
 | --- | --- | --- |
-| Soldado | Jinetes | Arqueros |
+| Soldado | Jinetes | Arqueros y legionarios |
 | Jinete | Arqueros, catapultas y aldeanos | Soldados |
-| Arquero | Soldados | Jinetes |
+| Arquero | Soldados y berserkers | Jinetes |
 | Catapulta | Edificios y grupos apretados | Jinetes y cualquiera que se le acerque |
+| Legionario | Soldados y berserkers | Nadie en especial, pero es caro y lento |
+| Berserker | Grupos apretados | Arqueros, legionarios y carros |
+| Carro de guerra | Berserkers | Nadie en especial, pero aguanta poco |
 
-- **Daño.** Cada arma tiene un daño, un alcance y una ventaja contra ciertas clases; las corazas restan un poco. A igual gasto gana siempre quien lleva la ventaja, y un ejército variado gana a cualquiera de un solo tipo.
+- **Daño.** Cada arma tiene un daño, un alcance y una ventaja contra ciertas clases; las corazas restan un poco. A igual gasto gana quien lleva la ventaja, y un ejército variado gana a cualquiera de un solo tipo. Lo que promete la ficha de cada tropa se comprueba con batallas en las pruebas.
 - **Órdenes.** Clic derecho sobre un rival lo ataca. Con «Avanzar atacando», el grupo va hacia un sitio y se para a pelear con lo que encuentre. Andando sin más, no se detiene por nadie.
 - **Por su cuenta.** Quien está quieto ataca a los que se acercan, acude si golpean a un compañero cercano y luego vuelve a su sitio. Los aldeanos solo pelean si se lo mandan.
 - **Edificios.** Flechas y espadas les hacen poco; para derribarlos están las catapultas. Los dañados arden y los aldeanos los reparan. Las torres y el centro urbano disparan solos.
@@ -62,6 +86,7 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 - Selección con clic y recuadro; doble clic elige a todas las de ese tipo que se vean y mayúsculas añade o quita. Órdenes con clic derecho, también en el minimapa.
 - El clic derecho hace lo que toque según lo que haya debajo: recoger, seguir una obra, cultivar, dejar la carga o andar. Con un edificio elegido, marca su punto de reunión.
 - Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos.
+- En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la propia de la civilización.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
 - Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar. Una misma tecla puede servir para una cosa con tropas y para otra con aldeanos o en un edificio.
 - Un aviso dice cuándo y dónde atacan, y con una tecla se va allí. La pausa deja mirar el mapa y dar órdenes.
@@ -70,7 +95,9 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 
 ## Pantallas
 
-Menú principal con escena 3D de fondo, partida rápida (mapa, civilización, color y dificultad), campaña, ajustes (gráficos, audio y controles), pausa, victoria y derrota, y guardar y cargar.
+Hechas: el taller de mapas, con una pestaña para el mapa y otra para los bandos, y la partida con sus paneles.
+
+Al terminar: menú principal con escena 3D de fondo, partida rápida (mapa, civilización, color y dificultad), campaña, ajustes (gráficos, audio y controles), pausa, victoria y derrota, y guardar y cargar.
 
 ## Mapas
 

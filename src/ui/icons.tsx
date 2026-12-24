@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { CivId } from '../sim/civs.ts'
 import type { BuildingType } from '../sim/economy/rules.ts'
 import type { MapType, ResourceId } from '../sim/map/types.ts'
 import type { UnitType } from '../sim/units.ts'
@@ -55,6 +56,26 @@ const UNITS: Record<UnitType, ReactNode> = {
       <path d="M6 17c0-6.500 3-10 8-10s8 3.500 8 10v4c0 2.500-1.500 4-4 5h-8c-2.500-1-4-2.500-4-5z" />
       <path d="M9 16h10M14 16v7" />
       <path d="M8 5.500C10 3 12 2 14 2s4 1 6 3.500" />
+    </>
+  ),
+  legionario: (
+    <>
+      <path d="M7 5c4.500-1.500 9.500-1.500 14 0v18c-4.500 1.500-9.500 1.500-14 0z" />
+      <circle cx="14" cy="14" r="2.500" />
+      <path d="M14 4v7.500M14 16.500V24M7 14h4.500M16.500 14H21" />
+    </>
+  ),
+  berserker: (
+    <>
+      <path d="M8 25 18.500 8M20 25 9.500 8" />
+      <path d="M16.500 8.500 20 3.500c3.500.5 5.500 3 5.500 6.500l-6 2zM11.500 8.500 8 3.500C4.500 4 2.500 6.500 2.500 10l6 2z" />
+    </>
+  ),
+  carro: (
+    <>
+      <circle cx="9.500" cy="18.500" r="6" />
+      <path d="M9.500 12.500v12M3.500 18.500h12M5.300 14.300l8.400 8.400M13.700 14.300l-8.400 8.400" />
+      <path d="M3 12V5.500c3-.5 8 .5 11.500 4.500v3M15.500 16.500h10l-2-4" />
     </>
   ),
   jinete: (
@@ -171,12 +192,47 @@ const BUILDING_DRAWINGS: Record<BuildingType, ReactNode> = {
   ),
 }
 
+/** Una corona de laurel, un barco largo y una pirámide; y un dado para dejarlo al azar. */
+const CIV_DRAWINGS: Record<CivId | 'azar', ReactNode> = {
+  romanos: (
+    <>
+      <path d="M12.500 25C7 23.500 4 19 4.500 13M15.500 25c5.500-1.500 8.500-6 8-12" />
+      <path d="M4.500 13C2.500 11.500 2.500 9 4 7c2 1.500 2.300 4 .5 6zM5.500 18.500c-2.500-.3-3.800-2-4-4.500 2.500.2 4 2 4 4.500zM8.500 22.500c-2.300.7-4.300 0-5.500-2 2.300-1 4.300-.2 5.500 2zM5.500 17c-.3-2.500.8-4.300 3-5 .8 2.300-.3 4.300-3 5zM8 21.500c.3-2.300 1.800-3.600 4-3.700 0 2.300-1.500 3.700-4 3.700z" />
+      <path d="M23.500 13c2-1.500 2-4 .5-6-2 1.500-2.300 4-.5 6zM22.500 18.500c2.500-.3 3.800-2 4-4.500-2.500.2-4 2-4 4.500zM19.500 22.500c2.300.7 4.300 0 5.500-2-2.300-1-4.300-.2-5.500 2zM22.500 17c.3-2.500-.8-4.300-3-5-.8 2.300.3 4.300 3 5zM20 21.500c-.3-2.300-1.800-3.600-4-3.700 0 2.300 1.500 3.700 4 3.700z" />
+    </>
+  ),
+  vikingos: (
+    <>
+      <path d="M4.500 9C2 10 1.700 12.500 3 16.500 5 22 9 24 14 24s9-2 11-7.500c1.300-4 1-6.500-1.500-7.500" />
+      <path d="M3 16.500c7 2.700 15 2.700 22 0M14 18.500V3" />
+      <path d="M8 5.500c4 1 8 1 12 0 1.300 3 1.300 6 0 9-4 1-8 1-12 0-1.300-3-1.300-6 0-9zM11 6v9M17 6v9" />
+    </>
+  ),
+  egipcios: (
+    <>
+      <path d="M2 24 13 7l11 17zM13 7l4 17M7.500 15.500h9.500" />
+      <circle cx="22.500" cy="6.500" r="3" />
+    </>
+  ),
+  azar: (
+    <>
+      <path d="M7.500 4.500h13a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3z" />
+      <path d="M9.500 9.500h.01M18.500 9.500h.01M14 14h.01M9.500 18.500h.01M18.500 18.500h.01" strokeWidth="3" />
+    </>
+  ),
+}
+
 /** Lo que no es ni tropa ni edificio. */
 const SIGNS = {
   gente: <path d="M14 13a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM5 24.500c0-6 4-8.500 9-8.500s9 2.500 9 8.500" />,
   edad: <path d="M14.500 3c1 5 7 7 7 13.500a7.500 7.500 0 0 1-15 0c0-3 2-4.500 2.500-7.500 2 1 3 2.500 3 4.500 1.700-2 3-6 2.500-10.500z" />,
   pausa: <path d="M10 6v16M18 6v16" />,
   completa: <path d="M5 10.500V5h5.500M23 10.500V5h-5.500M5 17.500V23h5.500M23 17.500V23h-5.500" />,
+  teclas: <path d="M4 8h20v12H4zM8 12h.500M12 12h.500M16 12h.500M20 12h.500M9.500 16h9" />,
+  pantalla: <path d="M4 6h20v13H4zM10 23h8M14 19v4" />,
+  sonido: <path d="M4 11v6h4.500l6 5V6l-6 5zM18 10.500c1.600 1.800 1.600 5.200 0 7M21 7.500c3.400 3.600 3.400 9.400 0 13" />,
+  callado: <path d="M4 11v6h4.500l6 5V6l-6 5zM18.500 11l6 6M24.500 11l-6 6" />,
+  parar: <path d="M8 8h12v12H8z" />,
 }
 
 function Drawing({ children, className }: { children: ReactNode; className?: string }) {
@@ -189,6 +245,7 @@ function Drawing({ children, className }: { children: ReactNode; className?: str
 
 export const UnitIcon = ({ type }: { type: UnitType }) => <Drawing>{UNITS[type]}</Drawing>
 export const BuildingIcon = ({ type }: { type: BuildingType }) => <Drawing>{BUILDING_DRAWINGS[type]}</Drawing>
+export const CivIcon = ({ civ }: { civ: CivId | 'azar' }) => <Drawing>{CIV_DRAWINGS[civ]}</Drawing>
 /** Cada recurso lleva su color, para encontrarlo sin leer. */
 export const ResourceIcon = ({ id }: { id: ResourceId }) => <Drawing className={`recurso ${id}`}>{RESOURCE_DRAWINGS[id]}</Drawing>
 export const Sign = ({ name }: { name: keyof typeof SIGNS }) => <Drawing>{SIGNS[name]}</Drawing>

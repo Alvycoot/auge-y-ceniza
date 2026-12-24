@@ -28,7 +28,7 @@ import type { Shot } from '../sim/combat/combat.ts'
 import { BUILDINGS } from '../sim/economy/rules.ts'
 import type { GameEvent } from '../sim/events.ts'
 import type { GameMap } from '../sim/map/types.ts'
-import type { Units, UnitType } from '../sim/units.ts'
+import { UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../sim/units.ts'
 import type { Assets } from './assets.ts'
 import { BuildingView, type BuildingLook, type Ghost } from './buildings/building-view.ts'
 import { CameraRig } from './camera-rig.ts'
@@ -36,6 +36,7 @@ import { Effects } from './effects.ts'
 import { createLandscape, type Landscape } from './landscape.ts'
 import { CUT_LAYER, SHADOW_LAYER, WHOLE } from './layers.ts'
 import { LifeBars } from './life-bars.ts'
+import { TeamColors, type Livery } from './liveries.ts'
 import { createProps, type Props } from './props.ts'
 import { ShotView } from './shots.ts'
 import { createTerrain, type Ambience } from './terrain.ts'
@@ -50,6 +51,8 @@ export type Projector = (x: number, y: number, z: number, out: { x: number; y: n
 /** Lo que hay que enseñar de la partida en un fotograma. */
 export interface Stage {
   units: Units
+  /** Cómo viste cada bando. */
+  sides: readonly Livery[]
   /** Bando de quien juega, y si una unidad es suya. */
   player: number
   isMine(id: number): boolean
@@ -121,6 +124,7 @@ export class View {
   readonly renderer: WebGPURenderer
   readonly camera = new PerspectiveCamera(camara.campoVision, 1, 1, 400)
   rig: CameraRig | null = null
+  private readonly teams = new TeamColors()
   readonly units: UnitView
   readonly buildings: BuildingView
   private readonly shots = new ShotView()
@@ -147,8 +151,8 @@ export class View {
     this.canvas = canvas
     this.assets = assets
     this.quality = quality
-    this.units = new UnitView(assets.units)
-    this.buildings = new BuildingView(assets.buildings)
+    this.units = new UnitView(assets.units, this.teams)
+    this.buildings = new BuildingView(assets.buildings, this.teams)
     this.camera.layers.enable(CUT_LAYER)
     // Con «?webgl» en la dirección se fuerza el modo de compatibilidad, para poder probarlo.
     const forceWebGL = new URLSearchParams(location.search).has('webgl')
@@ -179,12 +183,20 @@ export class View {
 
   set stage(stage: Stage | null) {
     this.shown = stage
+    if (stage) this.dress(stage.sides)
     this.heard = null
     this.units.forget()
     this.shots.clear()
     this.effects.clear()
     this.life.forget()
     this.resetScenery()
+  }
+
+  /** Dice cómo viste cada bando. Si solo cambian los colores, no hay que preparar nada. */
+  dress(sides: readonly Livery[]): void {
+    this.teams.set(sides)
+    this.buildings.dress(sides)
+    if (this.shown) this.units.dress(sides)
   }
 
   /** Deja el paisaje como al empezar: lo que falte se vuelve a quitar en el siguiente fotograma. */
@@ -464,17 +476,20 @@ export class View {
     this.life.mesh.visible = false
     if (!stage) return
     const { units, shows, isMine, player, selected, chosen, buildings } = stage
-    this.life.update({ units, shown: this.units.shown, shows, isMine, player, selected, chosen, buildings: buildings.all, floorOf: this.floorOf, camera: this.camera }, dt)
+    this.life.update({ units, shown: this.units.shown, shows, isMine, player, selected, chosen, buildings: buildings.all, floorOf: this.floorOf, tallOf: this.tallOf, camera: this.camera }, dt)
   }
 
   /** Chispas donde da un golpe; bajo una catapulta que dispara, polvo. */
   private showHit = (type: UnitType, x: number, y: number, z: number): void => {
     if (type === 'catapulta') this.effects.dust(x, y - 0.5, z, 0.45, 5)
-    else if (type !== 'arquero') this.effects.sparks(x, y, z, 3)
+    else if (!UNIT_STATS[UNIT_TYPES.indexOf(type)]!.arma.vuelo) this.effects.sparks(x, y, z, 3)
   }
 
   /** Altura a la que se apoya un edificio. */
   floorOf = (building: BuildingLook): number => (this.world ? this.buildings.floorOf(building, this.world.land.heightAt) : 0)
+
+  /** Lo que mide de alto un edificio terminado. */
+  tallOf = (building: BuildingLook): number => this.buildings.tallOf(building)
 
   /** Punto del terreno que se ve en una posición de la pantalla (de 0 a 1), contando montes y laderas. */
   terrainAt(u: number, v: number): { x: number; y: number; z: number } | null {

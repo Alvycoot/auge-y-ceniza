@@ -4,6 +4,7 @@ import type { Engine } from '../app/engine.ts'
 import { toggleFullscreen } from '../app/fullscreen.ts'
 import type { KeyMap } from '../app/keys.ts'
 import { SPEEDS, type Match } from '../app/match.ts'
+import type { Sound } from '../app/music.ts'
 import type { Quality } from '../render/quality.ts'
 import type { MapSettings } from '../sim/map/types.ts'
 import { GraphicsPanel } from './GraphicsPanel.tsx'
@@ -13,6 +14,7 @@ import { KeysPanel } from './KeysPanel.tsx'
 import { Minimap } from './Minimap.tsx'
 import { ResourceBar } from './ResourceBar.tsx'
 import { SelectionPanel } from './SelectionPanel.tsx'
+import { SoundPanel } from './SoundPanel.tsx'
 import { ResultPanel } from './ResultPanel.tsx'
 import { useMatch, usePulse } from './use-match.ts'
 import { useSure } from './use-sure.ts'
@@ -22,12 +24,16 @@ interface Props {
   settings: MapSettings
   quality: Quality
   keys: KeyMap
+  sound: Sound
   onQuality(quality: Quality): void
   onKeys(keys: KeyMap): void
+  onSound(sound: Sound): void
   onBack(): void
 }
 
-type SidePanel = 'graficos' | 'controles' | null
+/** Los paneles que se abren a un lado, con el dibujo de su botón. */
+const PANELS = [['controles', 'Controles', 'teclas'], ['graficos', 'Gráficos', 'pantalla'], ['sonido', 'Sonido', 'sonido']] as const
+type SidePanel = (typeof PANELS)[number][0] | null
 
 /**
  * Tras pulsar un botón con el ratón, el teclado vuelve al juego. Si no, la barra
@@ -37,10 +43,19 @@ function returnKeyboard({ target }: FocusEvent<HTMLElement>): void {
   if (!target.matches(':focus-visible') && !(target instanceof HTMLSelectElement)) target.blur()
 }
 
-export function GameHud({ engine, settings, quality, keys, onQuality, onKeys, onBack }: Props) {
+export function GameHud({ engine, settings, quality, keys, sound, onQuality, onKeys, onSound, onBack }: Props) {
   const match = useMatch(engine)
   const [panel, setPanel] = useState<SidePanel>(null)
   const [fullscreen, setFullscreen] = useState(document.fullscreenElement !== null)
+  const header = useRef<HTMLDivElement>(null)
+
+  // El panel lateral se abre justo debajo de los botones, que en una ventana estrecha pasan a otra fila.
+  useLayoutEffect(() => {
+    const top = header.current!
+    const watch = new ResizeObserver(() => top.parentElement!.style.setProperty('--botones', `${top.querySelector('.derecha')!.getBoundingClientRect().bottom}px`))
+    watch.observe(top)
+    return () => watch.disconnect()
+  }, [])
 
   useEffect(() => {
     const sync = () => setFullscreen(document.fullscreenElement !== null)
@@ -57,31 +72,30 @@ export function GameHud({ engine, settings, quality, keys, onQuality, onKeys, on
     return () => removeEventListener('beforeunload', ask)
   }, [engine])
 
-  const toggle = (id: SidePanel) => setPanel(panel === id ? null : id)
   return (
     <div className="partida" onFocus={returnKeyboard}>
       <SelectionBox engine={engine} />
       <CursorHint engine={engine} />
-      <div className="cabecera">
+      <div className="cabecera" ref={header}>
         {match && <ResourceBar engine={engine} match={match} keys={keys} />}
         <div className="barra derecha" data-panel>
           {match && <Clock engine={engine} match={match} />}
           {match && <Speed engine={engine} match={match} />}
           <Fps engine={engine} />
-          <button type="button" aria-expanded={panel === 'controles'} onClick={() => toggle('controles')}>
-            Controles
-          </button>
-          <button type="button" aria-expanded={panel === 'graficos'} onClick={() => toggle('graficos')}>
-            Gráficos
-          </button>
+          {PANELS.map(([id, label, sign]) => (
+            <button key={id} type="button" className="icono" aria-expanded={panel === id} title={label} aria-label={label} onClick={() => setPanel(panel === id ? null : id)}>
+              <Sign name={id === 'sonido' && (sound.silencio || sound.musica === 0) ? 'callado' : sign} />
+            </button>
+          ))}
           <button type="button" className="icono" aria-pressed={fullscreen} title={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} aria-label="Pantalla completa" onClick={() => void toggleFullscreen(keys)}>
             <Sign name="completa" />
           </button>
-          <Leave match={match} title={`${settings.semilla}, ${mapas.tipos[settings.tipo].nombre.toLowerCase()}`} onBack={onBack} />
+          <Leave match={match} title={`Salir de la partida (${settings.semilla}, ${mapas.tipos[settings.tipo].nombre.toLowerCase()})`} onBack={onBack} />
         </div>
         {match && <Messages engine={engine} match={match} keys={keys} />}
       </div>
       {panel === 'graficos' && <GraphicsPanel quality={quality} onChange={onQuality} />}
+      {panel === 'sonido' && <SoundPanel sound={sound} onChange={onSound} />}
       {panel === 'controles' && <KeysPanel keys={keys} onChange={onKeys} />}
       {match && (
         <div className="tablero">
@@ -101,13 +115,7 @@ function Leave({ match, title, onBack }: { match: Match | null; title: string; o
   const [asking, ask] = useSure()
   return (
     <button type="button" className={asking ? 'principal' : undefined} title={title} onClick={() => (asking || !match?.atStake ? onBack() : ask())}>
-      {asking ? (
-        '¿Dejar la partida?'
-      ) : (
-        <>
-          Volver<span className="largo"> al taller</span>
-        </>
-      )}
+      {asking ? '¿Seguro?' : 'Salir'}
     </button>
   )
 }
@@ -210,8 +218,8 @@ function Fps({ engine }: { engine: Engine }) {
   const [fps, setFps] = useState<number | null>(null)
   useEffect(() => engine.onFps(setFps), [engine])
   return (
-    <p className="fps">
-      <strong>{fps === null ? '–' : Math.round(fps)}</strong> <span className="largo">imágenes/s</span>
+    <p className="fps" title="Imágenes por segundo">
+      <strong>{fps === null ? '–' : Math.round(fps)}</strong> <span className="largo">fps</span>
     </p>
   )
 }

@@ -1,8 +1,11 @@
+import { traitsOf, type CivId, type Traits } from '../civs.ts'
 import { RESOURCES } from '../map/types.ts'
 import { bagOf, START, type Bag } from './rules.ts'
 
 /** Lo que tiene cada bando. */
 export interface Player {
+  /** Lo que le da su civilización. */
+  readonly traits: Traits
   /** Reservas, en el orden de `RESOURCES`. */
   stock: number[]
   /** Edad en la que está; 0 es la primera. */
@@ -32,7 +35,8 @@ export interface Tally {
   gathered: number
 }
 
-export const createPlayer = (): Player => ({
+export const createPlayer = (civ: CivId | null = null): Player => ({
+  traits: traitsOf(civ),
   stock: [...bagOf(START.reserva)],
   age: 0,
   advancing: false,
@@ -49,8 +53,10 @@ export function pay({ stock }: Player, cost: Bag): void {
   cost.forEach((amount, k) => (stock[k]! -= amount))
 }
 
-export function refund({ stock }: Player, cost: Bag, share = 1): void {
-  cost.forEach((amount, k) => (stock[k]! += Math.floor(amount * share)))
+export const shareOf = (cost: Bag, share: number): Bag => cost.map((amount) => Math.floor(amount * share))
+
+export function refund({ stock }: Player, cost: Bag): void {
+  cost.forEach((amount, k) => (stock[k]! += amount))
 }
 
 /** Recursos que faltan para pagar algo. */

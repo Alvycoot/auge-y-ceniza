@@ -5,7 +5,7 @@ import '@fontsource/alegreya-sc/latin-700.css'
 import './ui/styles.css'
 import { createRoot } from 'react-dom/client'
 import { Engine } from './app/engine.ts'
-import { loadKeys, loadQuality } from './app/storage.ts'
+import { loadChoices, loadKeys, loadQuality, loadSound } from './app/storage.ts'
 import { App } from './ui/App.tsx'
 import { Benchmark } from './ui/Benchmark.tsx'
 import { Notice } from './ui/Notice.tsx'
@@ -21,9 +21,13 @@ async function start(): Promise<void> {
   root.render(<Notice title="Auge y Ceniza">Preparando el terreno…</Notice>)
   const quality = loadQuality()
   const keys = loadKeys()
+  const choices = loadChoices()
+  const sound = loadSound()
   const engine = await Engine.create(canvas, quality)
   engine.setKeys(keys)
-  root.render(<App engine={engine} initialQuality={quality} initialKeys={keys} />)
+  engine.setChoices(choices)
+  engine.music.setSound(sound)
+  root.render(<App engine={engine} initialQuality={quality} initialKeys={keys} initialChoices={choices} initialSound={sound} />)
   // Solo en desarrollo: permite inspeccionar la vista desde la consola.
   if (import.meta.env.DEV) Object.assign(window, { engine, view: engine.view })
 }

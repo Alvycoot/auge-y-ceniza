@@ -51,7 +51,8 @@ const smooth = (from: number, to: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
-export function createHorse(): Piece[] {
+/** Con silla para montar o sin ella, para tirar de un carro. */
+export function createHorse(ridden = true): Piece[] {
   const pieces: Piece[] = []
   const add = (shape: Shape, weigh: Piece['weigh']) => pieces.push({ geometry: shape.build(), weigh })
   const rigid = (name: string): Piece['weigh'] => () => [[bone(name), 1]]
@@ -136,6 +137,7 @@ export function createHorse(): Piece[] {
     return tinted(mask(edge ? 'secondary' : 'primary'), 1)
   }, (p) => 0.75 + 0.35 * smooth(0.7, 1.3, p.y), false)
   add(cutBelow(cloth, 0.78), rigid('caballo'))
+  if (!ridden) return pieces
   const saddle = new Shape()
   saddle.loft([ring(1.29, -0.34, 0.12, 0.15), ring(1.27, -0.27, 0.2, 0.13), ring(1.28, -0.08, 0.2, 0.09), ring(1.29, 0.1, 0.16, 0.1), ring(1.3, 0.17, 0.08, 0.14)], 8, LEATHER, (p) => 0.8 + 0.5 * smooth(1.25, 1.45, p.y))
   add(saddle, rigid('caballo'))

@@ -1,5 +1,6 @@
 import type { Difficulty } from './ai/levels.ts'
 import { Rival } from './ai/rival.ts'
+import type { CivId } from './civs.ts'
 import { Combat, type Order } from './combat/combat.ts'
 import { centerOf } from './economy/buildings.ts'
 import { Economy, type EconomyCommand } from './economy/economy.ts'
@@ -42,6 +43,8 @@ export interface Rules {
   fog?: boolean
   /** Bandos que juegan solos y lo bien que lo hacen. */
   rivals?: Readonly<Record<number, Difficulty>>
+  /** Civilización de cada bando. Quien no tenga juega sin ventajas ni unidad propia. */
+  civs?: readonly (CivId | null)[]
 }
 
 /**
@@ -68,7 +71,7 @@ export class Simulation {
   private groups = 0
 
   /** `paths` recibe la rejilla ya preparada, porque quizá tenga que mandarla a otro hilo. */
-  constructor(map: GameMap, paths: (grid: WalkGrid) => PathSource, { fog = false, rivals = {} }: Rules = {}) {
+  constructor(map: GameMap, paths: (grid: WalkGrid) => PathSource, { fog = false, rivals = {}, civs = [] }: Rules = {}) {
     this.map = map
     this.ground = new Ground(map, paths)
     this.grid = this.ground.grid
@@ -77,7 +80,7 @@ export class Simulation {
     this.movement = new Movement(this.units, this.grid, ford, this.routes)
     const { units, movement, ground, routes } = this
     const report = (event: GameEvent) => void this.events.push(event)
-    this.economy = new Economy(map, { units, movement, ground }, {
+    this.economy = new Economy(map, civs, { units, movement, ground }, {
       march: (ids, x, y) => this.move(ids, x, y),
       onClosed: () => {
         routes.renewFields(this.tick)
@@ -88,7 +91,7 @@ export class Simulation {
     })
     const { buildings, players } = this.economy
     this.sight = new Sight(map.size, players.length, units, buildings, fog)
-    this.combat = new Combat({ units, movement, ground, buildings, sight: this.sight, routes }, {
+    this.combat = new Combat({ units, movement, ground, buildings, players, sight: this.sight, routes }, {
       onDeath: (id, from) => this.kill(id, from),
       onRazed: (building, from) => this.economy.raze(building, from),
       report,

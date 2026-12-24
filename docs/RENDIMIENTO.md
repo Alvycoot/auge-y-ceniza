@@ -10,6 +10,41 @@ Abre el juego con `?medir` al final de la dirección, cierra lo demás que use l
 
 Para comparar dos versiones hay que medirlas una detrás de otra: con el equipo ocupado, los resultados pueden bajar a la mitad.
 
+## Fase 5: civilizaciones y colores (24 de diciembre de 2026)
+
+Se añaden la ropa y los edificios de tres civilizaciones, dos colores por bando, tres unidades nuevas y la música.
+
+**Antes y después, en un bosque mediano con calidad media y 500 unidades elegidas. Las dos versiones se midieron por turnos, con la ventana a la vista: tres veces la fase 4 y dos la 5.**
+
+| Versión | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Fase 4 | 518, 552 y 510 | 482, 482 y 476 | 502, 514 y 489 |
+| **Fase 5** | **620 y 637** | **495 y 499** | **610 y 657** |
+| Fase 4, batalla de 250 contra 250 | 498, 463 y 458 | 472, 446 y 468 | 461, 442 y 459 |
+| **Fase 5, batalla de 250 contra 250** | **478 y 518** | **459 y 461** | **416 y 492** |
+| Fase 4, con una base entera | 440, 429 y 470 | 447, 397 y 370 | 436, 430 y 434 |
+| **Fase 5, con una base entera** | **493 y 522** | **449 y 467** | **496 y 521** |
+
+No se ha perdido velocidad. Las dos dibujan casi los mismos triángulos: 3,8 millones con la cámara de juego. Cada civilización tiene sus propios modelos, así que una batalla necesita 16 tandas de dibujo más, y apenas se nota.
+
+**Imágenes por segundo en cada calidad:**
+
+| Calidad | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Baja | 1.021 y 1.127 | 964 y 1.053 | 1.084 y 1.151 |
+| **Media** | **620 y 637** | **495 y 499** | **610 y 657** |
+| Alta | 515 y 526 | 425 y 424 | 548 y 557 |
+
+**Mapas grandes vistos desde lejos, en calidad media:**
+
+| Llanura | Bosque | Desierto | Paso de montaña |
+| ---: | ---: | ---: | ---: |
+| 519 y 553 | 460 y 454 | 546 y 517 | 543 y 533 |
+
+**La simulación** cuesta lo mismo: entre 0,82 y 0,90 ms por paso con las 500 en marcha o peleando.
+
+**La descarga.** Cada pieza de música pesa unos 2,5 MB. Solo se baja la de la civilización elegida, y va sonando mientras llega.
+
 ## Fase 4: combate y rival (24 de diciembre de 2026)
 
 Se añaden la niebla de guerra, los ataques, las flechas y piedras, el polvo y las chispas, los edificios que arden y se derrumban, y las barras de vida.

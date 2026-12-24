@@ -1,10 +1,12 @@
 import recursos from '../data/recursos.json' with { type: 'json' }
+import { CIVS } from '../sim/civs.ts'
 import type { Refusal } from '../sim/economy/economy.ts'
 import type { SiteProblem } from '../sim/economy/placement.ts'
 import { AGES, BUILDINGS, isWalkable, type Bag } from '../sim/economy/rules.ts'
 import { missing, type Player } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES } from '../sim/map/types.ts'
+import { sideName, type Side } from './sides.ts'
 
 /** Aviso corto en pantalla. */
 export interface Message {
@@ -26,13 +28,13 @@ export function listOf(words: readonly string[]): string {
   return words.length < 2 ? last : `${words.slice(0, -1).join(', ')} ${/^h?i(?!e)/i.test(last) ? 'e' : 'y'} ${last}`
 }
 
+/** Unos recursos con sus cantidades: «30 de madera y 10 de oro». */
+const amounts = (bag: Bag): string => listOf(bag.flatMap((count, k) => (count > 0 ? [`${count} de ${nameOf(RESOURCES[k]!)}`] : [])))
+
 /** Lo que falta para pagar algo, con cantidades. */
 export function shortage(player: Pick<Player, 'stock'>, cost: Bag): string {
-  const lacks = missing(player, cost).map((id) => {
-    const k = RESOURCES.indexOf(id)
-    return `${cost[k]! - player.stock[k]!} de ${nameOf(id)}`
-  })
-  return lacks.length ? `Faltan ${listOf(lacks)}` : ''
+  const lacks = missing(player, cost)
+  return lacks.length ? `Faltan ${amounts(cost.map((price, k) => (lacks.includes(RESOURCES[k]!) ? price - player.stock[k]! : 0)))}` : ''
 }
 
 /** Por qué no se puede pedir algo. `age` es la edad que hace falta. */
@@ -55,14 +57,15 @@ export const SITE_TEXT: Record<SiteProblem, string> = {
 export const ALARM_TEXT = { tropa: 'Atacan a tus tropas', aldeano: 'Atacan a tus aldeanos', edificio: 'Atacan tus edificios' } as const
 
 /** Lo que se cuenta a un bando de cada suceso, o `null` si no hace falta decir nada. */
-export function eventText(event: GameEvent, player: number): Pick<Message, 'text' | 'tone'> | null {
+export function eventText(event: GameEvent, player: number, sides: readonly Side[]): Pick<Message, 'text' | 'tone'> | null {
   if (event.kind === 'razed') {
     const name = BUILDINGS[event.type].nombre.toLowerCase()
     if (event.from < 0) return null
-    if (event.player === player) return { text: event.done ? `Han derribado tu ${name}` : `Han destruido una obra: ${name}`, tone: 'mal' }
-    return event.from === player && event.done ? { text: `Has derribado un edificio rival: ${name}`, tone: 'bien' } : null
+    if (event.player === player) return { text: `${event.done ? `Han derribado tu ${name}` : `Han destruido una obra: ${name}`}${event.loot ? '. Se llevan un botín' : ''}`, tone: 'mal' }
+    if (event.from !== player || !(event.done || event.loot)) return null
+    return { text: `Has derribado un edificio rival: ${name}${event.loot ? `. Botín: ${amounts(event.loot)}` : ''}`, tone: 'bien' }
   }
-  if (event.kind === 'fallen') return event.player === player ? null : { text: `El jugador ${event.player + 1} se ha quedado sin centro urbano y deja la partida`, tone: 'bien' }
+  if (event.kind === 'fallen') return event.player === player ? null : { text: `${sideName(event.player, sides.length)} (${CIVS[sides[event.player]!.civ].nombre.toLowerCase()}) se queda sin centro urbano y deja la partida`, tone: 'bien' }
   if (!('player' in event) || event.player !== player) return null
   // Los cultivos se plantan de diez en diez: contarlos todos taparía lo demás.
   if (event.kind === 'built') return isWalkable(event.building) ? null : { text: `${BUILDINGS[event.building].nombre}: obra terminada`, tone: 'bien' }

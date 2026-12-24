@@ -1,0 +1,53 @@
+{
+  "romanos": {
+    "nombre": "Romanos",
+    "descripcion": "Construyen antes que nadie y avanzan tras un muro de escudos.",
+    "musica": "«Paso de legión», marcha para trompas de bronce, flauta doble, lira y tambores.",
+    "ventajas": [
+      {
+        "nombre": "Ingenieros",
+        "descripcion": "Sus aldeanos construyen y reparan un 25 % más deprisa.",
+        "efectos": { "obra": 1.25 }
+      },
+      {
+        "nombre": "Escudos en alto",
+        "descripcion": "A su infantería cada flecha le quita 1 punto menos de vida.",
+        "efectos": { "tropa": { "clase": "infanteria", "defensa": { "flecha": 1 } } }
+      }
+    ]
+  },
+  "vikingos": {
+    "nombre": "Vikingos",
+    "descripcion": "Viven del bosque y de lo que les quitan a sus rivales.",
+    "musica": "«Remos en la niebla», para arpa de crin, cuernos largos, coro y tambores graves.",
+    "ventajas": [
+      {
+        "nombre": "Leñadores",
+        "descripcion": "Recogen la madera un 15 % más deprisa.",
+        "efectos": { "ritmo": { "madera": 1.15 } }
+      },
+      {
+        "nombre": "Saqueo",
+        "descripcion": "Al derribar un edificio rival se llevan el 50 % de lo que costó.",
+        "efectos": { "botin": 0.5 }
+      }
+    ]
+  },
+  "egipcios": {
+    "nombre": "Egipcios",
+    "descripcion": "Graneros llenos y arcos que llegan más lejos.",
+    "musica": "«La crecida», danza para flauta de caña, laúd, arpa y darbuka.",
+    "ventajas": [
+      {
+        "nombre": "Tierra fértil",
+        "descripcion": "Sus cultivos dan un 10 % más de comida.",
+        "efectos": { "cosecha": 1.1 }
+      },
+      {
+        "nombre": "Arcos largos",
+        "descripcion": "Sus arqueros disparan 1 casilla más lejos.",
+        "efectos": { "tropa": { "clase": "arqueria", "alcance": 1 } }
+      }
+    ]
+  }
+}

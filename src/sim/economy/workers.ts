@@ -1,12 +1,13 @@
 import type { Report } from '../events.ts'
 import { fits } from '../formation.ts'
 import type { Ground } from '../ground.ts'
+import { RESOURCES } from '../map/types.ts'
 import type { Movement } from '../movement.ts'
 import { STEP_X, STEP_Y } from '../paths/finder.ts'
 import { Task, UNIT_STATS, type Units } from '../units.ts'
 import { centerOf, distanceTo, isDamaged, type Building, type Buildings } from './buildings.ts'
 import type { Nodes } from './nodes.ts'
-import { accepts, BUILDINGS, FARM_RATE, FIRST_BUILDER, FOOD, GATHER_RATE, healthAt, isWalkable, LOAD, mendOf, NEXT_BUILDER, PATCH_COST, patchOf, VILLAGER } from './rules.ts'
+import { accepts, BUILDINGS, FOOD, GRAIN, healthAt, isWalkable, LOAD, mendOf, PATCH_COST, patchOf, VILLAGER } from './rules.ts'
 import { canPay, pay, type Player } from './treasury.ts'
 
 /** A qué distancia del centro de un árbol o una mina se pone a trabajar: de lado y en diagonal. */
@@ -165,14 +166,15 @@ export class Workers {
   }
 
   private work(id: number): void {
-    const { Job } = this.units.data
+    const { Job, Unit } = this.units.data
     const task = Job.task[id]
     const target = Job.target[id]!
     if (task === Task.Build) return this.raise(id, this.buildings.get(target)!)
     const kind = task === Task.Farm ? FOOD : this.nodes.kind[target]!
-    Job.work[id]! += task === Task.Farm ? FARM_RATE : GATHER_RATE[kind]!
-    if (Job.work[id]! < 1000) return
-    Job.work[id]! -= 1000
+    const { traits } = this.players[Unit.player[id]!]!
+    Job.work[id]! += task === Task.Farm ? traits.farm : traits.gather[kind]!
+    if (Job.work[id]! < GRAIN) return
+    Job.work[id]! -= GRAIN
     // Al sacar algo distinto se tira lo que llevara.
     if (Job.kind[id] !== kind) Job.load[id] = 0
     Job.kind[id] = kind
@@ -185,10 +187,11 @@ export class Workers {
 
   /** Pone trabajo en una obra o repone la vida de un edificio dañado. */
   private raise(id: number, site: Building): void {
-    const effort = site.tended === this.tick ? NEXT_BUILDER : FIRST_BUILDER
     const { type } = site
+    const mine = this.players[site.player]!
+    const { first, next } = mine.traits.builder
+    const effort = site.tended === this.tick ? next : first
     if (site.done) {
-      const mine = this.players[site.player]!
       if (site.patch === 0) {
         if (!canPay(mine, PATCH_COST[type])) {
           // Sin con qué pagar lo deja, y vuelve a lo que hacía.
@@ -276,7 +279,7 @@ export class Workers {
     if (BUILDINGS[building.type].entrena) return false
     let best = -1
     let nearest = SEARCH * 0.6
-    for (const kind of GATHER_RATE.keys()) {
+    for (const kind of RESOURCES.keys()) {
       if (!accepts(building.type, kind)) continue
       const spot = this.findSpot(id, kind, x, y)
       if (!spot) continue

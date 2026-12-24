@@ -10,7 +10,7 @@ import { DARK_STONE, STRAW, WOOD } from './tones.ts'
 
 const MOST = 1200
 /** Desde qué altura dispara cada unidad y cuánto por delante de sí. */
-const MUZZLE: Partial<Record<string, readonly [high: number, ahead: number]>> = { arquero: [0.74, 0.42], catapulta: [1.2, 0.05] }
+const MUZZLE: Partial<Record<string, readonly [high: number, ahead: number]>> = { arquero: [0.74, 0.42], carro: [1.02, 0.1], catapulta: [1.2, 0.05] }
 /** A qué altura le da a alguien de pie, y a un edificio, en partes de su altura. */
 const CHEST = 0.5
 const WALL = 0.4

@@ -6,10 +6,11 @@ import { BUILDINGS, type BuildingType } from '../sim/economy/rules.ts'
 import { RESOURCES } from '../sim/map/types.ts'
 import { UNIT_STATS } from '../sim/units.ts'
 import { isTyping } from './controls.ts'
-import { actionOf, defaultKeys, type KeyMap, type Section } from './keys.ts'
-import { PLAYER, type Match, type Target } from './match.ts'
+import { actionOf, defaultKeys, type Action, type KeyMap, type Section } from './keys.ts'
+import type { Match, Target } from './match.ts'
 import { SITE_TEXT } from './messages.ts'
 import { hitBuilding, hitNode, hitUnit, nearest, unitAt, unitsIn, type Hit, type Rect } from './picking.ts'
+import { PLAYER } from './sides.ts'
 
 /** Píxeles que hay que arrastrar para que un clic pase a ser un recuadro. */
 const DRAG = 6
@@ -21,6 +22,8 @@ const LOOK = 50
 const RECHECK = 250
 /** Unidades que se piden de una vez con mayúsculas. */
 export const BATCH = 5
+/** Las teclas de lo que entrena un edificio, en el orden de su lista. */
+export const TRAINING: readonly Action[] = ['entrenar', 'especial']
 
 interface Drag {
   /** Esquina de partida, en la pantalla y en el terreno: si la cámara se mueve, la esquina se queda en su sitio. */
@@ -218,7 +221,7 @@ export class Commander {
   // --- Qué hay bajo el cursor ---
 
   private buildingAt({ buildings }: Match, { clientX, clientY }: Pointer): Hit | null {
-    return hitBuilding(buildings.all, this.view.floorOf, this.view.projector(), clientX, clientY)
+    return hitBuilding(buildings.all, this.view, this.view.projector(), clientX, clientY)
   }
 
   /** Lo que hay en un punto y puede recibir una orden: un rival, un edificio o un recurso. */
@@ -382,7 +385,7 @@ export class Commander {
     else if (action === 'centrar') this.centerOnChosen(match)
     else if (action === 'base') this.goToBase()
     else if (action === 'ocioso') this.pickIdle()
-    else if (action === 'entrenar') match.trainHere(event.shiftKey ? BATCH : 1)
+    else if (TRAINING.includes(action)) match.trainHere(TRAINING.indexOf(action), event.shiftKey ? BATCH : 1)
     else if (action === 'edad') match.advanceAge()
     else if (action in BUILDINGS) this.startBuilding(match, action as BuildingType)
     else return

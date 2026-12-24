@@ -102,6 +102,15 @@ export class CameraRig {
     if (instant) this.settle()
   }
 
+  /** Lleva la vista a un punto dejándolo en medio del hueco que queda entre los paneles. */
+  lookBetween(x: number, z: number, distance: number, aspect: number, left: number, right: number, instant = false): void {
+    const half = Math.tan((camara.campoVision / 2) * RAD)
+    this.goalX = x - (left - right) * half * aspect * distance
+    this.goalZ = z
+    this.goalZoom = CameraRig.zoomFor(distance)
+    if (instant) this.settle()
+  }
+
   /** Lleva la vista a un punto; `instant` salta sin deslizarse. */
   lookAt(x: number, z: number, distance?: number, instant = false): void {
     this.goalX = x

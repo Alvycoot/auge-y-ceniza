@@ -21,6 +21,8 @@ export function place({ p, w }: Vertex, pose: readonly Matrix4[], out = new Vect
 }
 
 const PIXELS = 420
+/** Lo que se aparta una cara vista por detrás: en las telas de dos caras tiene que ganar la de delante. */
+const BEHIND = 0.004
 
 /**
  * Quita los triángulos que no se ven desde ningún sitio en ninguna postura: cabezas
@@ -60,7 +62,7 @@ export function dropHidden(soup: Vertex[], poses: readonly (readonly Matrix4[])[
             const u = ((b[0] - x - 0.5) * (c[1] - y - 0.5) - (b[1] - y - 0.5) * (c[0] - x - 0.5)) / area
             const v = ((c[0] - x - 0.5) * (a[1] - y - 0.5) - (c[1] - y - 0.5) * (a[0] - x - 0.5)) / area
             if (u < 0 || v < 0 || u + v > 1) continue
-            const z = u * a[2] + v * b[2] + (1 - u - v) * c[2]
+            const z = u * a[2] + v * b[2] + (1 - u - v) * c[2] - (facing ? 0 : BEHIND)
             const i = y * PIXELS + x
             if (z <= depth[i]!) continue
             depth[i] = z
@@ -88,7 +90,7 @@ export function dropHidden(soup: Vertex[], poses: readonly (readonly Matrix4[])[
   })
 }
 
-/** Una pieza del modelo y los triángulos que debe tener en cada nivel de detalle. */
+/** Un trozo del modelo que se simplifica aparte, con los triángulos que debe tener en cada nivel de detalle. */
 export interface Group {
   /** Pieza de quita y pon, según `PARTS`; 0 si se ve siempre. */
   part: number

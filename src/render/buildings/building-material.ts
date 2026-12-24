@@ -1,6 +1,6 @@
 import { DoubleSide, FrontSide, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
 import { attribute, cos, float, Fn, int, mix, positionGeometry, select, sin, time, vec3, vec4 } from 'three/tsl'
-import bandos from '../../data/bandos.json'
+import type { TeamColors } from '../liveries.ts'
 import { colorList, rgb } from '../tsl.ts'
 
 /**
@@ -16,13 +16,14 @@ const state = () => attribute<'vec4'>('state', 'vec4')
 /** Lo que cambia de unos dibujos a otros. */
 export type Look = 'acabado' | 'obra' | 'siembra' | 'aspas' | 'fantasma'
 
-/** Quién pone el color, según la máscara de cada vértice multiplicada por 8. */
-const TEAM = 8
+/** Quién pone el color, según la máscara de cada vértice multiplicada por 8: el principal del bando, el secundario o la siembra. */
+const PRIMARY = 8
+const SECONDARY = 2
 const PLANT = 4
 /** Vueltas por segundo de un molino, en radianes. */
 const SPIN = 0.75
 
-export function createBuildingMaterial(look: Look): MeshStandardNodeMaterial {
+export function createBuildingMaterial(look: Look, teams: TeamColors): MeshStandardNodeMaterial {
   const material = new MeshStandardNodeMaterial({ roughness: 0.85 })
   material.name = `Edificio ${look}`
   const paint = attribute<'vec4'>('paint', 'vec4')
@@ -44,10 +45,11 @@ export function createBuildingMaterial(look: Look): MeshStandardNodeMaterial {
     return vec3(p.x, lift, p.z).add(place().xyz)
   })()
 
-  const teams = colorList(bandos.colores)
+  const side = int(state().x.add(0.5))
   const own = paint.xyz.mul(2)
   const green = mix(rgb('#6f8f2c'), rgb('#d9ae45'), level.mul(1.5).sub(0.55).clamp())
-  const tint: Node<'vec3'> = select(kind.equal(TEAM), teams(int(state().x.add(0.5))), look === 'siembra' ? select(kind.equal(PLANT), green, vec3(1)) : vec3(1))
+  const plain = look === 'siembra' ? select(kind.equal(PLANT), green, vec3(1)) : vec3(1)
+  const tint: Node<'vec3'> = select(kind.equal(PRIMARY), colorList(teams.primary)(side), select(kind.equal(SECONDARY), colorList(teams.secondary)(side), plain))
   material.colorNode = vec4(own.mul(tint), 1)
   // Al modelo le faltan las caras que no se ven nunca, así que la sombra la dan las de fuera.
   material.shadowSide = FrontSide

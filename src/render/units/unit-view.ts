@@ -1,16 +1,19 @@
 import { BufferAttribute, ClampToEdgeWrapping, DataTexture, Frustum, Group, HalfFloatType, LinearFilter, Matrix4, RGBAFormat, Sphere, Vector3, type PerspectiveCamera } from 'three/webgpu'
+import { CIV_IDS, traitsOf, type CivId } from '../../sim/civs.ts'
 import { ticksOf } from '../../sim/combat/weapons.ts'
+import { VILLAGER } from '../../sim/economy/rules.ts'
 import { RESOURCES } from '../../sim/map/types.ts'
 import { MAX_UNITS, Task, UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../../sim/units.ts'
 import { Copies } from '../copies.ts'
 import { SHADOW_LAYER } from '../layers.ts'
+import { styled, type Livery, type TeamColors } from '../liveries.ts'
 import { bakeUnit, type BakedClip } from './bake.ts'
 import { UnitAnimator, type Act, type Pose } from './unit-animator.ts'
 import { FIRST_LOAD, PARTS, type UnitFile } from './unit-file.ts'
 import { createUnitMaterial, packWorn } from './unit-material.ts'
 
 /** Las animaciones de andar, de la más lenta a la más rápida, y después lo que se hace en el sitio; cada modelo usa las que tenga. */
-const CLIPS = ['quieto', 'andar', 'trotar', 'correr', 'talar', 'picar', 'martillar', 'recoger', 'cortar', 'tirar', 'lancear', 'disparar', 'caer', 'desplomarse']
+const CLIPS = ['quieto', 'andar', 'trotar', 'correr', 'talar', 'picar', 'martillar', 'recoger', 'cortar', 'descargar', 'cruzar', 'tirar', 'lancear', 'disparar', 'caer', 'desplomarse']
 /** Qué hace un aldeano en cada oficio y con qué herramienta. */
 const TRADES = {
   comida: ['recoger', ''],
@@ -25,11 +28,16 @@ type Trade = keyof typeof TRADES
 const STRIKES: Record<UnitType, { clips: readonly string[]; part: string; ready: boolean }> = {
   aldeano: { clips: ['martillar'], part: 'hacha', ready: false },
   soldado: { clips: ['martillar', 'cortar'], part: '', ready: false },
+  legionario: { clips: ['cortar', 'martillar'], part: '', ready: false },
+  berserker: { clips: ['descargar', 'cruzar'], part: '', ready: false },
   jinete: { clips: ['lancear'], part: '', ready: false },
+  carro: { clips: ['tirar'], part: 'flecha', ready: false },
   arquero: { clips: ['tirar'], part: 'flecha', ready: false },
   catapulta: { clips: ['disparar'], part: 'bala', ready: true },
 }
 const FALLS = ['caer', 'desplomarse']
+/** Esqueletos de quien va a pie: los demás se inclinan con el terreno. */
+const ON_FOOT = ['persona', 'guardia']
 
 /** Unidades de recurso a partir de las que se ve la carga. */
 const VISIBLE_LOAD = 3
@@ -43,6 +51,8 @@ const LIE = 9
 const SINK = 2.5
 /** Caídos que se ven a la vez. Si hay más, los primeros se van antes. */
 const MOST_BODIES = 260
+/** Copias que caben de cada modelo y nivel de detalle. */
+const MOST = 1500
 
 const CHANNELS = ['place', 'pose', 'face']
 interface Kind {
@@ -63,7 +73,6 @@ interface Kind {
   /** Todas las unidades otra vez, con el modelo más sencillo, solo para dar sombra. */
   shadow: Copies
   frames: DataTexture
-  /** Los caballos se inclinan con el terreno. */
   leans: boolean
 }
 
@@ -78,6 +87,7 @@ export interface Fallen {
   faceY: number
 }
 interface Body extends Fallen {
+  kind: Kind
   high: number
   lean: number
   /** Animación de la caída. */
@@ -114,11 +124,17 @@ function tradeOf(task: number, source: number): Trade | null {
   return task === Task.Farm ? 'cultivo' : task === Task.Build ? 'obra' : null
 }
 
-/** Dibuja todas las unidades: un dibujo por tipo y nivel de detalle, tengan las copias que tengan. */
+/** Dibuja todas las unidades: un dibujo por modelo y nivel de detalle, tengan las copias que tengan. */
 export class UnitView {
   readonly group = new Group()
-  private readonly kinds: Kind[]
-  private readonly drawn: Copies[]
+  private readonly file: UnitFile
+  private readonly teams: TeamColors
+  /** Los modelos que ya están preparados, por su nombre. */
+  private readonly kinds = new Map<string, Kind>()
+  private readonly drawn: Copies[] = []
+  /** Cómo es cada tipo en cada bando. */
+  private cast: (Kind | undefined)[][] = []
+  private civs: readonly CivId[] = CIV_IDS
   private readonly animator = new UnitAnimator()
   /** Tipo de cada una más uno, o 0 si aún no se ha dibujado. */
   private readonly known = new Uint8Array(MAX_UNITS)
@@ -136,52 +152,73 @@ export class UnitView {
   /** Dónde se ha dibujado cada unidad en el último fotograma. */
   readonly shown = { x: new Float32Array(MAX_UNITS), y: new Float32Array(MAX_UNITS), z: new Float32Array(MAX_UNITS) }
 
-  constructor(file: UnitFile) {
+  constructor(file: UnitFile, teams: TeamColors) {
+    this.file = file
+    this.teams = teams
     this.group.name = 'Unidades'
     this.group.matrixAutoUpdate = false
-    this.kinds = UNIT_TYPES.map((type, n) => {
-      const model = file.models[type]
-      if (!model) throw new Error(`Falta el modelo de ${type}`)
-      const rig = file.rigs[model.rig]!
-      const { width, height, data, clips: baked } = bakeUnit(model, rig)
-      const names = CLIPS.filter((name) => baked[name])
-      const frames = new DataTexture(data, width, height, RGBAFormat, HalfFloatType)
-      frames.magFilter = frames.minFilter = LinearFilter
-      frames.wrapS = frames.wrapT = ClampToEdgeWrapping
-      frames.needsUpdate = true
-      const material = createUnitMaterial(type, frames)
-      const position = new BufferAttribute(model.position, 3)
-      const paint = new BufferAttribute(model.paint, 4, true)
-      const createLevel = ({ start, count }: { start: number; count: number }, name: string) => {
-        const index = new BufferAttribute(model.index.slice(start, start + count), 1)
-        const copies = new Copies(`${type} ${name}`, { index, attributes: { position, paint } }, material, CHANNELS, MAX_UNITS)
-        this.group.add(copies.mesh)
-        return copies
-      }
-      const levels = model.levels.map((range, k) => createLevel(range, String(k)))
-      const shadow = createLevel(model.levels.at(-1)!, 'sombra')
-      shadow.mesh.castShadow = true
-      shadow.mesh.layers.set(SHADOW_LAYER)
-      const find = (name: string) => names.indexOf(name)
-      const { clips, part, ready } = STRIKES[type]
-      const { golpe = 0, cadencia } = UNIT_STATS[n]!.arma
-      return {
-        clips: names.map((name) => baked[name]!),
-        trades: Object.fromEntries(Object.entries(TRADES).map(([trade, [clip]]) => [trade, Math.max(0, find(clip))])) as Record<Trade, number>,
-        strikes: clips.map(find).filter((k) => k >= 0),
-        falls: FALLS.map(find).filter((k) => k >= 0),
-        part: PARTS.indexOf(part),
-        ready,
-        wind: golpe,
-        windTicks: ticksOf(golpe),
-        restTicks: ticksOf(cadencia - golpe),
-        levels,
-        shadow,
-        frames,
-        leans: model.rig !== 'persona',
-      }
-    })
-    this.drawn = this.kinds.flatMap(({ levels, shadow }) => [...levels, shadow])
+  }
+
+  /** Dice cómo viste cada bando y deja listos los modelos que le van a hacer falta: tardan un poco y en plena partida se notaría. */
+  dress(liveries: readonly Livery[]): void {
+    this.civs = liveries.map(({ civ }) => civ)
+    this.cast = this.civs.map(() => [])
+    for (const [player, civ] of this.civs.entries()) for (const type of new Set([VILLAGER, ...Object.values(traitsOf(civ).trains).flat()])) this.kindOf(player, type)
+  }
+
+  private kindOf(player: number, type: number): Kind {
+    return ((this.cast[player] ??= [])[type] ??= this.prepare(type, this.civs[player]!))
+  }
+
+  /** Prepara el modelo de un tipo: el de su civilización o, si no hay, el que comparten todas. */
+  private prepare(n: number, civ: CivId): Kind {
+    const type = UNIT_TYPES[n]!
+    const { models, rigs } = this.file
+    const name = styled(models, type, civ)
+    const known = this.kinds.get(name)
+    if (known) return known
+    const model = models[name]
+    if (!model) throw new Error(`Falta el modelo de ${name}`)
+    const { width, height, data, clips: baked } = bakeUnit(model, rigs[model.rig]!)
+    const names = CLIPS.filter((clip) => baked[clip])
+    const frames = new DataTexture(data, width, height, RGBAFormat, HalfFloatType)
+    frames.magFilter = frames.minFilter = LinearFilter
+    frames.wrapS = frames.wrapT = ClampToEdgeWrapping
+    frames.needsUpdate = true
+    const material = createUnitMaterial(name, frames, this.teams)
+    const position = new BufferAttribute(model.position, 3)
+    const paint = new BufferAttribute(model.paint, 4, true)
+    const createLevel = ({ start, count }: { start: number; count: number }, level: string) => {
+      const index = new BufferAttribute(model.index.slice(start, start + count), 1)
+      const copies = new Copies(`${name} ${level}`, { index, attributes: { position, paint } }, material, CHANNELS, MOST)
+      this.group.add(copies.mesh)
+      this.drawn.push(copies)
+      return copies
+    }
+    const levels = model.levels.map((range, k) => createLevel(range, String(k)))
+    const shadow = createLevel(model.levels.at(-1)!, 'sombra')
+    shadow.mesh.castShadow = true
+    shadow.mesh.layers.set(SHADOW_LAYER)
+    const find = (clip: string) => names.indexOf(clip)
+    const { clips, part, ready } = STRIKES[type]
+    const { golpe = 0, cadencia } = UNIT_STATS[n]!.arma
+    const kind: Kind = {
+      clips: names.map((clip) => baked[clip]!),
+      trades: Object.fromEntries(Object.entries(TRADES).map(([trade, [clip]]) => [trade, Math.max(0, find(clip))])) as Record<Trade, number>,
+      strikes: clips.map(find).filter((k) => k >= 0),
+      falls: FALLS.map(find).filter((k) => k >= 0),
+      part: PARTS.indexOf(part),
+      ready,
+      wind: golpe,
+      windTicks: ticksOf(golpe),
+      restTicks: ticksOf(cadencia - golpe),
+      levels,
+      shadow,
+      frames,
+      leans: !ON_FOOT.includes(model.rig),
+    }
+    this.kinds.set(name, kind)
+    return kind
   }
 
   update(scene: Scene, dt: number): void {
@@ -198,7 +235,7 @@ export class UnitView {
         this.swing[id] = -1
         this.animator.reset(id)
       }
-      const kind = this.kinds[Unit.type[id]!]!
+      const kind = this.kindOf(Unit.player[id]!, Unit.type[id]!)
       const dx = Position.x[id]! - Previous.x[id]!
       const dz = Position.y[id]! - Previous.y[id]!
       const x = (this.shown.x[id] = Previous.x[id]! + dx * between)
@@ -289,11 +326,12 @@ export class UnitView {
 
   /** Alguien cae: se queda un rato en el suelo y desaparece. */
   fell(fallen: Fallen, heightAt: Scene['heightAt']): void {
-    const { unit, type, x, y, faceX, faceY } = fallen
-    const { falls, leans } = this.kinds[type]!
+    const { unit, type, player, x, y, faceX, faceY } = fallen
+    const kind = this.kindOf(player, type)
+    const { falls, leans } = kind
     // Quien se vence hacia delante o hacia atrás, al azar pero siempre igual.
     const clip = falls[Math.floor(((unit * 0.618034) % 1) * falls.length)]!
-    this.bodies.push({ ...fallen, high: heightAt(x, y), lean: leans ? slope(heightAt, x, y, faceX, faceY) : 0, clip, before: this.row[unit]!, worn: this.worn[unit]!, seconds: 0 })
+    this.bodies.push({ ...fallen, kind, high: heightAt(x, y), lean: leans ? slope(heightAt, x, y, faceX, faceY) : 0, clip, before: this.row[unit]!, worn: this.worn[unit]!, seconds: 0 })
     // Su número lo puede llevar enseguida otra unidad.
     this.known[unit] = 0
     const extra = this.bodies.length - MOST_BODIES
@@ -304,8 +342,7 @@ export class UnitView {
     if (this.bodies.length === 0) return
     for (const body of this.bodies) {
       body.seconds += dt
-      const { type, x, y: z, high, lean, clip, before, worn, faceX, faceY, unit, seconds } = body
-      const kind = this.kinds[type]!
+      const { kind, x, y: z, high, lean, clip, before, worn, faceX, faceY, unit, seconds } = body
       const { row, frames, seconds: whole } = kind.clips[clip]!
       const gone = Math.max(0, (seconds - LIE) / SINK)
       if (gone >= 1) continue
@@ -329,12 +366,12 @@ export class UnitView {
   /** Triángulos que se dibujan ahora mismo, sin contar sombras. */
   get triangles(): number {
     let total = 0
-    for (const { levels } of this.kinds) for (const level of levels) total += level.triangles
+    for (const { levels } of this.kinds.values()) for (const level of levels) total += level.triangles
     return total
   }
 
   dispose(): void {
-    for (const { frames } of this.kinds) frames.dispose()
+    for (const { frames } of this.kinds.values()) frames.dispose()
     for (const level of this.drawn) {
       ;(level.mesh.material as { dispose(): void }).dispose()
       level.dispose()

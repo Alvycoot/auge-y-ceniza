@@ -1,157 +1,120 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import dificultades from '../data/dificultades.json'
-import mapas from '../data/mapas.json'
-import type { Engine } from '../app/engine.ts'
+import type { Engine, Mode } from '../app/engine.ts'
 import type { GeneratedMap } from '../app/map-client.ts'
-import { randomSeed } from '../app/seeds.ts'
+import type { Sound } from '../app/music.ts'
+import { PLAYER, type Choice, type Side } from '../app/sides.ts'
 import { DIFFICULTIES, type Difficulty } from '../sim/ai/levels.ts'
-import { SEED_MAX_LENGTH } from '../sim/map/settings.ts'
-import { MAP_SIZES, MAP_TYPES, RESOURCES, type MapSettings, type ResourceId } from '../sim/map/types.ts'
-import { TerrainIcon } from './icons.tsx'
-import { MapPreview } from './MapPreview.tsx'
-import { PLAYER_COLORS } from './players.ts'
+import type { MapSettings } from '../sim/map/types.ts'
+import { Options } from './fields.tsx'
+import { MapControls, MapReport } from './MapTab.tsx'
+import { CivCard, SidesControls } from './SidesTab.tsx'
 
-const RESOURCE_NAMES: Record<ResourceId, string> = { comida: 'Comida', madera: 'Madera', oro: 'Oro', piedra: 'Piedra' }
-const number = new Intl.NumberFormat('es-ES')
+/** Lo que se puede preparar antes de empezar. */
+export type Tab = Exclude<Mode, 'jugar'>
+const TABS: readonly [Tab, string][] = [['mapa', 'El mapa'], ['bandos', 'Los bandos']]
 
 interface Props {
   engine: Engine
+  tab: Tab
   settings: MapSettings
   result: GeneratedMap | null
   error: string | null
   busy: boolean
   difficulty: Difficulty
+  /** Lo elegido para cada bando y cómo queda en este mapa. */
+  choices: readonly Choice[]
+  sides: readonly Side[]
+  sound: Sound
+  onTab(tab: Tab): void
+  onChoices(choices: Choice[]): void
   onChange(change: Partial<MapSettings>): void
   onDifficulty(difficulty: Difficulty): void
+  onSound(sound: Sound): void
   onEnter(): void
 }
 
-export function Workshop({ engine, settings, result, error, busy, difficulty, onChange, onDifficulty, onEnter }: Props) {
+export function Workshop({ engine, tab, settings, result, error, busy, difficulty, choices, sides, sound, onTab, onChoices, onChange, onDifficulty, onSound, onEnter }: Props) {
   const left = useRef<HTMLElement>(null)
   const right = useRef<HTMLElement>(null)
+  const [focus, setFocus] = useState(PLAYER)
+  // Con menos jugadores, el bando que se estaba cambiando puede haberse quedado fuera.
+  const chosen = focus < sides.length ? focus : PLAYER
+  useEffect(() => engine.setFocus(chosen), [engine, chosen])
 
-  // El mapa 3D se centra en el hueco que dejan los dos paneles.
+  // La vista 3D se centra en el hueco que dejan los dos paneles. En una ventana estrecha, la ficha va abajo y no cuenta.
   useLayoutEffect(() => {
     const measure = () => {
-      const width = window.innerWidth
-      const share = (el: HTMLElement | null) => (el ? el.getBoundingClientRect().width / width : 0)
-      engine.setPanels(share(left.current), share(right.current))
+      const share = (el: HTMLElement) => {
+        const { top, width } = el.getBoundingClientRect()
+        return top > 0 ? 0 : width / window.innerWidth
+      }
+      engine.setPanels(share(left.current!), share(right.current!))
     }
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
   }, [engine])
 
+  const ready = result !== null && !busy && error === null
+  const side = sides[chosen]
   return (
     <div className="taller">
-      <section className="panel ajustes" data-panel ref={left} aria-label="Ajustes del mapa">
+      <section className="panel ajustes" data-panel ref={left} aria-label="Preparar la partida">
         <header>
           <p className="juego">Auge y Ceniza</p>
-          <h1>Taller de mapas</h1>
+          <a href={`${import.meta.env.BASE_URL}licencias.txt`} target="_blank" rel="noreferrer">
+            Créditos
+          </a>
+          <h1>Nueva partida</h1>
         </header>
-        <SeedField value={settings.semilla} onChange={(semilla) => onChange({ semilla })} />
-        <fieldset className="tipos">
-          <legend>Terreno</legend>
-          <div className="rejilla-tipos">
-            {MAP_TYPES.map((tipo) => (
-              <label key={tipo} className="tipo">
-                <input type="radio" name="tipo" checked={settings.tipo === tipo} onChange={() => onChange({ tipo })} />
-                <TerrainIcon type={tipo} />
-                <span>{mapas.tipos[tipo].nombre}</span>
-              </label>
-            ))}
-          </div>
-          <p className="nota">{mapas.tipos[settings.tipo].descripcion}</p>
-        </fieldset>
-        <div className="fila">
-          <Choice legend="Tamaño" name="tamano" value={settings.tamano} options={MAP_SIZES.map((id) => [id, mapas.tamanos[id].nombre])} onChange={(tamano) => onChange({ tamano })} />
-          <Choice legend="Jugadores" name="jugadores" value={settings.jugadores} options={[2, 3, 4].map((n) => [n, String(n)])} onChange={(jugadores) => onChange({ jugadores })} />
+        <Tabs value={tab} onChange={onTab} />
+        <div className="pagina" role="tabpanel" aria-labelledby={`pestana-${tab}`}>
+          {tab === 'mapa' ? <MapControls settings={settings} onChange={onChange} /> : side && <SidesControls choices={choices} sides={sides} focus={chosen} onFocus={setFocus} onChoices={onChoices} />}
         </div>
-        <Scale label="Agua" low="Seco" high="Lagos" value={settings.agua} onChange={(agua) => onChange({ agua })} />
-        <Scale label="Bosques" low="Claros" high="Espesura" value={settings.bosques} onChange={(bosques) => onChange({ bosques })} />
-        <Scale label="Riqueza de recursos" low="Escasos" high="Abundantes" value={settings.riqueza} onChange={(riqueza) => onChange({ riqueza })} />
         <div className="acciones">
           <div className="rivales">
-            <Choice legend={settings.jugadores > 2 ? 'Rivales' : 'Rival'} name="dificultad" value={difficulty} options={DIFFICULTIES.map((id) => [id, dificultades[id].nombre])} onChange={onDifficulty} />
+            <Options legend={settings.jugadores > 2 ? 'Rivales' : 'Rival'} name="dificultad" value={difficulty} options={DIFFICULTIES.map((id) => [id, dificultades[id].nombre])} onChange={onDifficulty} />
             <p className="nota">{dificultades[difficulty].descripcion}</p>
           </div>
-          <button type="button" className="principal" onClick={onEnter} disabled={!result || busy || error !== null}>
+          <button type="button" className="principal" onClick={onEnter} disabled={!ready}>
             Empezar la partida
           </button>
           <CopyLink />
-          <a href={`${import.meta.env.BASE_URL}licencias.txt`} target="_blank" rel="noreferrer">
-            Créditos y licencias
-          </a>
         </div>
       </section>
 
-      <aside className="panel ficha" data-panel ref={right} aria-label="Vista previa del mapa" aria-busy={busy}>
+      <aside className="panel ficha" data-panel ref={right} aria-label={tab === 'mapa' ? 'Vista previa del mapa' : 'La civilización'} aria-busy={busy}>
         {error ? (
           <p className="aviso" role="alert">
             {error} Cambia la semilla o baja un poco el agua.
           </p>
+        ) : tab === 'mapa' ? (
+          result && <MapReport result={result} sides={sides} />
         ) : (
-          result && <MapReport result={result} />
+          side && <CivCard civ={side.civ} music={engine.music} sound={sound} onSound={onSound} />
         )}
       </aside>
     </div>
   )
 }
 
-function SeedField({ value, onChange }: { value: string; onChange(seed: string): void }) {
-  const [text, setText] = useState(value)
-  // Si la semilla cambia desde fuera se actualiza el texto, pero no mientras se escribe.
-  useEffect(() => setText((now) => (now.trim() === value ? now : value)), [value])
+function Tabs({ value, onChange }: { value: Tab; onChange(tab: Tab): void }) {
+  // Con las flechas se pasa de una a otra, como en cualquier lista de pestañas.
+  const move = (event: KeyboardEvent<HTMLElement>) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+    if (!step) return
+    const next = TABS[(TABS.findIndex(([id]) => id === value) + step + TABS.length) % TABS.length]![0]
+    onChange(next)
+    document.getElementById(`pestana-${next}`)?.focus()
+  }
   return (
-    <div className="semilla">
-      <label htmlFor="semilla">Semilla</label>
-      <div>
-        <input
-          id="semilla"
-          value={text}
-          maxLength={SEED_MAX_LENGTH}
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(e) => {
-            setText(e.target.value)
-            if (e.target.value.trim()) onChange(e.target.value.trim())
-          }}
-          onBlur={() => setText(value)}
-        />
-        <button type="button" onClick={() => onChange(randomSeed())}>
-          Otra al azar
+    <div className="pestanas" role="tablist" aria-label="Qué preparar" onKeyDown={move}>
+      {TABS.map(([id, label]) => (
+        <button key={id} id={`pestana-${id}`} type="button" role="tab" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)}>
+          {label}
         </button>
-      </div>
-      <p className="nota">La misma semilla con los mismos ajustes da siempre el mismo mapa.</p>
-    </div>
-  )
-}
-
-function Choice<T extends string | number>(props: { legend: string; name: string; value: T; options: [T, string][]; onChange(value: T): void }) {
-  return (
-    <fieldset className="opciones">
-      <legend>{props.legend}</legend>
-      <div>
-        {props.options.map(([value, label]) => (
-          <label key={value}>
-            <input type="radio" name={props.name} checked={props.value === value} onChange={() => props.onChange(value)} />
-            <span>{label}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
-
-function Scale(props: { label: string; low: string; high: string; value: number; onChange(value: number): void }) {
-  const id = `control-${props.label.split(' ')[0]!.toLowerCase()}`
-  return (
-    <div className="escala">
-      <label htmlFor={id}>{props.label}</label>
-      <output htmlFor={id}>{props.value}</output>
-      <input id={id} type="range" min={0} max={100} step={5} value={props.value} style={{ '--v': props.value } as CSSProperties} onChange={(e) => props.onChange(Number(e.target.value))} />
-      <span>{props.low}</span>
-      <span>{props.high}</span>
+      ))}
     </div>
   )
 }
@@ -168,71 +131,5 @@ function CopyLink() {
     <button type="button" onClick={copy} aria-live="polite">
       {state === 'copiado' ? 'Enlace copiado' : state === 'fallo' ? 'No se pudo copiar' : 'Copiar enlace'}
     </button>
-  )
-}
-
-function MapReport({ result: { map, ms } }: { result: GeneratedMap }) {
-  const { report } = map
-  const { min, max } = report.baseDistance
-  return (
-    <>
-      <MapPreview map={map} />
-      <dl className="datos">
-        <div>
-          <dt>Huella</dt>
-          <dd className="huella">{report.fingerprint}</dd>
-        </div>
-        <div>
-          <dt>Agua y bosque</dt>
-          <dd>
-            {report.waterPercent} % y {report.forestPercent} %
-          </dd>
-        </div>
-        <div>
-          <dt>De base a base</dt>
-          <dd>{min === max ? min : `${min} a ${max}`} casillas</dd>
-        </div>
-        <div>
-          <dt>Generado</dt>
-          <dd>
-            en {Math.max(1, Math.round(ms))} ms, {report.attempts === 1 ? 'a la primera' : `al intento ${report.attempts}`}
-          </dd>
-        </div>
-      </dl>
-      <table>
-        <caption>Recursos cerca de cada base</caption>
-        <thead>
-          <tr>
-            <td />
-            {RESOURCES.map((id) => (
-              <th key={id} scope="col">
-                {RESOURCE_NAMES[id]}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {report.bases.map((base) => (
-            <tr key={base.jugador}>
-              <th scope="row">
-                <i style={{ background: PLAYER_COLORS[base.jugador]!.hex }} />
-                <span>Jugador {base.jugador + 1}</span>
-              </th>
-              {RESOURCES.map((id) => (
-                <td key={id}>{number.format(base.cantidad[id])}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">Equilibrio</th>
-            {RESOURCES.map((id) => (
-              <td key={id}>{Math.round(report.balance[id] * 100)} %</td>
-            ))}
-          </tr>
-        </tfoot>
-      </table>
-    </>
   )
 }

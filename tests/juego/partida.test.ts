@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import tropas from '../../src/data/tropas.json' with { type: 'json' }
-import { composeArmy, Match, PLAYER } from '../../src/app/match.ts'
+import { composeArmy, Match } from '../../src/app/match.ts'
+import { PLAYER, resolveSides } from '../../src/app/sides.ts'
 import { START } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
@@ -9,8 +10,10 @@ import { InstantPaths } from '../../src/sim/paths/service.ts'
 import { worstOverlap } from '../simulacion/ayudas.ts'
 
 const map = generateMap(normalizeSettings({ semilla: 'pruebas', tipo: 'llanura', tamano: 'pequeno', jugadores: 3 }))
+const free = { primary: null, secondary: null }
+const sides = resolveSides([{ civ: 'romanos', ...free }, { civ: 'vikingos', ...free }, { civ: 'egipcios', ...free }], 3, 'pruebas')
 /** Una partida normal, o con un ejército ya hecho si se dice de cuántos. */
-const start = (army?: number) => new Match(map, (grid) => new InstantPaths(grid), { army })
+const start = (army?: number) => new Match(map, (grid) => new InstantPaths(grid), { sides, army })
 const mine = (match: Match) => match.units.all.filter(match.isMine)
 /** Deja pasar unos segundos a un ritmo de fotogramas fijo. */
 function play(match: Match, seconds: number, fps = 60): void {
@@ -95,7 +98,7 @@ describe('el tiempo', () => {
 
   it('si falta una ruta espera, y sigue en cuanto llega', () => {
     let paths!: HeldPaths
-    const match = new Match(map, (grid) => (paths = new HeldPaths(grid)))
+    const match = new Match(map, (grid) => (paths = new HeldPaths(grid)), { sides })
     match.selection.set(mine(match))
     match.move(map.bases[1]!.x, map.bases[1]!.y)
     play(match, 1)
@@ -219,7 +222,7 @@ describe('edificios', () => {
     expect(match.chosen).toBe(building)
     const tree = closest(match, 'madera')
     match.command({ kind: 'node', id: tree }, 0, 0)
-    match.trainHere(2)
+    match.trainHere(0, 2)
     play(match, 0.2)
     expect(match.rally).toEqual({ x: match.nodes.x[tree]! + 0.5, z: match.nodes.y[tree]! + 0.5, player: PLAYER })
     expect(building!.queue).toHaveLength(2)
@@ -234,7 +237,7 @@ describe('edificios', () => {
     const match = start()
     match.selection.setBuilding(match.home!.building!.id)
     match.me.stock.fill(10)
-    match.trainHere(1)
+    match.trainHere(0, 1)
     match.advanceAge()
     expect(texts(match)).toHaveLength(2)
     for (const text of texts(match)) expect(text).toMatch(/^Faltan \d+ de /)
@@ -257,7 +260,7 @@ describe('edificios', () => {
     const other = [...match.economy.buildings.all].find(({ player }) => player !== PLAYER)!
     match.selection.setBuilding(other.id)
     expect(match.watching).toBe(true)
-    match.trainHere(1)
+    match.trainHere(0, 1)
     match.demolish()
     match.command(null, 40, 40)
     play(match, 0.2)
@@ -353,7 +356,7 @@ describe('combate', () => {
     play(winner, 1)
     raze(winner, 1, 0)
     expect(winner.outcome).toBeNull()
-    expect(texts(winner)).toContain('El jugador 2 se ha quedado sin centro urbano y deja la partida')
+    expect(texts(winner)).toContain('Rival 1 (vikingos) se queda sin centro urbano y deja la partida')
     raze(winner, 2, 0)
     expect(winner.outcome).toBe('gana')
     expect(winner.report.map(({ player }) => player)).toEqual([0, 1, 2])
@@ -371,7 +374,7 @@ describe('combate', () => {
   })
 
   it('con dificultad, los rivales juegan solos', () => {
-    const match = new Match(map, (grid) => new InstantPaths(grid), { difficulty: 'normal' })
+    const match = new Match(map, (grid) => new InstantPaths(grid), { sides, difficulty: 'normal' })
     expect(texts(match), 'se empieza diciendo cómo se gana').toEqual(['Derriba los centros urbanos de tus rivales y protege el tuyo'])
     match.speed = 4
     play(match, 20, 30)

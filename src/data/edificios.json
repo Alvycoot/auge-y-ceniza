@@ -49,13 +49,13 @@
   },
   "cuartel": {
     "nombre": "Cuartel",
-    "descripcion": "Entrena soldados.",
+    "descripcion": "Entrena a las tropas que pelean a pie.",
     "lado": 4,
     "alto": 3.6,
     "edad": 0,
     "coste": { "madera": 140 },
     "tiempo": 28,
-    "entrena": ["soldado"],
+    "entrena": ["soldado", "legionario", "berserker"],
     "vida": 750,
     "vista": 8
   },
@@ -73,13 +73,13 @@
   },
   "establo": {
     "nombre": "Establo",
-    "descripcion": "Entrena jinetes.",
+    "descripcion": "Entrena a las tropas que van a caballo.",
     "lado": 4,
     "alto": 2.8,
     "edad": 1,
     "coste": { "madera": 150, "piedra": 50 },
     "tiempo": 32,
-    "entrena": ["jinete"],
+    "entrena": ["jinete", "carro"],
     "vida": 750,
     "vista": 8
   },

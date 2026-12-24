@@ -1,17 +1,18 @@
-import { BATCH } from '../app/commander.ts'
+import { BATCH, TRAINING } from '../app/commander.ts'
 import type { Engine } from '../app/engine.ts'
 import type { KeyMap } from '../app/keys.ts'
-import { PLAYER, type Match } from '../app/match.ts'
+import type { Match } from '../app/match.ts'
 import { refusalText } from '../app/messages.ts'
+import { PLAYER } from '../app/sides.ts'
 import unidades from '../data/unidades.json'
 import type { Building } from '../sim/economy/buildings.ts'
 import { ADVANCE, AGE_COST, AGES, BUILDINGS, isWalkable, queueTicks, UNIT_COST } from '../sim/economy/rules.ts'
 import { UNIT_STATS, UNIT_TYPES } from '../sim/units.ts'
+import { Blazon } from './Blazon.tsx'
 import { Cost, NeedsAge } from './Cost.tsx'
 import { BuildingIcon, Sign, UnitIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
 import { Life } from './Life.tsx'
-import { PLAYER_COLORS } from './players.ts'
 import { strongAgainst } from './UnitFacts.tsx'
 import { usePulse } from './use-match.ts'
 import { useSure } from './use-sure.ts'
@@ -43,7 +44,7 @@ export function BuildingPanel({ engine, match, building, keys }: Props) {
       {(building.health < building.strength || BUILDINGS[type].arma) && done && <Life now={building.health} whole={building.strength} />}
       {!own ? (
         <p className="rival">
-          <i style={{ background: PLAYER_COLORS[player]!.hex }} />
+          <Blazon side={match.sides[player]!} />
           Es de otro bando: solo puedes mirarlo.
         </p>
       ) : !done ? (
@@ -67,24 +68,26 @@ export function BuildingPanel({ engine, match, building, keys }: Props) {
 
 function Training({ match, building, keys }: { match: Match; building: Building; keys: KeyMap }) {
   const { economy, me } = match
-  const { entrena = [], avanza } = BUILDINGS[building.type]
-  const next = avanza ? AGES[me.age + 1] : undefined
-  if (entrena.length === 0 && !next) return null
+  const next = BUILDINGS[building.type].avanza ? AGES[me.age + 1] : undefined
+  const units = me.traits.trains[building.type]
+  if (units.length === 0 && !next) return null
   const waiting = economy.refusesAdvance(PLAYER, building)
+  const foes = match.foesOf(PLAYER)
   return (
     <ul className="entrenar">
-      {entrena.map((unit, n) => {
-        const k = UNIT_TYPES.indexOf(unit)
+      {units.map((k, place) => {
+        const unit = UNIT_TYPES[k]!
         const refusal = economy.refusesTraining(PLAYER, building, k)
         const why = refusal ? refusalText(refusal, me, UNIT_COST[k]!, UNIT_STATS[k]!.edad) : ''
+        const strong = strongAgainst(unit, foes)
         return (
           <li key={unit}>
-            <button type="button" className="pieza" data-no={refusal ?? undefined} title={`${why ? `${why}. ` : ''}Con mayúsculas, ${BATCH} de una vez.`} onClick={(e) => match.train(unit, e.shiftKey ? BATCH : 1)}>
+            <button type="button" className="pieza" data-no={refusal ?? undefined} title={`${why ? `${why}. ` : ''}${unidades[unit].descripcion} Con mayúsculas, ${BATCH} de una vez.`} onClick={(e) => match.train(unit, e.shiftKey ? BATCH : 1)}>
               <UnitIcon type={unit} />
               <span className="nombre">Entrenar {unidades[unit].nombre.toLowerCase()}</span>
-              {strongAgainst(unit) && <small>Contra {strongAgainst(unit)}</small>}
+              {strong && <small>Contra {strong}</small>}
               {refusal === 'edad' ? <NeedsAge age={UNIT_STATS[k]!.edad} /> : <Cost cost={UNIT_COST[k]!} stock={me.stock} />}
-              {n === 0 && <Key code={keys.entrenar[0]} />}
+              <Key code={keys[TRAINING[place]!][0]} />
             </button>
           </li>
         )

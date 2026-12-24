@@ -38,7 +38,7 @@ export function ResourceBar({ engine, match, keys }: { engine: Engine; match: Ma
           {me.population}/{me.room}
         </strong>
       </p>
-      <p className="edad" title={age.nombre}>
+      <p className="edad" title={age.nombre} data-pasando={me.advancing || undefined}>
         <Sign name="edad" />
         <strong>{age.corto}</strong>
         {me.advancing && (

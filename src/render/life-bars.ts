@@ -1,6 +1,6 @@
 import { MeshBasicNodeMaterial, PlaneGeometry, type BufferAttribute, type PerspectiveCamera } from 'three/webgpu'
 import { attribute, cameraWorldMatrix, Fn, fwidth, max, mix, positionGeometry, select, smoothstep, vec3, vec4 } from 'three/tsl'
-import { BUILDINGS, isWalkable } from '../sim/economy/rules.ts'
+import { isWalkable } from '../sim/economy/rules.ts'
 import { MAX_UNITS, UNIT_STATS, type Units } from '../sim/units.ts'
 import type { BuildingLook } from './buildings/building-view.ts'
 import { Copies } from './copies.ts'
@@ -24,7 +24,9 @@ export interface LifeScene {
   selected: readonly number[]
   buildings: Iterable<BuildingLook>
   chosen: BuildingLook | null
+  /** A qué altura se apoya un edificio y, si está terminado, lo que mide. */
   floorOf(building: BuildingLook): number
+  tallOf(building: BuildingLook): number
   camera: PerspectiveCamera
   /** Bando de quien juega. */
   player: number
@@ -53,7 +55,7 @@ export class LifeBars {
     return this.bars.mesh
   }
 
-  update({ units, shown, shows, isMine, selected, buildings, chosen, floorOf, camera, player }: LifeScene, dt: number): void {
+  update({ units, shown, shows, isMine, selected, buildings, chosen, floorOf, tallOf, camera, player }: LifeScene, dt: number): void {
     const { bars, before, left } = this
     const { Health, Unit } = units.data
     /** Casillas que caben en el alto de la pantalla a una casilla de la cámara. */
@@ -86,7 +88,7 @@ export class LifeBars {
         wall.left = Math.max(0, wall.left - dt)
       }
       if (building.id !== chosen?.id && !wall?.left) continue
-      const y = floorOf(building) + (done && !isWalkable(type) ? BUILDINGS[type].alto + 0.35 : 1.1)
+      const y = floorOf(building) + (done && !isWalkable(type) ? tallOf(building) + 0.35 : 1.1)
       put(building.x + side / 2, y, building.y + side / 2, side * 0.8, health / strength, building.player === player)
     }
     bars.end()

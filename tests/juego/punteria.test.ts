@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hitBuilding, hitNode, nearest, unitAt, unitsIn, type Shown } from '../../src/app/picking.ts'
 import type { Building } from '../../src/sim/economy/buildings.ts'
 import type { Nodes } from '../../src/sim/economy/nodes.ts'
+import { BUILDINGS } from '../../src/sim/economy/rules.ts'
 import { UNIT_TYPES, Units, type UnitType } from '../../src/sim/units.ts'
 
 /** Cámara de prueba: 20 píxeles por casilla, mirando desde el sur e inclinada 45 grados. */
@@ -48,7 +49,7 @@ describe('puntería: recursos y edificios', () => {
 
   const house = { id: 7, type: 'casa', x: 20, y: 20, side: 3, done: true } as Building
   const field = { id: 8, type: 'cultivo', x: 26, y: 20, side: 3, done: true } as Building
-  const hit = (x: number, y: number, z: number, list = [house, field]) => hitBuilding(list, () => 0, project, ...pixel(x, y, z))?.id ?? null
+  const hit = (x: number, y: number, z: number, list = [house, field]) => hitBuilding(list, { floorOf: () => 0, tallOf: () => BUILDINGS.casa.alto }, project, ...pixel(x, y, z))?.id ?? null
 
   it('acierta en el tejado y en las paredes de un edificio', () => {
     expect(hit(21.5, 2.3, 21.5)).toBe(7)

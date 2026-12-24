@@ -1,10 +1,14 @@
 import { normalizeQuality, type Quality } from '../render/quality.ts'
 import { DIFFICULTIES, type Difficulty } from '../sim/ai/levels.ts'
 import { normalizeKeys, type KeyMap } from './keys.ts'
+import { normalizeSound, type Sound } from './music.ts'
+import { normalizeChoices, type Choice } from './sides.ts'
 
 const QUALITY_KEY = 'auge-y-ceniza/graficos'
 const KEYS_KEY = 'auge-y-ceniza/teclas'
 const DIFFICULTY_KEY = 'auge-y-ceniza/dificultad'
+const SIDES_KEY = 'auge-y-ceniza/bandos'
+const SOUND_KEY = 'auge-y-ceniza/sonido'
 
 /** Los ajustes se guardan en el navegador. Si está bloqueado, se juega igual con los de fábrica. */
 function load<T>(key: string, normalize: (raw: unknown) => T): T {
@@ -29,3 +33,7 @@ export const loadKeys = (): KeyMap => load(KEYS_KEY, normalizeKeys)
 export const saveKeys = (keys: KeyMap) => save(KEYS_KEY, keys)
 export const loadDifficulty = (): Difficulty => load(DIFFICULTY_KEY, (raw) => DIFFICULTIES.find((level) => level === raw) ?? 'normal')
 export const saveDifficulty = (difficulty: Difficulty) => save(DIFFICULTY_KEY, difficulty)
+export const loadChoices = (): Choice[] => load(SIDES_KEY, normalizeChoices)
+export const saveChoices = (choices: readonly Choice[]) => save(SIDES_KEY, choices)
+export const loadSound = (): Sound => load(SOUND_KEY, normalizeSound)
+export const saveSound = (sound: Sound) => save(SOUND_KEY, sound)

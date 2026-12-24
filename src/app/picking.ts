@@ -1,5 +1,5 @@
 import type { Projector } from '../render/view.ts'
-import { BUILDINGS, isWalkable } from '../sim/economy/rules.ts'
+import { isWalkable } from '../sim/economy/rules.ts'
 import type { BuildingLook } from '../render/buildings/building-view.ts'
 import type { Nodes } from '../sim/economy/nodes.ts'
 import { RESOURCES } from '../sim/map/types.ts'
@@ -120,13 +120,19 @@ function insideQuad(x: number, y: number, corners: readonly Point[]): boolean {
   return true
 }
 
-/** El edificio que hay bajo el cursor, tomándolo por una caja. `floorOf` dice a qué altura se apoya. */
-export function hitBuilding(buildings: Iterable<BuildingLook>, floorOf: (building: BuildingLook) => number, project: Projector, x: number, y: number): Hit | null {
+/** A qué altura se apoya un edificio y, si está terminado, lo que mide. */
+export interface Heights {
+  floorOf(building: BuildingLook): number
+  tallOf(building: BuildingLook): number
+}
+
+/** El edificio que hay bajo el cursor, tomándolo por una caja. */
+export function hitBuilding(buildings: Iterable<BuildingLook>, { floorOf, tallOf }: Heights, project: Projector, x: number, y: number): Hit | null {
   let best: Hit | null = null
   for (const building of buildings) {
     const { id, type, side, done } = building
     const low = floorOf(building)
-    const high = low + (isWalkable(type) ? 0.35 : done ? BUILDINGS[type].alto * ROOF : 0.9)
+    const high = low + (isWalkable(type) ? 0.35 : done ? tallOf(building) * ROOF : 0.9)
     const corner = (dx: number, dz: number, at: number): Point | null => {
       const point = { x: 0, y: 0, depth: 0 }
       return project(building.x + dx, at, building.y + dz, point) ? point : null

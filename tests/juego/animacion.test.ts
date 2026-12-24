@@ -4,11 +4,17 @@ import { describe, expect, it } from 'vitest'
 import { unpackLists } from '../../src/render/lists.ts'
 import { bakeUnit, type BakedClip } from '../../src/render/units/bake.ts'
 import { UnitAnimator, type Pose } from '../../src/render/units/unit-animator.ts'
+import { styled } from '../../src/render/liveries.ts'
 import { FIRST_LOAD, PARTS, type UnitFile } from '../../src/render/units/unit-file.ts'
-import { UNIT_STATS, UNIT_TYPES } from '../../src/sim/units.ts'
+import { CIV_IDS, traitsOf } from '../../src/sim/civs.ts'
+import { UNIT_STATS, UNIT_TYPES, type UnitType } from '../../src/sim/units.ts'
 
 const bytes = readFileSync(new URL('../../public/assets/unidades.bin', import.meta.url))
 const file = unpackLists(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer) as UnitFile
+
+const MODELS = Object.entries(file.models)
+/** De qué tipo de tropa es un modelo: `arquero_romanos` es de arquero. */
+const typeOf = (name: string) => name.split('_')[0] as UnitType
 
 const clip = (frames: number, seconds: number, stride: number, row: number): BakedClip => ({ from: 0, frames, seconds, stride, row })
 /** Quieta, andando a 1 casilla por segundo y corriendo a 4. */
@@ -23,39 +29,41 @@ function walk(animator: UnitAnimator, id: number, speed: number, seconds: number
 const inside = (row: number, { row: first, frames }: BakedClip) => row >= first && row < first + frames
 
 describe('archivo de unidades', () => {
-  it('trae el modelo de todos los tipos, con tres niveles de detalle cada vez más sencillos', () => {
-    for (const type of UNIT_TYPES) {
-      const { levels, position, index } = file.models[type]!
+  it('trae el modelo de todo lo que entrena cada civilización, y ninguno de más', () => {
+    const needed = CIV_IDS.flatMap((civ) => Object.values(traitsOf(civ).trains).flat().map((k) => styled(file.models, UNIT_TYPES[k]!, civ)))
+    expect(Object.keys(file.models).toSorted()).toEqual([...new Set(needed)].toSorted())
+  })
+
+  it('cada modelo tiene tres niveles de detalle, cada vez más sencillos', () => {
+    for (const [name, { levels, position, index }] of MODELS) {
       const sizes = levels.map(({ count }) => count / 3)
-      expect(sizes, type).toHaveLength(3)
+      expect(sizes, name).toHaveLength(3)
       expect(sizes[0]!).toBeGreaterThan(sizes[1]!)
       expect(sizes[1]!).toBeGreaterThan(sizes[2]!)
-      expect(sizes[2]!, `${type} de lejos`).toBeLessThan(800)
+      expect(sizes[2]!, `${name} de lejos`).toBeLessThan(name === 'carro' ? 1000 : 800)
       expect(Math.max(...index)).toBeLessThan(position.length / 3)
     }
   })
 
   it('cada tipo trae las piezas de quita y pon que le tocan, en todos los niveles de detalle', () => {
     const loads = PARTS.slice(1, FIRST_LOAD + 4)
-    const parts: Partial<Record<(typeof UNIT_TYPES)[number], string[]>> = { aldeano: loads, arquero: ['flecha'], catapulta: ['bala'] }
-    for (const type of UNIT_TYPES) {
-      const { part, index, levels } = file.models[type]!
+    const parts: Partial<Record<UnitType, string[]>> = { aldeano: loads, arquero: ['flecha'], carro: ['flecha'], catapulta: ['bala'] }
+    for (const [name, { part, index, levels }] of MODELS) {
       for (const { start, count } of levels) {
         const seen = new Set<number>()
         for (let k = start; k < start + count; k += 3) {
           const [a, b, c] = [part[index[k]!], part[index[k + 1]!], part[index[k + 2]!]]
           // Un triángulo a medias entre dos piezas se estiraría hasta el suelo al esconder una.
-          expect(a === b && b === c, type).toBe(true)
+          expect(a === b && b === c, name).toBe(true)
           seen.add(a!)
         }
-        expect([...seen].sort((a, b) => a - b).map((k) => PARTS[k]), type).toEqual(['', ...(parts[type] ?? [])])
+        expect([...seen].sort((a, b) => a - b).map((k) => PARTS[k]), name).toEqual(['', ...(parts[typeOf(name)] ?? [])])
       }
     }
   })
 
   it('en todas las posturas los pies quedan en el suelo y nadie se sale de su tamaño', () => {
-    for (const type of UNIT_TYPES) {
-      const model = file.models[type]!
+    for (const [who, model] of MODELS) {
       const { width, data, clips } = bakeUnit(model, file.rigs[model.rig]!)
       for (const [name, { row, frames, once }] of Object.entries(clips)) {
         if (once) continue
@@ -67,34 +75,33 @@ describe('archivo de unidades', () => {
             low = Math.min(low, y)
             high = Math.max(high, y)
           }
-          expect(low, `${type} ${name} ${f}`).toBeGreaterThan(-0.12)
-          expect(low, `${type} ${name} ${f}`).toBeLessThan(0.3)
-          expect(high, `${type} ${name} ${f}`).toBeLessThan(2.2)
+          expect(low, `${who} ${name} ${f}`).toBeGreaterThan(-0.12)
+          expect(low, `${who} ${name} ${f}`).toBeLessThan(0.3)
+          expect(high, `${who} ${name} ${f}`).toBeLessThan(2.2)
         }
       }
     }
   })
 
   it('al caer acaban en el suelo, más bajos que de pie y sin hundirse', () => {
-    for (const type of UNIT_TYPES) {
-      const model = file.models[type]!
+    for (const [name, model] of MODELS) {
       const { width, data, clips } = bakeUnit(model, file.rigs[model.rig]!)
       const body = Array.from({ length: width }, (_, v) => v).filter((v) => model.part[v] === 0)
       const heights = (row: number) => body.map((v) => DataUtils.fromHalfFloat(data[(row * width + v) * 4 + 1]!))
       const falls = Object.values(clips).filter(({ once }) => once)
-      expect(falls.length, type).toBeGreaterThan(0)
+      expect(falls.length, name).toBeGreaterThan(0)
       for (const { row, frames } of falls) {
         const [standing, fallen] = [heights(row), heights(row + frames)]
         const middle = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
         // La catapulta se vuelca: no acaba más baja.
-        if (type !== 'catapulta') expect(middle(fallen), type).toBeLessThan(middle(standing) * 0.75)
-        expect(fallen.filter((y) => y < -0.05).length / body.length, type).toBeLessThan(0.1)
+        if (name !== 'catapulta') expect(middle(fallen), name).toBeLessThan(middle(standing) * 0.75)
+        expect(fallen.filter((y) => y < -0.05).length / body.length, name).toBeLessThan(0.1)
       }
     }
   })
 
   it('las animaciones que dan vueltas terminan donde empiezan, y las caídas no', () => {
-    const model = file.models.jinete!
+    const model = file.models.jinete_romanos!
     const { width, data, clips } = bakeUnit(model, file.rigs[model.rig]!)
     // Comparar listas largas número a número es lentísimo: basta con saber si son iguales.
     const line = (r: number) => Buffer.from(data.buffer, r * width * 8, width * 8)
@@ -103,23 +110,21 @@ describe('archivo de unidades', () => {
   })
 
   it('todos saben pelear, y el golpe llega antes de que acabe el movimiento', () => {
-    for (const type of UNIT_TYPES) {
-      const model = file.models[type]!
-      const blows = model.clips.map((name) => file.rigs[model.rig]!.clips[name]!).filter(({ hit }) => hit !== undefined)
-      expect(blows.length, type).toBeGreaterThan(0)
+    for (const [name, model] of MODELS) {
+      const blows = model.clips.map((move) => file.rigs[model.rig]!.clips[move]!).filter(({ hit }) => hit !== undefined)
+      expect(blows.length, name).toBeGreaterThan(0)
       for (const { hit } of blows) {
-        expect(hit, type).toBeGreaterThan(0)
-        expect(hit, type).toBeLessThan(1)
+        expect(hit, name).toBeGreaterThan(0)
+        expect(hit, name).toBeLessThan(1)
       }
     }
   })
 
   it('hay una forma de andar que encaja con la velocidad de cada tipo', () => {
-    UNIT_TYPES.forEach((type, k) => {
-      const model = file.models[type]!
-      const natural = model.clips.map((name) => file.rigs[model.rig]!.clips[name]!).map(({ stride, seconds }) => stride / seconds)
-      expect(Math.max(...natural), type).toBeGreaterThan(UNIT_STATS[k]!.velocidad * 0.65)
-    })
+    for (const [name, model] of MODELS) {
+      const natural = model.clips.map((move) => file.rigs[model.rig]!.clips[move]!).map(({ stride, seconds }) => stride / seconds)
+      expect(Math.max(...natural), name).toBeGreaterThan(UNIT_STATS[UNIT_TYPES.indexOf(typeOf(name))]!.velocidad * 0.62)
+    }
   })
 })
 

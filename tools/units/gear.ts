@@ -1,5 +1,5 @@
 import { Vector3 } from 'three/webgpu'
-import { Shape, solid, tinted, type Paint, type Ring, type Shade } from '../../src/render/shape.ts'
+import { Shape, solid, tinted, type Paint, type Ring } from '../../src/render/shape.ts'
 import { GOLD, PLANK, STONE, STRAW } from '../../src/render/tones.ts'
 import { createRng } from '../../src/sim/random.ts'
 import { mask } from './paint.ts'
@@ -12,30 +12,6 @@ const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 const WOOD = solid('#7a5230')
 const DARK_WOOD = solid('#543621')
 const STEEL = { ...solid('#b9c2cc'), mask: mask('metal') }
-
-/** Penacho del casco, de delante a atrás. */
-export function crest(): Shape {
-  const s = new Shape()
-  const steps = 7
-  const at = (k: number, up: number) => {
-    const a = -0.62 + (k / steps) * 2.35
-    return v(0, 1.77 + Math.cos(a) * (0.57 + up), 0.02 - Math.sin(a) * (0.6 + up))
-  }
-  for (let k = 0; k < steps; k++) {
-    const tall = 0.2 * Math.sin(Math.PI * ((k + 0.8) / (steps + 1.2))) + 0.1
-    const next = 0.2 * Math.sin(Math.PI * ((k + 1.8) / (steps + 1.2))) + 0.1
-    const [a, b, c, d] = [at(k, -0.04), at(k + 1, -0.04), at(k + 1, next), at(k, tall)]
-    const side = v(0.075, 0, 0)
-    const paint = tinted(mask('primary'))
-    const low: Shade = (p) => (p.distanceTo(a) < 0.02 || p.distanceTo(b) < 0.02 ? 0.65 : 1.1)
-    s.quad(a.clone().add(side), b.clone().add(side), c.clone().add(side), d.clone().add(side), paint, low)
-    s.quad(b.clone().sub(side), a.clone().sub(side), d.clone().sub(side), c.clone().sub(side), paint, low)
-    s.quad(d.clone().add(side), c.clone().add(side), c.clone().sub(side), d.clone().sub(side), paint, () => 1.25)
-    if (k === 0) s.quad(a.clone().sub(side), a.clone().add(side), d.clone().add(side), d.clone().sub(side), paint)
-    if (k === steps - 1) s.quad(b.clone().add(side), b.clone().sub(side), c.clone().sub(side), c.clone().add(side), paint)
-  }
-  return s
-}
 
 /** Sombrero de paja de ala ancha. */
 export function strawHat(): Shape {

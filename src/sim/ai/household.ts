@@ -220,8 +220,7 @@ export class Household {
     for (const id of camp.soldiers) army += UNIT_STATS[units.data.Unit.type[id]!]!.plazas
     const open: { building: Building; unit: number; wish: number }[] = []
     for (const building of camp.buildings) {
-      for (const name of building.done ? (BUILDINGS[building.type].entrena ?? []) : []) {
-        const unit = UNIT_TYPES.indexOf(name)
+      for (const unit of building.done ? me.traits.trains[building.type] : []) {
         if (unit === VILLAGER) continue
         for (const item of building.queue) {
           army += UNIT_STATS[item]!.plazas

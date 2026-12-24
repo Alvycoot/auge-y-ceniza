@@ -4,7 +4,7 @@ import type { Stage } from '../render/view.ts'
 import type { Difficulty } from '../sim/ai/levels.ts'
 import { centerOf, type Building } from '../sim/economy/buildings.ts'
 import type { Economy } from '../sim/economy/economy.ts'
-import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, queueTicks, START, trains, UNIT_COST, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
+import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, queueTicks, START, UNIT_COST, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
 import type { Player, Tally } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
@@ -15,6 +15,7 @@ import { Task, UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
 import { Lookout } from './lookout.ts'
 import { ALARM_TEXT, eventText, listOf, refusalText, SITE_TEXT, type Message } from './messages.ts'
 import { Selection } from './selection.ts'
+import { PLAYER, type Side } from './sides.ts'
 
 /** Pasos de simulación que se recuperan como mucho tras un parón. */
 const CATCH_UP = 4
@@ -32,8 +33,6 @@ const ALARM_REST = 10
 const HUSH = { tropa: 30, aldeano: 15, edificio: 15 }
 /** Segundos de partida a partir de los que se pregunta antes de dejarla. */
 const STAKE = 60
-/** Bando de quien juega. */
-export const PLAYER = 0
 /** Lo rápido que puede ir el tiempo. */
 export const SPEEDS: readonly number[] = START.velocidades
 
@@ -52,6 +51,8 @@ export interface Alarm {
 }
 
 export interface Options {
+  /** La civilización y los colores de cada bando, empezando por quien juega. */
+  sides: readonly Side[]
   /** Lo bien que juegan los demás bandos. Si no se dice, no hacen nada. */
   difficulty?: Difficulty
   /** Se empieza con un ejército de tantos en vez de con unos aldeanos: es para medir. */
@@ -74,6 +75,7 @@ export class Match implements Stage {
   readonly lookout: Lookout
   readonly selection = new Selection()
   readonly player = PLAYER
+  readonly sides: readonly Side[]
   readonly stepsPerSecond = TICKS
   between = 0
   speed = 1
@@ -105,10 +107,11 @@ export class Match implements Stage {
   private lastIdle = -1
   private readonly paths: Source
 
-  constructor(map: GameMap, paths: (grid: WalkGrid) => Source, { difficulty, army }: Options = {}) {
+  constructor(map: GameMap, paths: (grid: WalkGrid) => Source, { sides, difficulty, army }: Options) {
+    this.sides = sides
     let source!: Source
     const rivals = difficulty ? Object.fromEntries(map.bases.filter(({ jugador }) => jugador !== PLAYER).map(({ jugador }) => [jugador, difficulty])) : {}
-    this.simulation = new Simulation(map, (grid) => (source = paths(grid)), { fog: true, rivals })
+    this.simulation = new Simulation(map, (grid) => (source = paths(grid)), { fog: true, rivals, civs: sides.map(({ civ }) => civ) })
     this.lookout = new Lookout(this.simulation, PLAYER)
     this.paths = source
     // Todos empiezan igual: un centro urbano y unos aldeanos.
@@ -238,6 +241,12 @@ export class Match implements Stage {
       else add(this.units.isMoving(id) ? 'de camino' : 'sin trabajo')
     }
     return listOf([...counts].sort((a, b) => b[1] - a[1]).map(([what, count]) => `${count} ${what}`))
+  }
+
+  /** Las tropas que se puede encontrar enfrente un bando: las que saben entrenar los demás. */
+  foesOf(player: number): UnitType[] {
+    const all = new Set(this.economy.players.flatMap(({ seated, traits }, other) => (seated && other !== player ? Object.values(traits.trains).flat() : [])))
+    return UNIT_TYPES.filter((_, k) => all.has(k))
   }
 
   /** Cuántas hay de cada tipo, en el orden de `unidades.json`. */
@@ -416,17 +425,17 @@ export class Match implements Stage {
   train(unit: UnitType, count = 1): void {
     const { ready, me } = this
     const index = UNIT_TYPES.indexOf(unit)
-    if (!ready || !trains(ready.type, index)) return
+    if (!ready || !me.traits.trains[ready.type].includes(index)) return
     const refusal = this.economy.refusesTraining(PLAYER, ready, index)
     if (refusal) return this.say(refusalText(refusal, me, UNIT_COST[index]!, UNIT_STATS[index]!.edad), 'mal')
     // Las que no se puedan pagar, la simulación no las pone.
     for (let k = 0; k < count; k++) this.simulation.order({ kind: 'train', player: PLAYER, building: ready.id, unit })
   }
 
-  /** Entrena lo que sepa hacer el edificio elegido: es la orden de la tecla. */
-  trainHere(count: number): void {
-    const [unit] = this.ready ? (BUILDINGS[this.ready.type].entrena ?? []) : []
-    if (unit) this.train(unit, count)
+  /** Entrena lo que ocupa un puesto en la lista del edificio elegido: es la orden de las teclas. */
+  trainHere(place: number, count: number): void {
+    const index = this.ready ? this.me.traits.trains[this.ready.type][place] : undefined
+    if (index !== undefined) this.train(UNIT_TYPES[index]!, count)
   }
 
   advanceAge(): void {
@@ -520,7 +529,7 @@ export class Match implements Stage {
         else if (event.kind === 'fallen' && event.player === PLAYER) this.finish('pierde')
         else if (event.kind === 'won' && event.player === PLAYER) this.finish('gana')
         // Cuando ya ha acabado, lo que se derrumbe no es noticia.
-        const message = this.outcome ? null : eventText(event, PLAYER)
+        const message = this.outcome ? null : eventText(event, PLAYER, this.sides)
         if (message) this.say(message.text, message.tone)
       }
       if (gone.size > 0) this.selection.drop(gone)

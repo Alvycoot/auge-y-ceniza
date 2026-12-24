@@ -36,7 +36,7 @@ interface Result {
   cost: number
 }
 
-const ARMY: Record<UnitType, number> = { soldado: 250, arquero: 125, jinete: 75, catapulta: 0, aldeano: 50 }
+const ARMY: Partial<Record<UnitType, number>> = { soldado: 250, arquero: 125, jinete: 75, aldeano: 50 }
 const GROUPS = [200, 120, 80, 60, 40]
 /** Segundos que se espera, como mucho, a que se paren todas. */
 const LIMIT = 400
@@ -49,7 +49,7 @@ function play(job: Job): Result {
   const simulation = new Simulation(map, (grid) => new InstantPaths(grid))
   const { Position, Unit } = simulation.units.data
   const [from, to] = map.bases
-  const types = (Object.keys(ARMY) as UnitType[]).flatMap((type) => Array.from({ length: ARMY[type] }, () => type))
+  const types = (Object.entries(ARMY) as [UnitType, number][]).flatMap(([type, length]) => Array.from({ length }, () => type))
   const army = simulation.spawn(0, types, from!.x + 0.5, from!.y + 7)
   const cellOf = (id: number) => Math.floor(Position.y[id]!) * map.size + Math.floor(Position.x[id]!)
   const region = labelRegions(simulation.grid)

@@ -1,3 +1,22 @@
 {
-  "colores": ["#3b6fd4", "#c9382f", "#e0a91e", "#3f9a56"]
+  "separacion": 0.13,
+  "paleta": [
+    { "nombre": "Rojo", "color": "#c9302c" },
+    { "nombre": "Naranja", "color": "#ec7218" },
+    { "nombre": "Oro", "color": "#edbd2e" },
+    { "nombre": "Lima", "color": "#8ccf3e" },
+    { "nombre": "Verde", "color": "#2c8a45" },
+    { "nombre": "Turquesa", "color": "#17b3ad" },
+    { "nombre": "Azul", "color": "#2f62d6" },
+    { "nombre": "Morado", "color": "#8f3cbd" },
+    { "nombre": "Rosa", "color": "#ee6fae" },
+    { "nombre": "Castaño", "color": "#7a4526" },
+    { "nombre": "Negro", "color": "#2f3238" },
+    { "nombre": "Blanco", "color": "#efe9dc" }
+  ],
+  "parejas": {
+    "romanos": ["#c9302c", "#edbd2e"],
+    "vikingos": ["#2f62d6", "#efe9dc"],
+    "egipcios": ["#17b3ad", "#edbd2e"]
+  }
 }

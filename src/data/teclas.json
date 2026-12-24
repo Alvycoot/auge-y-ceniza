@@ -34,6 +34,7 @@
   },
   "edificios": {
     "entrenar": { "nombre": "Entrenar", "teclas": ["KeyV"] },
+    "especial": { "nombre": "Entrenar la tropa propia de tu civilización", "teclas": ["KeyC"] },
     "edad": { "nombre": "Pasar de edad", "teclas": ["KeyB"] }
   }
 }

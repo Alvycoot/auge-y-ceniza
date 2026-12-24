@@ -7,6 +7,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import civilizaciones from '../src/data/civilizaciones.json' with { type: 'json' }
 import creditos from '../src/data/creditos.json' with { type: 'json' }
 import materiales from '../src/data/materiales.json' with { type: 'json' }
 
@@ -31,7 +32,7 @@ function libraries(): Library[] {
       const file = ['LICENSE', 'LICENSE.md', 'license', 'LICENSE.txt'].map((name) => `${path}/${name}`).find((name) => existsSync(new URL(name, root)))
       if (!file) throw new Error(`No encuentro la licencia de ${path}`)
       const { repository } = JSON.parse(read(`${path}/package.json`)) as { repository?: { url: string } }
-      const source = repository?.url.replace(/^git\+/, '').replace(/\.git$/, '')
+      const source = repository?.url.replace(/^git\+/, '').replace(/^git:/, 'https:').replace(/\.git$/, '')
       if (!source) throw new Error(`No encuentro el código de ${path}`)
       return { name: path.slice('node_modules/'.length), version: info.version ?? '', license: info.license ?? '', source, text: read(file).trim() }
     })
@@ -56,6 +57,10 @@ export function buildLicences(): { txt: string; md: string } {
     '',
     'CC0 1.0 significa dominio público: https://creativecommons.org/publicdomain/zero/1.0/deed.es',
     '',
+    'MÚSICA',
+    'Compuesta y tocada por código para este juego, sin grabaciones ni sonidos de nadie.',
+    ...Object.values(civilizaciones).map(({ nombre, musica }) => `- ${nombre}: ${musica}`),
+    '',
     'TIPOGRAFÍAS Y PROGRAMAS',
     ...libs.map((lib) => `- ${lib.name} ${lib.version} (${lib.license}). Código: ${lib.source}`),
     '',
@@ -75,7 +80,13 @@ export function buildLicences(): { txt: string; md: string } {
     '| --- | --- | --- | --- |',
     ...creditos.modelos.map((m) => `| [${m.nombre}](${m.web}) | ${m.autor} | ${m.licencia} | ${m.uso} |`),
     '',
-    'Los robles, palmeras, cactus, minas, ruinas y demás modelos están hechos por código en `src/render/models.ts`. Los cultivos, los andamios y la bandera de reunión, en `src/render/buildings`. Los caballos, la catapulta y el equipo propio de las unidades, en `tools/units`. El almacén, el establo, el salón del centro urbano y los patios, en `tools/buildings`.',
+    'Los robles, palmeras, cactus, minas, ruinas y demás modelos están hechos por código en `src/render/models.ts`. Los cultivos, los andamios y la bandera de reunión, en `src/render/buildings`. Los caballos, la catapulta y el equipo propio de las unidades, en `tools/units`. Todos los edificios de las tres civilizaciones, en `tools/buildings`.',
+    '',
+    '## Música',
+    '',
+    'Compuesta y tocada por código en `tools/music`, sin grabaciones ni sonidos de nadie. Es propia de este juego:',
+    '',
+    ...Object.entries(civilizaciones).map(([civ, { nombre, musica }]) => `- ${nombre}: ${musica} Está en \`musica-${civ}.mp3\`.`),
     '',
     '## Texturas',
     '',

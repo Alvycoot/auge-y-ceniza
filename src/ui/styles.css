@@ -143,7 +143,7 @@ small {
   line-height: 1.32;
 }
 
-/* ---------- Taller ---------- */
+/* ---------- Antes de la partida ---------- */
 
 .taller {
   display: grid;
@@ -166,6 +166,20 @@ small {
   padding: 1.5rem 1.5rem 0;
 }
 
+.ajustes header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+.ajustes header a {
+  color: var(--humo);
+  font-size: 0.88rem;
+}
+
+.ajustes header a:hover {
+  color: var(--hueso);
+}
+
 .ficha {
   grid-column: 3;
   padding: 1.5rem 1.4rem;
@@ -178,6 +192,38 @@ small {
 
 h1 {
   font-size: 2.05rem;
+}
+
+/* El mapa y los bandos se preparan por separado; empezar está siempre a la vista. */
+.pestanas {
+  display: flex;
+  border-bottom: 1px solid var(--ceniza-4);
+}
+
+.pestanas button {
+  flex: 1;
+  margin-bottom: -1px;
+  border-color: transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--humo);
+  font-weight: 700;
+}
+
+.pestanas button:hover {
+  color: var(--hueso);
+}
+
+.pestanas button[aria-selected='true'] {
+  border-bottom-color: var(--brasa);
+  color: var(--hueso);
+}
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
 }
 
 .semilla > div {
@@ -225,6 +271,38 @@ h1 {
   color: var(--hueso);
 }
 
+/* Todos en una fila, con el dibujo encima del nombre. */
+.rejilla-tipos.seguidos {
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+}
+
+.seguidos .tipo {
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem 0.1rem;
+  font-size: 0.92rem;
+}
+
+.seguidos .tipo svg {
+  width: 1.9rem;
+}
+
+/* El emblema de un bando: su dibujo sobre el color principal, con el secundario alrededor. */
+.escudo {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0.24rem solid;
+  border-radius: 50%;
+}
+
+.seguidos .escudo svg {
+  width: 1.45rem;
+}
+
 .tipo:has(:checked) {
   border-color: var(--brasa);
   background: rgb(226 105 44 / 0.16);
@@ -242,6 +320,85 @@ h1 {
 .opciones label:has(:focus-visible) {
   outline: 2px solid var(--brasa-viva);
   outline-offset: 2px;
+}
+
+/* ---------- Colores de un bando ---------- */
+
+.par-colores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1rem;
+}
+
+.paleta {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+  margin: 0.45rem 0 0.35rem;
+}
+
+.paleta label {
+  position: relative;
+  height: 1.6rem;
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+
+.paleta input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.paleta label:hover {
+  box-shadow: 0 0 0 1px var(--ceniza-1), 0 0 0 2px var(--humo);
+}
+
+.paleta label:has(:checked),
+.paleta [data-puesto] {
+  box-shadow: 0 0 0 2px var(--ceniza-1), 0 0 0 4px var(--hueso);
+}
+
+.paleta label:has(:focus-visible) {
+  outline: 2px solid var(--brasa-viva);
+  outline-offset: 4px;
+}
+
+/* Los que ya lleva otro bando, o casi. */
+.paleta label:has(:disabled) {
+  box-shadow: none;
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.paleta label:has(:disabled)::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--ceniza-1) 0 calc(50% + 1.5px), transparent 0);
+  content: '';
+}
+
+.paleta .libre {
+  display: grid;
+  grid-column: 1 / -1;
+  place-items: center;
+  background: linear-gradient(to right, #d0453f, #d8a62c, #4fa14b, #2f8fc0, #7a4fc0);
+}
+
+.paleta .libre span {
+  padding: 0 0.45rem;
+  border-radius: 2px;
+  background: rgb(27 26 25 / 0.75);
+  font-size: 0.88rem;
+  pointer-events: none;
+}
+
+.colores [data-aviso] {
+  color: var(--brasa-viva);
 }
 
 .fila {
@@ -367,20 +524,87 @@ input[type='range']::-moz-range-thumb {
   margin-top: 0.35rem;
 }
 
-.acciones a {
-  grid-column: 1 / -1;
-  justify-self: center;
-  color: var(--humo);
-  font-size: 0.88rem;
-}
-
-.acciones a:hover {
-  color: var(--hueso);
-}
-
 .acciones button {
   padding-inline: 0.7rem;
   white-space: nowrap;
+}
+
+/* En pantallas bajas, el pie ocupa lo justo. */
+@media (max-height: 800px) {
+  .rivales .nota {
+    display: none;
+  }
+
+  .rivales legend {
+    float: left;
+    margin: 0.4rem 0.9rem 0 0;
+  }
+}
+
+/* ---------- Ficha de la civilización ---------- */
+
+.civilizacion header {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.civilizacion header svg {
+  width: 2.9rem;
+  height: auto;
+  color: var(--laton);
+}
+
+.civilizacion h2 {
+  font-size: 1.75rem;
+}
+
+.civilizacion h3 {
+  margin: 1.5rem 0 0.5rem;
+  color: var(--laton);
+  font-size: 1rem;
+}
+
+.civilizacion dl {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.civilizacion dt,
+.unica strong {
+  font-weight: 700;
+}
+
+.unica {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.8rem;
+}
+
+.unica svg {
+  width: 2.3rem;
+  height: auto;
+}
+
+.unica .nota {
+  margin-top: 0.5rem;
+}
+
+.escucha {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.escucha button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.escucha button svg {
+  width: 1.35rem;
+  height: auto;
 }
 
 /* ---------- Ficha del mapa ---------- */
@@ -451,12 +675,16 @@ tfoot th {
   text-align: left;
 }
 
-tbody th i {
+/* Los dos colores de un bando. */
+.blason {
   display: inline-block;
-  width: 0.62rem;
-  height: 0.62rem;
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
   margin-right: 0.45rem;
   border-radius: 50%;
+  background: linear-gradient(135deg, var(--principal) 62%, var(--secundario) 62%);
+  vertical-align: -0.08rem;
 }
 
 tfoot th,
@@ -511,8 +739,9 @@ tfoot td {
 }
 
 .fps {
-  min-width: 7.3rem;
+  min-width: 4.2rem;
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .icono {
@@ -639,12 +868,12 @@ tfoot td {
 .lateral {
   position: absolute;
   z-index: 1;
-  top: 5.1rem;
+  top: calc(var(--botones, 4.35rem) + 0.75rem);
   right: 1rem;
   display: grid;
   gap: 0.75rem;
   width: min(23rem, 100vw - 2rem);
-  max-height: calc(100% - 6.1rem);
+  max-height: calc(100% - var(--botones, 4.35rem) - 1.75rem);
   padding: 1rem 1.1rem 1.1rem;
   border-radius: var(--radio);
 }
@@ -918,14 +1147,6 @@ button kbd {
 .hechos {
   display: grid;
   gap: 0.35rem;
-}
-
-.rival i {
-  display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  margin-right: 0.5rem;
-  border-radius: 50%;
 }
 
 /* ---------- Construir y entrenar ---------- */
@@ -1290,14 +1511,20 @@ button kbd {
   }
 }
 
-@media (max-width: 1400px) {
+/* Por debajo de cada ancho, lo que hay que encoger para que la franja de arriba siga cabiendo en una fila con las cifras más largas. */
+@media (max-width: 1700px) {
   .barra .largo {
     display: none;
   }
 
   .barra .fps {
     min-width: 2.4rem;
-    text-align: right;
+  }
+}
+
+@media (max-width: 1500px) {
+  .edad[data-pasando] strong {
+    display: none;
   }
 
   .reservas {
@@ -1309,21 +1536,65 @@ button kbd {
   }
 }
 
-/* Aquí los botones ya pasan a la segunda fila. */
-@media (max-width: 1110px) {
-  .lateral {
-    top: 8.9rem;
-    max-height: calc(100% - 9.9rem);
+@media (max-width: 1360px) {
+  .barra {
+    gap: 0.35rem;
+    padding-left: 0.7rem;
+  }
+
+  .barra .icono {
+    width: 2.1rem;
+  }
+
+  .reservas,
+  .reservas ul {
+    gap: 0.6rem;
+  }
+
+  .reservas li,
+  .reservas p {
+    gap: 0.3rem;
+  }
+
+  .reservas svg {
+    width: 1.35rem;
+    height: 1.35rem;
   }
 }
 
 @media (max-width: 1000px) {
   .taller {
-    grid-template-columns: minmax(300px, 340px) 1fr;
+    grid-template: 1fr auto / minmax(300px, 340px) 1fr;
+  }
+
+  .ajustes {
+    grid-row: 1 / -1;
+  }
+
+  /* El mapa ya se ve entero detrás. La ficha de la civilización pasa abajo, en dos columnas. */
+  .ficha:not(:has(.civilizacion, .aviso)) {
+    display: none;
   }
 
   .ficha {
-    display: none;
+    grid-area: 2 / 2;
+    max-height: 45vh;
+    padding-block: 1rem;
+  }
+
+  .civilizacion {
+    display: block;
+    columns: 2;
+    column-gap: 1.6rem;
+  }
+
+  .civilizacion > * {
+    break-inside: avoid;
+  }
+
+  .civilizacion h3 {
+    margin-top: 0.9rem;
+    break-after: avoid;
   }
 
   .minimapa {
