@@ -3,11 +3,11 @@ import type { Building } from '../../sim/economy/buildings.ts'
 import type { CivId } from '../../sim/civs.ts'
 import { BUILDINGS, isWalkable, type BuildingType } from '../../sim/economy/rules.ts'
 import { Copies, type Source } from '../copies.ts'
-import { CUT_LAYER } from '../layers.ts'
+import { CUT_LAYER, GLOW_LAYER } from '../layers.ts'
 import type { Effects } from '../effects.ts'
 import { styled, type Livery, type TeamColors } from '../liveries.ts'
 import { createPropMaterial } from '../prop-material.ts'
-import type { BuildingFile, Spot } from './building-file.ts'
+import type { BuildingFile, Fire, Spot } from './building-file.ts'
 import { createBuildingMaterial, type Look } from './building-material.ts'
 import { createParts } from './parts.ts'
 
@@ -46,7 +46,7 @@ interface Kit {
   fan: Copies | null
   hub: Spot
   /** Dónde tiene un fuego y por dónde puede prender. */
-  fires: readonly Spot[]
+  fires: readonly Fire[]
   hotspots: readonly Spot[]
   /** Lo que mide de alto. */
   tall: number
@@ -142,6 +142,7 @@ export class BuildingView {
     this.flag = put('bandera', own(parts.flag), 'acabado', 1)
     const flame = { index: null, attributes: { position: parts.flame.getAttribute('position'), normal: parts.flame.getAttribute('normal'), color: parts.flame.getAttribute('color') } as Source['attributes'] }
     this.flames = new Copies('llamas', flame, createPropMaterial({ name: 'Fuego', glow: 1.15, sway: 0.1 }), ['place', 'look'], MOST * 3)
+    this.flames.mesh.layers.enable(GLOW_LAYER)
     this.group.add(this.flames.mesh)
     this.drawn.push(this.flames)
   }
@@ -230,7 +231,7 @@ export class BuildingView {
       if (building.done) {
         const near = scale / camera.position.distanceTo(this.ball.center) > NEAR
         ;(near ? kit.near : kit.far).add(cx, floor, cz, 1, player, 0, 0, 0)
-        for (const [fx, fy, fz] of kit.fires) this.flames.add(cx + fx, floor + fy, cz + fz, 0.6, 1, 0, 0, 1)
+        for (const [fx, fy, fz, size] of kit.fires) this.flames.add(cx + fx, floor + fy, cz + fz, size, 1, 0, 0, 1)
         this.burn(building, kit, cx, floor, cz, dt, effects)
         kit.fan?.add(cx + kit.hub[0], floor + kit.hub[1], cz + kit.hub[2], 1, player, id, 0, 0)
       } else if (building.solid) {
@@ -246,6 +247,11 @@ export class BuildingView {
     if (ghost) this.drawGhost(ghost, heightAt)
     if (rally) this.flag.add(rally.x, heightAt(rally.x, rally.z), rally.z, 1, rally.player, 0, 0, 0)
     for (const copies of this.drawn) copies.end()
+  }
+
+  /** Si se ve alguna llama. */
+  get burning(): boolean {
+    return this.flames.count > 0
   }
 
   /** Llamas y humo, más cuanto más dañado está. */

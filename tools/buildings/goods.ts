@@ -1,4 +1,5 @@
 import { Vector3, type BufferGeometry } from 'three/webgpu'
+import type { Fire } from '../../src/render/buildings/building-file.ts'
 import { createRng } from '../../src/sim/random.ts'
 import { solid, type Paint, type Ring, type Shape } from '../../src/render/shape.ts'
 import { CLOTH, DARK_STONE, DARK_WOOD, GOLD, IRON, PLANK, STRAW, TRIM, WOOD } from '../../src/render/tones.ts'
@@ -33,12 +34,18 @@ export function horse(coat: readonly [number, number, number]): Soup {
 }
 
 /** Pie de hierro para un fuego. `y` es la altura de la llama. */
-export function brazier(s: Shape, [x, y, z]: readonly [number, number, number], foot = 0): void {
+export function brazier(s: Shape, [x, y, z]: Fire, foot = 0): void {
   for (let k = 0; k < 3; k++) {
     const a = k * 2.094 + 0.5
     s.tube(v(x + Math.cos(a) * 0.17, foot, z + Math.sin(a) * 0.17), v(x + Math.cos(a) * 0.08, y - 0.1, z + Math.sin(a) * 0.08), 0.026, 0.026, 4, IRON)
   }
   s.tube(v(x, y - 0.16, z), v(x, y, z), 0.07, 0.19, 7, IRON)
+}
+
+/** Antorcha clavada en el suelo. */
+export function torch(s: Shape, [x, y, z]: Fire): void {
+  s.tube(v(x, 0, z), v(x, y - 0.12, z), 0.032, 0.028, 5, DARK_WOOD)
+  s.tube(v(x, y - 0.16, z), v(x, y, z), 0.04, 0.085, 6, IRON)
 }
 
 /** Diana de paja con los colores del bando, sobre un trípode. Mira hacia `turn`. */

@@ -6,6 +6,7 @@ import './ui/styles.css'
 import { createRoot } from 'react-dom/client'
 import { Engine } from './app/engine.ts'
 import { loadChoices, loadKeys, loadQuality, loadSound } from './app/storage.ts'
+import juego from './data/juego.json'
 import { App } from './ui/App.tsx'
 import { Benchmark } from './ui/Benchmark.tsx'
 import { Notice } from './ui/Notice.tsx'
@@ -14,11 +15,12 @@ const canvas = document.querySelector<HTMLCanvasElement>('#mapa')!
 const root = createRoot(document.querySelector('#raiz')!)
 
 async function start(): Promise<void> {
-  if (new URLSearchParams(location.search).has('medir')) {
-    root.render(<Benchmark canvas={canvas} />)
+  const measure = new URLSearchParams(location.search).get('medir')
+  if (measure !== null) {
+    root.render(<Benchmark canvas={canvas} only={measure} />)
     return
   }
-  root.render(<Notice title="Auge y Ceniza">Preparando el terreno…</Notice>)
+  root.render(<Notice title={juego.nombre}>Preparando el terreno…</Notice>)
   const quality = loadQuality()
   const keys = loadKeys()
   const choices = loadChoices()

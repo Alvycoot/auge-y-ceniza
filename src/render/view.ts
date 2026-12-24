@@ -4,23 +4,18 @@ import {
   DirectionalLight,
   HemisphereLight,
   Matrix4,
-  MeshBasicNodeMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
   Raycaster,
-  RenderPipeline,
   Scene,
-  UnsignedByteType,
   Vector2,
   Vector3,
   WebGPURenderer,
   type Mesh,
   type OrthographicCamera,
 } from 'three/webgpu'
-import { builtinAOContext, mrt, normalView, packNormalToRGB, pass, sample, screenUV, unpackRGBToNormal } from 'three/tsl'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
-import { ssao } from 'three/addons/tsl/display/SSAONode.js'
 import camara from '../data/camara.json' with { type: 'json' }
 import ambientes from '../data/ambientes.json'
 import { SHADOW_PRESETS, type Quality } from './quality.ts'
@@ -34,9 +29,10 @@ import { BuildingView, type BuildingLook, type Ghost } from './buildings/buildin
 import { CameraRig, type CameraPose, type Terrain } from './camera-rig.ts'
 import { Effects } from './effects.ts'
 import { createLandscape, type Landscape } from './landscape.ts'
-import { CUT_LAYER, SHADOW_LAYER, WHOLE } from './layers.ts'
+import { CUT_LAYER, SHADOW_LAYER } from './layers.ts'
 import { LifeBars } from './life-bars.ts'
 import { TeamColors, type Livery } from './liveries.ts'
+import { createPipeline, type Pipeline } from './pipeline.ts'
 import { createProps, type Props } from './props.ts'
 import { ShotView } from './shots.ts'
 import { createTerrain, type Ambience } from './terrain.ts'
@@ -122,7 +118,7 @@ interface World {
   /** Lo que ya se ha apartado del paisaje: recursos agotados y suelo de los edificios. */
   cleared: { version: number; gone: number; buildings: Set<number> }
   csm: CSMShadowNode | null
-  pipeline: RenderPipeline
+  pipeline: Pipeline
   dispose(): void
 }
 
@@ -267,7 +263,7 @@ export class View {
     scene.add(terrain, props.scatter.group, props.falling.group, this.buildings.group, this.units.group, this.shots.group, this.effects.group, marks.mesh, this.life.mesh)
     if (water) scene.add(water)
 
-    const { pipeline, dispose: disposePipeline } = this.setupPipeline(scene, quality)
+    const pipeline = createPipeline(this.renderer, scene, this.camera, quality)
     this.world = {
       land,
       scene,
@@ -278,7 +274,7 @@ export class View {
       csm,
       pipeline,
       dispose() {
-        disposePipeline()
+        pipeline.dispose()
         disposeShadows(csm)
         sun.dispose()
         props.dispose()
@@ -311,37 +307,6 @@ export class View {
     csm.fade = cascadas > 1
     ;(sun.shadow as unknown as { shadowNode: CSMShadowNode }).shadowNode = csm
     return csm
-  }
-
-  private setupPipeline(scene: Scene, quality: Quality): { pipeline: RenderPipeline; dispose(): void } {
-    const pipeline = new RenderPipeline(this.renderer)
-    const color = pass(scene, this.camera, { samples: quality.suavizado ? 4 : 0 })
-    const extra: { dispose(): void }[] = [color]
-
-    if (quality.oclusion) {
-      // Primer pase barato, solo con profundidad y orientación, para saber dónde hay rincones.
-      const before = pass(scene, this.camera, { type: UnsignedByteType })
-      before.transparent = false
-      before.setLayers(WHOLE)
-      const flat = new MeshBasicNodeMaterial()
-      flat.name = 'Orientación'
-      before.overrideMaterial = flat
-      before.setMRT(mrt({ output: packNormalToRGB(normalView) }))
-      const normal = sample((uv) => unpackRGBToNormal(before.getTextureNode().sample(uv).rgb))
-      const ao = ssao(before.getTextureNode('depth'), normal as never, this.camera)
-      ao.radius.value = 0.9
-      ao.intensity.value = 2.1
-      color.contextNode = builtinAOContext(ao.getTextureNode().sample(screenUV).r)
-      extra.push(before, ao, flat)
-    }
-    pipeline.outputNode = color
-    return {
-      pipeline,
-      dispose() {
-        pipeline.dispose()
-        for (const item of extra) item.dispose()
-      },
-    }
   }
 
   /** Ajusta el lienzo a la ventana sin pasar del máximo de líneas de la calidad elegida. */
@@ -396,7 +361,7 @@ export class View {
     this.placeLife(passed)
     this.placeShots(world)
     this.effects.update(passed)
-    world.pipeline.render()
+    world.pipeline.render(this.buildings.burning || this.effects.burning)
   }
 
   /** Quita del paisaje los recursos agotados y los adornos que quedan debajo de un edificio. */

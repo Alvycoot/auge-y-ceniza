@@ -74,9 +74,9 @@ const round = (value: number, digits = 2) => Number(value.toFixed(digits))
 /**
  * Mide el juego con 500 unidades elegidas y en marcha: simulación y dibujo. Dibuja por
  * lotes y espera a que la gráfica termine, así que el resultado no depende de los
- * hercios de la pantalla.
+ * hercios de la pantalla. Con `only` solo se hacen las pruebas que lleven ese texto.
  */
-export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done: number, total: number) => void): Promise<Report> {
+export async function runBenchmark(canvas: HTMLCanvasElement, only: string, onProgress: (done: number, total: number) => void): Promise<Report> {
   const view = await View.create(canvas, await loadAssets(), qualityOf('media'))
   view.setFixedSize(new Vector2(WIDTH, HEIGHT))
   const device = (view.renderer.backend as unknown as { device?: GPUDevice }).device
@@ -121,12 +121,12 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
     view.render(1 / 60)
   }
 
-  const steps: Step[] = []
+  const all: Step[] = []
   const forest = normalizeSettings({ semilla: 'medida', tipo: 'bosque', tamano: 'mediano', jugadores: 2 })
   const names = { baja: 'Baja', media: 'Media', alta: 'Alta' }
   for (const level of QUALITY_LEVELS) {
     for (const [name, distance] of [['cámara de juego', 40], ['lejos', 96], ['cerca', 16]] as const) {
-      steps.push({ grupo: `Calidad ${names[level].toLowerCase()}`, prueba: name, quality: qualityOf(level), count: UNITS, distance, map: forest })
+      all.push({ grupo: `Calidad ${names[level].toLowerCase()}`, prueba: name, quality: qualityOf(level), count: UNITS, distance, map: forest })
     }
   }
   const media = qualityOf('media')
@@ -135,26 +135,30 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
     ['sin sombras', { sombras: 0 }, UNITS],
     ['sin sombra en los rincones', { oclusion: false }, UNITS],
     ['sin relieve ni brillo', { relieve: false }, UNITS],
+    ['sin resplandor', { resplandor: false }, UNITS],
     ['sin suavizar bordes', { suavizado: false }, UNITS],
     ['sin hierba ni flores', { detalle: 0 }, UNITS],
     ['sin las 500 unidades', {}, 0],
   ]
   for (const [prueba, change, count] of variants) {
-    steps.push({ grupo: 'Efectos, en calidad media', prueba, quality: { ...media, ...change }, count, distance: 40, map: forest })
+    all.push({ grupo: 'Efectos, en calidad media', prueba, quality: { ...media, ...change }, count, distance: 40, map: forest })
   }
   for (const count of [100, 250, 1000]) {
-    steps.push({ grupo: 'Más y menos unidades, en calidad media', prueba: `${count} unidades`, quality: media, count, distance: 40, map: forest })
+    all.push({ grupo: 'Más y menos unidades, en calidad media', prueba: `${count} unidades`, quality: media, count, distance: 40, map: forest })
   }
   for (const [prueba, distance] of [['cámara de juego', 40], ['lejos', 96], ['cerca', 16]] as const) {
-    steps.push({ grupo: 'Con una base entera, en calidad media', prueba, quality: media, count: UNITS, distance, map: forest, town: true })
+    all.push({ grupo: 'Con una base entera, en calidad media', prueba, quality: media, count: UNITS, distance, map: forest, town: true })
   }
   for (const [prueba, distance] of [['cámara de juego', 40], ['lejos', 96], ['cerca', 16]] as const) {
-    steps.push({ grupo: 'En plena batalla, 250 contra 250, en calidad media', prueba, quality: media, count: UNITS, distance, map: forest, battle: true })
+    all.push({ grupo: 'En plena batalla, 250 contra 250, en calidad media', prueba, quality: media, count: UNITS, distance, map: forest, battle: true })
   }
   for (const tipo of ['llanura', 'bosque', 'desierto', 'paso'] as const) {
     const map = normalizeSettings({ semilla: 'medida', tipo, tamano: 'grande', jugadores: 4 })
-    steps.push({ grupo: 'Mapas grandes desde lejos, en calidad media', prueba: mapas.tipos[tipo].nombre, quality: media, count: UNITS, distance: 96, map })
+    all.push({ grupo: 'Mapas grandes desde lejos, en calidad media', prueba: mapas.tipos[tipo].nombre, quality: media, count: UNITS, distance: 96, map })
   }
+
+  const steps = all.filter(({ grupo, prueba }) => `${grupo}, ${prueba}`.toLowerCase().includes(only.toLowerCase()))
+  if (steps.length === 0) throw new Error(`No hay ninguna prueba con «${only}»`)
 
   const samples: Sample[] = []
   const timer = new GPUTimer(view.renderer)

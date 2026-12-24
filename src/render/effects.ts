@@ -2,6 +2,7 @@ import { BufferAttribute, Color, Group, MeshStandardNodeMaterial, Vector3 } from
 import { attribute, cos, Fn, positionGeometry, sin, vec3, vec4 } from 'three/tsl'
 import { createRng } from '../sim/random.ts'
 import { Copies } from './copies.ts'
+import { GLOW_LAYER } from './layers.ts'
 import { Shape, solid } from './shape.ts'
 
 /** Bolas y trozos que caben a la vez. Si no caben más, se olvidan los más viejos. */
@@ -50,6 +51,8 @@ export class Effects {
   readonly group = new Group()
   private readonly puffs: Copies
   private readonly chips: Copies
+  /** Los trozos que brillan. */
+  private readonly embers: Copies
   private readonly material: MeshStandardNodeMaterial
   /** Datos de cada uno, seguidos: posición, velocidad, tamaño, edad, vida, color, forma, peso, freno y suelo. */
   private readonly data = new Float32Array(MOST * FIELDS)
@@ -70,7 +73,9 @@ export class Effects {
     chunk.box(new Vector3(), new Vector3(1.5, 0.8, 1), white, 0, 0.75)
     this.puffs = new Copies('nubes', source(ball), this.material, ['place', 'look'], MOST)
     this.chips = new Copies('trozos', source(chunk), this.material, ['place', 'look'], MOST)
-    this.group.add(this.puffs.mesh, this.chips.mesh)
+    this.embers = new Copies('chispas', source(chunk), this.material, ['place', 'look'], MOST)
+    this.embers.mesh.layers.enable(GLOW_LAYER)
+    this.group.add(this.puffs.mesh, this.chips.mesh, this.embers.mesh)
   }
 
   private add({ x, y, z, vx = 0, vy = 0, vz = 0, size, life, color, chip = false, weight = 0, drag = 0, floor = -99 }: Bit): void {
@@ -116,10 +121,15 @@ export class Effects {
     this.add({ x, y, z, vx: this.spread(0.4), vy: 0.5, vz: this.spread(0.4), size, life: 0.45, color: PALE, drag: 2 })
   }
 
+  /** Si hay alguna chispa en el aire. */
+  get burning(): boolean {
+    return this.embers.count > 0
+  }
+
   update(dt: number): void {
-    const { data, puffs, chips } = this
-    puffs.begin()
-    chips.begin()
+    const { data, puffs, chips, embers } = this
+    const kinds = [puffs, chips, embers]
+    for (const copies of kinds) copies.begin()
     for (let k = 0; k < this.used; k++) {
       const o = k * FIELDS
       const life = data[o + 8]!
@@ -142,10 +152,10 @@ export class Effects {
       const chip = data[o + 12]! > 0
       // Las nubes crecen deprisa y se deshacen; los trozos solo se encogen al final.
       const size = data[o + 6]! * (chip ? Math.min(1, (1 - t) * 4) : Math.min(1, t * 6 + 0.25) * (1 + t * 0.7) * Math.min(1, (1 - t) * 2.2))
-      ;(chip ? chips : puffs).add(data[o]!, data[o + 1]!, data[o + 2]!, size, data[o + 9]!, data[o + 10]!, data[o + 11]!, k * 2.4 + age * (chip ? 9 : 0.8))
+      const copies = !chip ? puffs : data[o + 9]! > 1 ? embers : chips
+      copies.add(data[o]!, data[o + 1]!, data[o + 2]!, size, data[o + 9]!, data[o + 10]!, data[o + 11]!, k * 2.4 + age * (chip ? 9 : 0.8))
     }
-    puffs.end()
-    chips.end()
+    for (const copies of kinds) copies.end()
   }
 
   clear(): void {
@@ -155,6 +165,7 @@ export class Effects {
   dispose(): void {
     this.puffs.dispose()
     this.chips.dispose()
+    this.embers.dispose()
     this.material.dispose()
     this.group.clear()
   }

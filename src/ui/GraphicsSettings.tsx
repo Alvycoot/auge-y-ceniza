@@ -1,9 +1,10 @@
-import { levelOf, QUALITY_LEVELS, qualityOf, SHADOW_PRESETS, type Quality, type QualityLevel } from '../render/quality.ts'
+import { levelOf, QUALITY_LEVELS, qualityOf, SHADOW_PRESETS, type Quality, type QualityLevel, type Switch } from '../render/quality.ts'
 
 const LEVEL_NAMES: Record<QualityLevel, string> = { baja: 'Baja', media: 'Media', alta: 'Alta' }
-const SWITCHES: [key: 'oclusion' | 'relieve' | 'suavizado', label: string, help: string][] = [
+const EFFECTS: [key: Switch, label: string, help: string][] = [
   ['oclusion', 'Sombra en los rincones', 'Oscurece bajo los árboles y junto a los muros'],
   ['relieve', 'Relieve y brillo', 'Detalle en suelo, roca y piedra'],
+  ['resplandor', 'Resplandor del fuego', 'Un halo alrededor de llamas y antorchas'],
   ['suavizado', 'Bordes suavizados', 'Quita el diente de sierra'],
 ]
 
@@ -51,7 +52,7 @@ export function GraphicsSettings({ quality, onChange }: { quality: Quality; onCh
           <option value={2160}>2160 líneas (4K)</option>
         </select>
       </label>
-      {SWITCHES.map(([key, label, help]) => (
+      {EFFECTS.map(([key, label, help]) => (
         <label key={key} className="interruptor">
           <input type="checkbox" checked={quality[key]} onChange={(e) => set({ [key]: e.target.checked })} />
           <span>

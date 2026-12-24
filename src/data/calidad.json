@@ -1,8 +1,8 @@
 {
   "niveles": {
-    "baja": { "lineas": 900, "suavizado": false, "sombras": 1, "oclusion": false, "relieve": false, "detalle": 0 },
-    "media": { "lineas": 1440, "suavizado": true, "sombras": 2, "oclusion": true, "relieve": true, "detalle": 0.6 },
-    "alta": { "lineas": 2160, "suavizado": true, "sombras": 3, "oclusion": true, "relieve": true, "detalle": 1 }
+    "baja": { "lineas": 900, "suavizado": false, "sombras": 1, "oclusion": false, "relieve": false, "resplandor": false, "detalle": 0 },
+    "media": { "lineas": 1440, "suavizado": true, "sombras": 2, "oclusion": true, "relieve": true, "resplandor": true, "detalle": 0.6 },
+    "alta": { "lineas": 2160, "suavizado": true, "sombras": 3, "oclusion": true, "relieve": true, "resplandor": true, "detalle": 1 }
   },
   "sombras": [
     { "nombre": "Sin sombras", "cascadas": 0, "tamano": 0 },

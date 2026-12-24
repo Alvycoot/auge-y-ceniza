@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { levelOf, normalizeQuality, QUALITY_LEVELS, qualityOf, SHADOW_PRESETS } from '../src/render/quality.ts'
+import { levelOf, normalizeQuality, QUALITY_LEVELS, qualityOf, SHADOW_PRESETS, SWITCHES } from '../src/render/quality.ts'
 
 describe('calidad gráfica', () => {
   it('reconoce cada nivel y avisa cuando está a medida', () => {
@@ -13,7 +13,7 @@ describe('calidad gráfica', () => {
       expect(b.lineas).toBeGreaterThan(a.lineas)
       expect(b.sombras).toBeGreaterThanOrEqual(a.sombras)
       expect(b.detalle).toBeGreaterThanOrEqual(a.detalle)
-      for (const key of ['oclusion', 'relieve', 'suavizado'] as const) expect(Number(b[key])).toBeGreaterThanOrEqual(Number(a[key]))
+      for (const key of SWITCHES) expect(Number(b[key])).toBeGreaterThanOrEqual(Number(a[key]))
     }
   })
 
@@ -26,6 +26,13 @@ describe('calidad gráfica', () => {
     expect(mixed.lineas).toBe(media.lineas)
     expect(mixed.relieve).toBe(false)
     expect(mixed.detalle).toBeGreaterThanOrEqual(0)
+  })
+
+  it('unos ajustes de una versión anterior siguen siendo del mismo nivel', () => {
+    for (const level of QUALITY_LEVELS) {
+      const { lineas, suavizado, sombras, oclusion, relieve, detalle } = qualityOf(level)
+      expect(levelOf(normalizeQuality({ lineas, suavizado, sombras, oclusion, relieve, detalle }))).toBe(level)
+    }
   })
 
   it('devuelve copias: tocar una no cambia las de fábrica', () => {

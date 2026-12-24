@@ -4,8 +4,8 @@ import { Notice } from './Notice.tsx'
 
 const number = new Intl.NumberFormat('es-ES')
 
-/** Pantalla de medición: se abre añadiendo «?medir» a la dirección del juego. */
-export function Benchmark({ canvas }: { canvas: HTMLCanvasElement }) {
+/** Pantalla de medición: se abre añadiendo «?medir» a la dirección del juego, o «?medir=batalla» para hacer solo esas pruebas. */
+export function Benchmark({ canvas, only }: { canvas: HTMLCanvasElement; only: string }) {
   const [progress, setProgress] = useState<[number, number]>([0, 1])
   const [report, setReport] = useState<Report | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -14,14 +14,14 @@ export function Benchmark({ canvas }: { canvas: HTMLCanvasElement }) {
   useEffect(() => {
     if (started.current) return
     started.current = true
-    runBenchmark(canvas, (done, total) => setProgress([done, total])).then(
+    runBenchmark(canvas, only, (done, total) => setProgress([done, total])).then(
       (result) => {
         setReport(result)
         Object.assign(window, { __medicion: result })
       },
       (reason: Error) => setError(reason.message),
     )
-  }, [canvas])
+  }, [canvas, only])
 
   if (error) return <Notice title="No se pudo medir">{error}</Notice>
   if (!report) return <Notice title="Midiendo">{`Prueba ${Math.min(progress[0] + 1, progress[1])} de ${progress[1]}. Deja esta ventana a la vista hasta que termine.`}</Notice>

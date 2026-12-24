@@ -1,7 +1,7 @@
 import { createRng } from '../../src/sim/random.ts'
 import { solid, type Paint, type Ring, type Shape } from '../../src/render/shape.ts'
 import { CLOTH, DARK_WOOD, GOLD, PLANK, SHADE, TRIM, WOOD } from '../../src/render/tones.ts'
-import { amphora, balls, brazier, bush, catapultFrame, dummy, goldBox, horse, palm, target, weapons } from './goods.ts'
+import { amphora, balls, brazier, bush, catapultFrame, dummy, goldBox, horse, palm, target, torch, weapons } from './goods.ts'
 import { banner, canopy, merlons, rampart, steps } from './masonry.ts'
 import { base, on, own, type Style } from './style.ts'
 import { beam, block, fence, hay, v, wheel, type Box, type Ground } from './timber.ts'
@@ -295,6 +295,7 @@ const cuartel = async () => [
     weapons(s, -0.92, 0.32, 0.8)
     dummy(s, 0.86, 0.42, solid('#c98f45'))
     for (const x of [-0.42, 0.42]) mast(s, x * 3.35, 1.1, 1.86 - 0.1, 1.6)
+    FIRES.cuartel!.forEach((spot) => torch(s, spot))
   }),
 ]
 
@@ -463,6 +464,10 @@ const centro = async () => [
   }),
 ]
 
-const FIRES: Style['fires'] = { centro: [[-1.42, 0.62, 1.42], [1.42, 0.62, 1.42]], torre: [[0.7, 0.5, 0.76]] }
+const FIRES: Style['fires'] = {
+  centro: [[-1.42, 0.62, 1.42, 0.6], [1.42, 0.62, 1.42, 0.6]],
+  torre: [[0.7, 0.5, 0.76, 0.6]],
+  cuartel: [[-0.5, 0.98, 1.88, 0.38], [0.5, 0.98, 1.88, 0.38]],
+}
 
 export const egipcios: Style = { designs: { casa, casa_b, molino, almacen, cuartel, galeria, establo, taller, torre, centro }, fan, fires: FIRES }

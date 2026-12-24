@@ -2,7 +2,7 @@ import { Vector3 } from 'three/webgpu'
 import { createRng } from '../../src/sim/random.ts'
 import { solid, type Shape } from '../../src/render/shape.ts'
 import { CLOTH, DARK_STONE, DARK_WOOD, GOLD, IRON, PLANK, SHADE, STONE, TRIM, WOOD } from '../../src/render/tones.ts'
-import { balls, brazier, catapultFrame, dummy, goldBox, horse, ladder, target, weapons } from './goods.ts'
+import { balls, brazier, catapultFrame, dummy, goldBox, horse, ladder, target, torch, weapons } from './goods.ts'
 import { hip, shingles } from './masonry.ts'
 import { base, on, own, type Style } from './style.ts'
 import { beam, block, doorway, fence, hay, v, type Box, type Ground } from './timber.ts'
@@ -314,6 +314,7 @@ const cuartel: Style['designs'][string] = async (kit) => [
     palisade(s, v(1.72, 0, 0.5), v(1.72, 0, 1.68), 0.62, 'cuartel-der')
     weapons(s, -1.02, 1.12, 0.8)
     dummy(s, 0.95, 1.2, solid('#a88a5a'))
+    FIRES.cuartel!.forEach((spot) => torch(s, spot))
   }),
   ...on(await kit.prop('barrel'), { x: 1.42, z: 0.72, scale: 2.3 }),
 ]
@@ -495,6 +496,10 @@ const centro: Style['designs'][string] = async (kit) => [
   ...on(await kit.prop('crate_long_A'), { x: 2.02, z: 0.62, scale: 2.2, turn: 1.5 }),
 ]
 
-const FIRES: Style['fires'] = { centro: [[-1.12, 0.22, 1.76], [1.28, 0.6, 0.95]], torre: [[0.72, 0.5, 0.78]] }
+const FIRES: Style['fires'] = {
+  centro: [[-1.12, 0.22, 1.76, 0.6], [1.28, 0.6, 0.95, 0.6]],
+  torre: [[0.72, 0.5, 0.78, 0.6]],
+  cuartel: [[-0.52, 0.92, 1.7, 0.38], [0.52, 0.92, 1.7, 0.38]],
+}
 
 export const vikingos: Style = { designs: { casa, casa_b, molino, almacen, cuartel, galeria, establo, taller, torre, centro }, fan, fires: FIRES }
