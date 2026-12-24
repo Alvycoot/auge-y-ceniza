@@ -50,7 +50,7 @@ export function BuildMenu({ engine, match, keys }: { engine: Engine; match: Matc
       </ul>
       {placing && (
         <p className="nota">
-          Clic izquierdo para poner {BUILDINGS[placing].nombre.toLowerCase()}, y con <kbd>Mayús</kbd> para poner más de uno. Clic derecho para dejarlo.
+          {BUILDINGS[placing].nombre}: clic izquierdo donde quieras construir, o con <kbd>Mayús</kbd> para poner varios seguidos. Clic derecho para dejarlo.
         </p>
       )}
     </div>
