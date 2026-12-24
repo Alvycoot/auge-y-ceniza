@@ -190,7 +190,11 @@ export class UnitView {
     const position = new BufferAttribute(model.position, 3)
     const paint = new BufferAttribute(model.paint, 4, true)
     const createLevel = ({ start, count }: { start: number; count: number }, level: string) => {
-      const index = new BufferAttribute(model.index.slice(start, start + count), 1)
+      // Empieza con un triángulo vacío en el vértice 0: el modo de compatibilidad, en Windows, numera
+      // los vértices desde el primero que se usa, y sin él se leerían los de al lado.
+      const list = new Uint16Array(count + 3)
+      list.set(model.index.subarray(start, start + count), 3)
+      const index = new BufferAttribute(list, 1)
       const copies = new Copies(`${name} ${level}`, { index, attributes: { position, paint } }, material, CHANNELS, MOST)
       this.group.add(copies.mesh)
       this.drawn.push(copies)
