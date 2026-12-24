@@ -69,6 +69,15 @@ export class Household {
     this.army = army
   }
 
+  save() {
+    const { asked, postponed, hunger } = this
+    return structuredClone({ asked, postponed, hunger })
+  }
+
+  load(saved: ReturnType<Household['save']>): void {
+    Object.assign(this, structuredClone(saved))
+  }
+
   /** Una unidad ya no está: su número lo puede llevar otra. */
   forget(id: number): void {
     this.asked.delete(id)

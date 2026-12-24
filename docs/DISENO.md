@@ -91,13 +91,29 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 - Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar. Una misma tecla puede servir para una cosa con tropas y para otra con aldeanos o en un edificio.
 - Un aviso dice cuándo y dónde atacan, y con una tecla se va allí. La pausa deja mirar el mapa y dar órdenes.
 - Un grupo anda al paso del más lento y forma al llegar: infantería delante, caballería, arqueros, asedio y, detrás, aldeanos.
-- Ctrl+W cierra la pestaña en cualquier navegador. En pantalla completa, Chrome y Edge permiten evitarlo; por eso el juego la propone. Si la partida ya va avanzada, el navegador pregunta antes de cerrar. Más adelante habrá guardado automático.
+- Ctrl+W cierra la pestaña en cualquier navegador. En pantalla completa, Chrome y Edge permiten evitarlo; por eso el juego la propone. Si la partida ya va avanzada, el navegador pregunta antes de cerrar y, en cualquier caso, queda guardada.
+- Escape deja lo que se esté haciendo, paso a paso: lo que se está colocando, lo elegido y, si no queda nada, abre el menú de pausa. Dentro del menú, vuelve atrás.
 
 ## Pantallas
 
-Hechas: el taller de mapas, con una pestaña para el mapa y otra para los bandos, y la partida con sus paneles.
+| Pantalla | Qué hay |
+| --- | --- |
+| Menú principal | De fondo, la cámara vuela por tres pueblos, uno de cada civilización. Continuar la última partida, partida rápida, campaña, cargar partida y ajustes. |
+| Partida rápida | Dos pestañas: el mapa, con su vista previa, y los bandos, con civilización y colores sobre un pueblo de verdad. Abajo, la dificultad. Un enlace compartido abre aquí su mapa. |
+| Partida | Reservas, reloj y velocidad, minimapa y lo que haya elegido. Los ajustes se pueden abrir a un lado sin parar la partida. |
+| Pausa | Seguir, guardar, cargar, ajustes, volver a empezar y salir. |
+| Final | Victoria o derrota, las cuentas de cada bando y una gráfica con el ejército y los recursos de todos, minuto a minuto. |
+| Ajustes | Gráficos, sonido y controles. Son los mismos en el menú, en la pausa y durante la partida. |
 
-Al terminar: menú principal con escena 3D de fondo, partida rápida (mapa, civilización, color y dificultad), campaña, ajustes (gráficos, audio y controles), pausa, victoria y derrota, y guardar y cargar.
+La campaña llega en la fase 7; hasta entonces, en el menú solo se anuncia.
+
+## Partidas guardadas
+
+- **Solas.** La partida se guarda a los 30 segundos y luego cada minuto, al salir al menú, al empezar otra y al esconder o cerrar la pestaña. Hay sitio para cinco automáticas; la sexta borra la más antigua. Al acabar una partida se borra la suya.
+- **A mano.** Desde el menú de pausa, todas las que se quiera.
+- **Qué se guarda.** Todo: al abrirla sigue exactamente igual que si no se hubiera parado, también lo que estaba pensando el rival. Una prueba lo comprueba paso a paso. Se abre en pausa.
+- **Dónde.** En el propio navegador (IndexedDB), no en internet. No pasan a otro navegador ni a otro equipo, y se pierden si se borran los datos de la página.
+- **Con versiones nuevas del juego.** Se intenta que sigan valiendo. Si una fase cambia tanto que no se puede, la lista lo dice en vez de fallar al abrirla.
 
 ## Mapas
 

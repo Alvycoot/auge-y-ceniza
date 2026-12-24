@@ -35,10 +35,20 @@ export class Rival {
     this.board = board
     this.player = player
     this.difficulty = difficulty
-    this.self = { player, level, rng: createRng(`${map.settings.semilla}-rival-${player}`), base: { x: base.x + 0.5, y: base.y + 0.5 }, front: others[0] ?? { x: map.size / 2, y: map.size / 2 } }
-    this.warband = new Warband(board, this.self)
+    this.self = { player, level, base: { x: base.x + 0.5, y: base.y + 0.5 }, front: others[0] ?? { x: map.size / 2, y: map.size / 2 } }
+    // El azar solo se usa al empezar: lo que saliera de aquí más tarde no se guardaría con la partida.
+    this.warband = new Warband(board, this.self, createRng(`${map.settings.semilla}-rival-${player}`).range(0.93, 1.1))
     this.household = new Household(board, this.self, this.warband)
     this.every = level.pausa * TICKS
+  }
+
+  save() {
+    return { household: this.household.save(), warband: this.warband.save() }
+  }
+
+  load({ household, warband }: ReturnType<Rival['save']>): void {
+    this.household.load(household)
+    this.warband.load(warband)
   }
 
   /** Se llama al acabar cada paso; sus órdenes se cumplen en el siguiente. */

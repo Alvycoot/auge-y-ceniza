@@ -3,18 +3,18 @@ import { Rival } from './ai/rival.ts'
 import type { CivId } from './civs.ts'
 import { Combat, type Order } from './combat/combat.ts'
 import { centerOf } from './economy/buildings.ts'
-import { Economy, type EconomyCommand } from './economy/economy.ts'
+import { Economy, type EconomyCommand, type SavedEconomy } from './economy/economy.ts'
 import { BUILDINGS, type BuildingType } from './economy/rules.ts'
 import type { GameEvent } from './events.ts'
 import { arrange, type Member } from './formation.ts'
 import { Ground } from './ground.ts'
 import { Suelo, type GameMap } from './map/types.ts'
 import { Movement, SLIM } from './movement.ts'
-import { Routes } from './paths/routes.ts'
+import { Routes, type SavedRoutes } from './paths/routes.ts'
 import type { PathSource } from './paths/service.ts'
 import { clearLine, type WalkGrid } from './paths/walk-grid.ts'
 import { Sight } from './sight.ts'
-import { Stance, UNIT_STATS, UNIT_TYPES, Units, type UnitType } from './units.ts'
+import { Stance, UNIT_STATS, UNIT_TYPES, Units, type SavedUnits, type UnitType } from './units.ts'
 
 export { TICKS } from './ticks.ts'
 
@@ -45,6 +45,21 @@ export interface Rules {
   rivals?: Readonly<Record<number, Difficulty>>
   /** Civilización de cada bando. Quien no tenga juega sin ventajas ni unidad propia. */
   civs?: readonly (CivId | null)[]
+}
+
+/** Todo lo que hace falta para seguir una partida en otro momento, además del mapa y las reglas con las que empezó. */
+export interface SavedSimulation {
+  tick: number
+  winner: number
+  groups: number
+  /** Órdenes que se cumplirán en el paso siguiente. */
+  commands: Command[]
+  units: SavedUnits
+  economy: SavedEconomy
+  routes: SavedRoutes
+  sight: ReturnType<Sight['save']>
+  combat: ReturnType<Combat['save']>
+  rivals: ReturnType<Rival['save']>[]
 }
 
 /**
@@ -173,6 +188,31 @@ export class Simulation {
     this.sight.step(this.tick)
     this.judge()
     if (this.winner < 0) for (const rival of this.rivals) rival.step(this.tick, this.events)
+  }
+
+  /** ¿Es buen momento para guardar? Con todas las rutas ya contestadas, la partida guardada sigue exactamente igual que esta. */
+  get settled(): boolean {
+    return this.routes.settled
+  }
+
+  save(): SavedSimulation {
+    const { tick, winner, groups, commands, units, economy, routes, sight, combat, rivals } = this
+    return { tick, winner, groups, commands: structuredClone(commands), units: units.save(), economy: economy.save(), routes: routes.save(), sight: sight.save(), combat: combat.save(), rivals: rivals.map((rival) => rival.save()) }
+  }
+
+  /** Continúa una partida guardada. Solo vale recién creada, con el mismo mapa y las mismas reglas que aquella. */
+  load({ tick, winner, groups, commands, units, economy, routes, sight, combat, rivals }: SavedSimulation): void {
+    this.tick = tick
+    this.winner = winner
+    this.groups = groups
+    this.commands = structuredClone(commands)
+    this.units.load(units)
+    // La economía deja el suelo como estaba, y las rutas que falten se piden ya sobre él.
+    this.economy.load(economy, tick)
+    this.routes.load(routes)
+    this.sight.load(sight)
+    this.combat.load(combat, tick)
+    for (const [k, rival] of this.rivals.entries()) rival.load(rivals[k]!)
   }
 
   private obey(command: Command): void {

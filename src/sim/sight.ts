@@ -48,6 +48,19 @@ export class Sight {
     this.from = new Uint8Array(size * size)
   }
 
+  save() {
+    return { now: this.now.map((map) => map.slice()), ever: this.ever.map((map) => map.slice()), known: this.known.map((known) => structuredClone([...known.values()])), version: [...this.version] }
+  }
+
+  load({ now, ever, known, version }: ReturnType<Sight['save']>): void {
+    for (const player of this.now.keys()) {
+      this.now[player]!.set(now[player]!)
+      this.ever[player]!.set(ever[player]!)
+      for (const sighting of structuredClone(known[player]!)) this.known[player]!.set(sighting.id, sighting)
+      this.version[player] = version[player]!
+    }
+  }
+
   /** ¿Ve ahora esa casilla? */
   sees(player: number, cell: number): boolean {
     return this.now[player]![cell] === 1

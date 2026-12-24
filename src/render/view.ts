@@ -31,7 +31,7 @@ import type { GameMap } from '../sim/map/types.ts'
 import { UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../sim/units.ts'
 import type { Assets } from './assets.ts'
 import { BuildingView, type BuildingLook, type Ghost } from './buildings/building-view.ts'
-import { CameraRig } from './camera-rig.ts'
+import { CameraRig, type CameraPose, type Terrain } from './camera-rig.ts'
 import { Effects } from './effects.ts'
 import { createLandscape, type Landscape } from './landscape.ts'
 import { CUT_LAYER, SHADOW_LAYER, WHOLE } from './layers.ts'
@@ -124,6 +124,8 @@ export class View {
   readonly renderer: WebGPURenderer
   readonly camera = new PerspectiveCamera(camara.campoVision, 1, 1, 400)
   rig: CameraRig | null = null
+  /** Lleva la cámara en lugar de `rig`, en el fondo del menú. */
+  flight: { update(dt: number): void; pose(): CameraPose } | null = null
   private readonly teams = new TeamColors()
   readonly units: UnitView
   readonly buildings: BuildingView
@@ -142,6 +144,8 @@ export class View {
   private readonly canvas: HTMLCanvasElement
   private readonly raycaster = new Raycaster()
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0)
+  /** La forma del suelo del mapa que se está viendo. */
+  terrain: Terrain | null = null
   private lastNear = 0
   private lastFar = 0
   /** Tamaño fijo en píxeles reales, para medir siempre en las mismas condiciones. */
@@ -217,7 +221,8 @@ export class View {
     this.founded = { version: 0, all: map.bases.map(({ x, y, jugador }) => ({ id: jugador + 1, type: 'centro', player: jugador, x: corner(x), y: corner(y), side, work: 1, effort: 1, done: true, solid: true, health: 1, strength: 1 })) }
     this.buildings.forget()
     const previous = this.world?.land
-    this.rig = new CameraRig({ size: map.size, maxHeight: land.maxHeight, heightAt: land.heightAt })
+    this.terrain = { size: map.size, maxHeight: land.maxHeight, heightAt: land.heightAt }
+    this.rig = new CameraRig(this.terrain)
     this.build(land)
     previous?.dispose()
   }
@@ -359,8 +364,9 @@ export class View {
     const { world, rig, camera } = this
     if (!world || !rig) return
     this.renderer.updateFrame(dt)
-    rig.update(dt)
-    const pose = rig.pose()
+    const pilot = this.flight ?? rig
+    pilot.update(dt)
+    const pose = pilot.pose()
     camera.position.set(pose.position.x, pose.position.y, pose.position.z)
     camera.lookAt(pose.target.x, pose.target.y, pose.target.z)
     camera.updateMatrixWorld()

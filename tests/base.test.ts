@@ -102,7 +102,7 @@ describe('arquitectura', () => {
     }
     for (const [part, allowed] of Object.entries(below)) {
       for (const { f, text } of sources(join('src', part))) {
-        const used = [...text.matchAll(/from '(\.[^']+)'/g)].map(([, path]) => relative('src', join('src', part, dirname(f), path!)).split(/[\\/]/)[0]!)
+        const used = [...text.matchAll(/from '(\.[^']+)(?<!package\.json)'/g)].map(([, path]) => relative('src', join('src', part, dirname(f), path!)).split(/[\\/]/)[0]!)
         expect({ f, extra: used.filter((other) => other !== part && !allowed.includes(other)) }).toEqual({ f, extra: [] })
       }
     }

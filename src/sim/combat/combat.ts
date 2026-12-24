@@ -768,6 +768,21 @@ export class Combat {
     }
   }
 
+  /** Lo que se recuerda de un paso a otro; lo demás se calcula en cada uno. */
+  save() {
+    const { shots, orders, lastShot, called } = this
+    return structuredClone({ shots, orders: [...orders], lastShot, called })
+  }
+
+  load(saved: ReturnType<Combat['save']>, tick: number): void {
+    const { shots, orders, lastShot, called } = structuredClone(saved)
+    this.shots = shots
+    for (const [group, order] of orders) this.orders.set(group, order)
+    this.lastShot = lastShot
+    this.called.push(...called)
+    this.tick = tick
+  }
+
   /** Números que resumen el estado, para comparar dos partidas. */
   *summary(): Iterable<number> {
     const { Health, Fight } = this.units.data

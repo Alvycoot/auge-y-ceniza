@@ -22,6 +22,8 @@ export interface PathSource {
   has(id: number): boolean
   /** Entrega la respuesta y la olvida. */
   take(id: number): PathAnswer
+  /** La enseña sin entregarla, o `null` si aún no está: para guardar la partida. */
+  peek(id: number): PathAnswer | null
 }
 
 /** Responde al momento, en el mismo hilo. Para pruebas y herramientas. */
@@ -49,5 +51,9 @@ export class InstantPaths implements PathSource {
     if (!answer) throw new Error(`No hay respuesta para la ruta ${id}`)
     this.answers.delete(id)
     return answer
+  }
+
+  peek(id: number): PathAnswer | null {
+    return this.answers.get(id) ?? null
   }
 }

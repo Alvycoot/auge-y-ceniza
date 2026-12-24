@@ -1,39 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from 'react'
-import mapas from '../data/mapas.json'
 import type { Engine } from '../app/engine.ts'
-import { toggleFullscreen } from '../app/fullscreen.ts'
 import type { KeyMap } from '../app/keys.ts'
 import { SPEEDS, type Match } from '../app/match.ts'
-import type { Sound } from '../app/music.ts'
-import type { Quality } from '../render/quality.ts'
-import type { MapSettings } from '../sim/map/types.ts'
-import { GraphicsPanel } from './GraphicsPanel.tsx'
+import type { Card } from '../app/saves.ts'
+import { FullscreenButton } from './FullscreenButton.tsx'
 import { Sign } from './icons.tsx'
 import { Key } from './Key.tsx'
-import { KeysPanel } from './KeysPanel.tsx'
 import { Minimap } from './Minimap.tsx'
+import { PauseMenu } from './PauseMenu.tsx'
 import { ResourceBar } from './ResourceBar.tsx'
-import { SelectionPanel } from './SelectionPanel.tsx'
-import { SoundPanel } from './SoundPanel.tsx'
 import { ResultPanel } from './ResultPanel.tsx'
+import { SelectionPanel } from './SelectionPanel.tsx'
+import { SettingsPanel, type Preferences } from './SettingsPanel.tsx'
+import { clockText } from './texts.ts'
 import { useMatch, usePulse } from './use-match.ts'
-import { useSure } from './use-sure.ts'
 
 interface Props {
   engine: Engine
-  settings: MapSettings
-  quality: Quality
-  keys: KeyMap
-  sound: Sound
-  onQuality(quality: Quality): void
-  onKeys(keys: KeyMap): void
-  onSound(sound: Sound): void
-  onBack(): void
+  preferences: Preferences
+  /** Lo que haya fallado al abrir una partida guardada. */
+  error: string | null
+  onOpen(card: Card): void
+  /** Ir al menú principal, o a preparar otra partida. */
+  onMenu(): void
+  onPrepare(): void
 }
-
-/** Los paneles que se abren a un lado, con el dibujo de su botón. */
-const PANELS = [['controles', 'Controles', 'teclas'], ['graficos', 'Gráficos', 'pantalla'], ['sonido', 'Sonido', 'sonido']] as const
-type SidePanel = (typeof PANELS)[number][0] | null
 
 /**
  * Tras pulsar un botón con el ratón, el teclado vuelve al juego. Si no, la barra
@@ -43,10 +34,14 @@ function returnKeyboard({ target }: FocusEvent<HTMLElement>): void {
   if (!target.matches(':focus-visible') && !(target instanceof HTMLSelectElement)) target.blur()
 }
 
-export function GameHud({ engine, settings, quality, keys, sound, onQuality, onKeys, onSound, onBack }: Props) {
+export function GameHud({ engine, preferences, error, onOpen, onMenu, onPrepare }: Props) {
   const match = useMatch(engine)
-  const [panel, setPanel] = useState<SidePanel>(null)
-  const [fullscreen, setFullscreen] = useState(document.fullscreenElement !== null)
+  const { keys } = preferences
+  /** Los ajustes se abren a un lado, sin parar la partida. */
+  const [settings, setSettings] = useState(false)
+  const [paused, setPaused] = useState(false)
+  /** Con la partida acabada, si se han cerrado las cuentas para mirar el mapa. */
+  const [looking, setLooking] = useState(false)
   const header = useRef<HTMLDivElement>(null)
 
   // El panel lateral se abre justo debajo de los botones, que en una ventana estrecha pasan a otra fila.
@@ -58,65 +53,91 @@ export function GameHud({ engine, settings, quality, keys, sound, onQuality, onK
   }, [])
 
   useEffect(() => {
-    const sync = () => setFullscreen(document.fullscreenElement !== null)
-    document.addEventListener('fullscreenchange', sync)
-    return () => document.removeEventListener('fullscreenchange', sync)
-  }, [])
+    engine.commander.onMenu = () => setPaused(true)
+    return () => {
+      engine.commander.onMenu = () => {}
+    }
+  }, [engine])
 
-  // Cerrar la pestaña sin querer costaría la partida: el navegador pregunta antes.
+  // Al empezar otra partida o abrir una guardada, el menú se cierra.
+  useEffect(() => {
+    setPaused(false)
+    setLooking(false)
+  }, [match])
+
+  // Se guarda antes de cerrar la pestaña, y el navegador pregunta por si ha sido sin querer.
   useEffect(() => {
     const ask = (event: BeforeUnloadEvent) => {
+      engine.keeper.rescue()
       if (engine.match?.atStake) event.preventDefault()
     }
     addEventListener('beforeunload', ask)
     return () => removeEventListener('beforeunload', ask)
   }, [engine])
 
+  if (!match) return null
   return (
-    <div className="partida" onFocus={returnKeyboard}>
-      <SelectionBox engine={engine} />
-      <CursorHint engine={engine} />
-      <div className="cabecera" ref={header}>
-        {match && <ResourceBar engine={engine} match={match} keys={keys} />}
-        <div className="barra derecha" data-panel>
-          {match && <Clock engine={engine} match={match} />}
-          {match && <Speed engine={engine} match={match} />}
-          <Fps engine={engine} />
-          {PANELS.map(([id, label, sign]) => (
-            <button key={id} type="button" className="icono" aria-expanded={panel === id} title={label} aria-label={label} onClick={() => setPanel(panel === id ? null : id)}>
-              <Sign name={id === 'sonido' && (sound.silencio || sound.musica === 0) ? 'callado' : sign} />
+    <>
+      <div className="partida" onFocus={returnKeyboard}>
+        <SelectionBox engine={engine} />
+        <CursorHint engine={engine} />
+        <div className="cabecera" ref={header}>
+          <ResourceBar engine={engine} match={match} keys={keys} />
+          <div className="barra derecha" data-panel>
+            <Clock engine={engine} match={match} />
+            <Speed engine={engine} match={match} />
+            <Fps engine={engine} />
+            <button type="button" className="icono" aria-expanded={settings} title="Ajustes y controles" aria-label="Ajustes y controles" onClick={() => setSettings(!settings)}>
+              <Sign name="ajustes" />
             </button>
-          ))}
-          <button type="button" className="icono" aria-pressed={fullscreen} title={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} aria-label="Pantalla completa" onClick={() => void toggleFullscreen(keys)}>
-            <Sign name="completa" />
-          </button>
-          <Leave match={match} title={`Salir de la partida (${settings.semilla}, ${mapas.tipos[settings.tipo].nombre.toLowerCase()})`} onBack={onBack} />
+            <FullscreenButton keys={keys} />
+            <button type="button" aria-haspopup="dialog" onClick={() => setPaused(true)}>
+              Menú
+            </button>
+          </div>
+          <Messages engine={engine} match={match} keys={keys} />
         </div>
-        {match && <Messages engine={engine} match={match} keys={keys} />}
-      </div>
-      {panel === 'graficos' && <GraphicsPanel quality={quality} onChange={onQuality} />}
-      {panel === 'sonido' && <SoundPanel sound={sound} onChange={onSound} />}
-      {panel === 'controles' && <KeysPanel keys={keys} onChange={onKeys} />}
-      {match && (
+        {settings && (
+          <section className="panel lateral" data-panel aria-label="Ajustes">
+            <SettingsPanel {...preferences} />
+          </section>
+        )}
         <div className="tablero">
           <div className="panel marco-minimapa" data-panel>
             <Minimap engine={engine} match={match} />
           </div>
           <SelectionPanel engine={engine} match={match} keys={keys} />
         </div>
+        {!looking && (
+          <ResultPanel
+            match={match}
+            onRestart={() => engine.restart()}
+            onPrepare={onPrepare}
+            onMenu={onMenu}
+            onLook={() => {
+              match.reveal()
+              setLooking(true)
+            }}
+          />
+        )}
+      </div>
+      {paused && (
+        <PauseMenu
+          engine={engine}
+          match={match}
+          preferences={preferences}
+          error={error}
+          onClose={() => setPaused(false)}
+          onResult={() => {
+            setPaused(false)
+            setLooking(false)
+          }}
+          onOpen={onOpen}
+          onRestart={() => engine.restart()}
+          onLeave={onMenu}
+        />
       )}
-      {match && <ResultPanel key={match.outcome} match={match} onRestart={() => engine.restart()} onBack={onBack} />}
-    </div>
-  )
-}
-
-/** Deja la partida. Si ya va avanzada hay que pulsar dos veces, porque no se guarda. */
-function Leave({ match, title, onBack }: { match: Match | null; title: string; onBack(): void }) {
-  const [asking, ask] = useSure()
-  return (
-    <button type="button" className={asking ? 'principal' : undefined} title={title} onClick={() => (asking || !match?.atStake ? onBack() : ask())}>
-      {asking ? '¿Seguro?' : 'Salir'}
-    </button>
+    </>
   )
 }
 
@@ -187,7 +208,7 @@ function Messages({ engine, match, keys }: { engine: Engine; match: Match; keys:
 
 /** Tiempo de partida. */
 function Clock({ engine, match }: { engine: Engine; match: Match }) {
-  const text = () => `${Math.floor(match.seconds / 60)}:${String(match.seconds % 60).padStart(2, '0')}`
+  const text = () => clockText(match.seconds)
   usePulse(engine, text)
   return (
     <p className="reloj" title="Tiempo de partida">

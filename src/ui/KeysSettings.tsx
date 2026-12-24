@@ -26,7 +26,7 @@ interface Slot {
 }
 
 /** Todos los controles. Las teclas se cambian pulsando sobre ellas. */
-export function KeysPanel({ keys, onChange }: { keys: KeyMap; onChange(keys: KeyMap): void }) {
+export function KeysSettings({ keys, onChange }: { keys: KeyMap; onChange(keys: KeyMap): void }) {
   const letters = useLayoutMap()
   const [waiting, setWaiting] = useState<Slot | null>(null)
   const [note, setNote] = useState('')
@@ -63,8 +63,7 @@ export function KeysPanel({ keys, onChange }: { keys: KeyMap; onChange(keys: Key
   }, [waiting, keys, letters, onChange])
 
   return (
-    <section className="panel lateral controles" data-panel aria-label="Controles">
-      <h2>Controles</h2>
+    <>
       <dl>
         {MOUSE.map(([how, what]) => (
           <div key={how}>
@@ -117,6 +116,6 @@ export function KeysPanel({ keys, onChange }: { keys: KeyMap; onChange(keys: Key
           Volver a las de fábrica
         </button>
       </div>
-    </section>
+    </>
   )
 }

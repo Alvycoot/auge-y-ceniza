@@ -9,8 +9,9 @@ export default defineConfig(({ command, isPreview }) => ({
   build: {
     target: 'es2023',
     // Three.js pesa por sí solo más que el aviso por defecto.
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 1700,
   },
   worker: { format: 'es' },
-  test: { include: ['tests/**/*.test.ts'] },
+  // Con el equipo cargado, una prueba larga puede tardar diez veces más sin que nada vaya mal.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
 }))

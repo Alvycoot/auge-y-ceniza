@@ -61,8 +61,7 @@ fieldset {
 }
 
 h1,
-h2,
-.juego {
+h2 {
   font-family: 'Alegreya SC', Georgia, serif;
   font-weight: 700;
   line-height: 1.1;
@@ -143,6 +142,289 @@ small {
   line-height: 1.32;
 }
 
+/* ---------- Menú principal ---------- */
+
+.menu {
+  display: grid;
+  grid-template-columns: clamp(19rem, 30vw, 31rem) minmax(0, 40rem);
+  gap: clamp(0rem, 2vw, 3rem);
+  height: 100%;
+  padding-inline: clamp(1.5rem, 5vw, 6.5rem) 1rem;
+  /* Con varios pasos, para que no se note dónde acaba el oscuro. */
+  background: linear-gradient(to right, rgb(20 17 15 / 0.9), rgb(20 17 15 / 0.76) 18%, rgb(20 17 15 / 0.5) 34%, rgb(20 17 15 / 0.22) 47%, rgb(20 17 15 / 0.06) 58%, transparent 68%);
+}
+
+.indice {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1rem, 4vh, 2.8rem);
+  padding: clamp(1.5rem, 9vh, 7rem) 0 1.4rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+
+.indice h1 {
+  font-size: clamp(3.4rem, 6.2vw, 6.8rem);
+  line-height: 0.86;
+}
+
+.indice h1 span {
+  display: block;
+  color: var(--brasa-viva);
+}
+
+/* Las opciones no llevan caja: solo una brasa a la izquierda de la que se va a pulsar. */
+.indice nav {
+  display: grid;
+  gap: 0.15rem;
+  margin-left: -1rem;
+}
+
+.indice nav button {
+  min-height: 0;
+  padding: 0.42rem 1rem 0.5rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-family: 'Alegreya SC', Georgia, serif;
+  font-size: clamp(1.72rem, 1.9vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.indice nav button:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) {
+  border-left-color: var(--brasa);
+  background: linear-gradient(to right, rgb(226 105 44 / 0.3), transparent);
+}
+
+.indice nav button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.indice nav small {
+  display: block;
+  margin-top: 0.1rem;
+  text-wrap: balance;
+  color: #c4bbae;
+  font-family: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  font-size: clamp(0.95rem, 0.95vw, 1.3rem);
+  font-weight: 400;
+}
+
+.indice footer {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  margin-top: auto;
+  color: #c4bbae;
+}
+
+.indice footer a {
+  color: inherit;
+}
+
+.indice footer a:hover {
+  color: var(--hueso);
+}
+
+.hoja {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  align-self: center;
+  max-height: calc(100% - 3rem);
+  padding: 1.3rem 1.5rem;
+  border-radius: var(--radio);
+}
+
+.hoja h2 {
+  font-size: 1.75rem;
+}
+
+/* ---------- Ajustes ---------- */
+
+.preferencias {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+/* Se desliza solo lo de dentro: las pestañas quedan siempre a la vista. El margen deja sitio al borde del foco. */
+.apartado {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  margin-inline: -0.3rem -0.7rem;
+  padding: 0.25rem 0.7rem 0.25rem 0.3rem;
+  overflow-y: auto;
+  scrollbar-color: var(--ceniza-4) transparent;
+  scrollbar-width: thin;
+}
+
+/* ---------- Partidas guardadas ---------- */
+
+.guardadas ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guardadas li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.guardadas .aviso {
+  margin-bottom: 0.7rem;
+}
+
+.abrir {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 9.6rem 1fr;
+  gap: 0.9rem;
+  padding: 0.35rem;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.abrir > span:last-child {
+  display: grid;
+  align-content: center;
+}
+
+.abrir strong {
+  font-size: 1.15rem;
+}
+
+.abrir:disabled {
+  cursor: not-allowed;
+}
+
+.abrir em {
+  margin-left: 0.6rem;
+  color: var(--laton);
+  font-style: normal;
+}
+
+.foto {
+  aspect-ratio: 16 / 9;
+  border-radius: 2px;
+  background: var(--ceniza-1);
+  overflow: hidden;
+}
+
+.foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------- Menú de pausa ---------- */
+
+.pausa {
+  width: min(22rem, 100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio);
+  color: var(--hueso);
+}
+
+.pausa[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.pausa[data-hoja='cargar'],
+.pausa[data-hoja='ajustes'] {
+  width: min(40rem, 100vw - 2rem);
+}
+
+.pausa::backdrop {
+  background: rgb(20 16 12 / 0.5);
+}
+
+.pausa > * {
+  padding: 0 1.5rem 1.4rem;
+}
+
+.pausa > header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 0.7rem;
+  padding: 1.2rem 1.5rem 0.9rem;
+}
+
+.pausa h2 {
+  font-size: 1.75rem;
+}
+
+.pausa header h2:first-child,
+.pausa header .nota {
+  grid-column: 1 / -1;
+}
+
+.pausa > .preferencias {
+  padding-bottom: 1rem;
+}
+
+.entradas {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* ---------- El telón entre dos pantallas ---------- */
+
+.cortina {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  background: var(--ceniza-1);
+  opacity: 0;
+  transition: opacity 300ms ease-in-out;
+}
+
+.cortina[data-echada] {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+/* El menú de pausa va por encima de todo, también del telón: se retira a la vez. */
+.pausa,
+.pausa::backdrop {
+  transition: opacity 200ms;
+}
+
+.interfaz:has(> .cortina[data-echada]) .pausa,
+.interfaz:has(> .cortina[data-echada]) .pausa::backdrop {
+  opacity: 0;
+}
+
+/* Casi nunca da tiempo a leerlo: solo sale si tarda. */
+.cortina > p {
+  place-self: center;
+  color: var(--humo);
+  opacity: 0;
+}
+
+.cortina[data-echada] > p {
+  opacity: 1;
+  transition: opacity 300ms 900ms;
+}
+
 /* ---------- Antes de la partida ---------- */
 
 .taller {
@@ -153,7 +435,7 @@ small {
 
 .ajustes,
 .ficha,
-.lateral {
+.guardadas {
   overflow-y: auto;
   scrollbar-color: var(--ceniza-4) transparent;
   scrollbar-width: thin;
@@ -162,32 +444,24 @@ small {
 .ajustes {
   display: flex;
   flex-direction: column;
-  gap: clamp(0.6rem, 1.9vh, 1.35rem);
+  gap: clamp(0.6rem, 1.4vh, 1.35rem);
   padding: 1.5rem 1.5rem 0;
 }
 
 .ajustes header {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
 }
 
-.ajustes header a {
-  color: var(--humo);
-  font-size: 0.88rem;
-}
-
-.ajustes header a:hover {
-  color: var(--hueso);
+.ajustes h1 {
+  font-size: 1.85rem;
+  white-space: nowrap;
 }
 
 .ficha {
   grid-column: 3;
   padding: 1.5rem 1.4rem;
-}
-
-.juego {
-  color: var(--brasa-viva);
-  font-size: 1.05rem;
 }
 
 h1 {
@@ -870,8 +1144,8 @@ tfoot td {
   z-index: 1;
   top: calc(var(--botones, 4.35rem) + 0.75rem);
   right: 1rem;
-  display: grid;
-  gap: 0.75rem;
+  display: flex;
+  flex-direction: column;
   width: min(23rem, 100vw - 2rem);
   max-height: calc(100% - var(--botones, 4.35rem) - 1.75rem);
   padding: 1rem 1.1rem 1.1rem;
@@ -1412,6 +1686,121 @@ button kbd {
   padding-left: 1.3rem;
 }
 
+/* El mejor en cada cuenta. */
+.resultado td[data-mejor] {
+  color: var(--laton);
+  font-weight: 700;
+}
+
+.historia header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem 1.4rem;
+}
+
+.historia ul {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* La raya del color de cada bando. A los colores muy oscuros se les da luz: si no, no se verían sobre el panel. */
+.historia li::before,
+.lectura span::before {
+  display: inline-block;
+  width: 1.1rem;
+  height: 3px;
+  margin-right: 0.45rem;
+  border-radius: 2px;
+  background: oklch(from var(--principal) max(l, 0.56) c h);
+  vertical-align: 0.24rem;
+  content: '';
+}
+
+.historia legend {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.historia .opciones > div {
+  margin: 0;
+}
+
+.historia .opciones label {
+  padding: 0.15rem 0.8rem;
+}
+
+.plano {
+  position: relative;
+  height: 156px;
+  margin-top: 0.5rem;
+  border-radius: var(--radio);
+}
+
+.plano svg {
+  display: block;
+}
+
+.plano text {
+  fill: var(--humo);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.guia,
+.mira {
+  stroke: var(--ceniza-3);
+  stroke-width: 1;
+}
+
+.mira {
+  stroke: var(--humo);
+}
+
+.trazo {
+  fill: none;
+  stroke: oklch(from var(--principal) max(l, 0.56) c h);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.punta {
+  fill: oklch(from var(--principal) max(l, 0.56) c h);
+  stroke: var(--ceniza-1);
+  stroke-width: 2;
+}
+
+.lectura {
+  position: absolute;
+  top: 0;
+  display: grid;
+  padding: 0.35rem 0.7rem 0.45rem;
+  border: 1px solid var(--ceniza-4);
+  border-radius: var(--radio);
+  background: var(--ceniza-2);
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: 0.8rem 0;
+}
+
+.lectura[data-izquierda] {
+  translate: calc(-100% - 0.8rem) 0;
+}
+
+.lectura span {
+  color: var(--humo);
+}
+
+.lectura strong {
+  color: var(--hueso);
+}
+
 .controles {
   padding-bottom: 0;
 }
@@ -1422,9 +1811,26 @@ button kbd {
   bottom: 0;
   display: grid;
   gap: 0.5rem;
-  margin-inline: -1.1rem;
-  padding: 0.6rem 1.1rem 0.9rem;
+  padding-block: 0.6rem 0.25rem;
   background: var(--ceniza-1);
+}
+
+/* Donde hay sitio, las teclas van en dos columnas. */
+@container (min-width: 32rem) {
+  .controles {
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem 1.6rem;
+  }
+
+  .controles dl,
+  .controles .pie {
+    grid-column: 1 / -1;
+  }
+
+  .controles .pie {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
 }
 
 .controles dl {
@@ -1448,6 +1854,7 @@ button kbd {
 
 .controles fieldset {
   display: grid;
+  align-content: start;
   gap: 0.3rem;
 }
 

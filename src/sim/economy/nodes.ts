@@ -39,6 +39,16 @@ export class Nodes {
     return node >= 0 && node < this.count && this.left[node]! > 0
   }
 
+  save() {
+    return { left: this.left.slice(), gone: [...this.gone] }
+  }
+
+  load({ left, gone }: ReturnType<Nodes['save']>): void {
+    this.left.set(left)
+    this.gone.push(...gone)
+    for (const node of gone) this.at[this.cellOf(node)] = 0
+  }
+
   /** Saca una unidad. Devuelve `true` si era la última. */
   take(node: number): boolean {
     if (--this.left[node]! > 0) return false

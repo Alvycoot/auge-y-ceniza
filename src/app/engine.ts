@@ -4,11 +4,15 @@ import { loadAssets } from '../render/assets.ts'
 import { View } from '../render/view.ts'
 import { Commander } from './commander.ts'
 import { CameraControls } from './controls.ts'
+import { Disk } from './disk.ts'
 import type { Quality } from '../render/quality.ts'
 import type { KeyMap } from './keys.ts'
-import { Match, SPEEDS } from './match.ts'
+import { Match, SPEEDS, type Options } from './match.ts'
 import { Music } from './music.ts'
 import { PathClient } from './path-client.ts'
+import { Photographer } from './photo.ts'
+import { Keeper, Saves, type Card, type SavedGame } from './saves.ts'
+import { SCENE_SIDES, sceneFlight } from './scene.ts'
 import { Showcase, townOf } from './showcase.ts'
 import { PLAYER, resolveSides, type Choice, type Side } from './sides.ts'
 
@@ -19,16 +23,21 @@ const PULSE = 150
 const TOWN_VIEW = { distance: 34, south: 3 }
 
 /**
- * `mapa`: vista general mientras se ajusta el mapa. `bandos`: el pueblo de muestra de un
- * bando mientras se eligen civilizaciones y colores. `jugar`: cámara de juego y tropas.
+ * `menu`: el fondo del menú principal, con la cámara volando entre los pueblos. `mapa`: vista
+ * general mientras se ajusta el mapa. `bandos`: el pueblo de muestra de un bando mientras se
+ * eligen civilizaciones y colores. `jugar`: cámara de juego y tropas.
  */
-export type Mode = 'mapa' | 'bandos' | 'jugar'
+export type Mode = 'menu' | 'mapa' | 'bandos' | 'jugar'
 
 /** Une el dibujo, la partida, los controles y el bucle de fotogramas. La interfaz solo habla con esto. */
 export class Engine {
   readonly view: View
   readonly commander: Commander
   readonly music = new Music()
+  /** Las partidas guardadas, y quien guarda la que se está jugando. */
+  readonly saves = new Saves(new Disk())
+  readonly keeper: Keeper
+  private readonly photographer: Photographer
   /** La partida en curso; antes de empezar no hay ninguna. */
   match: Match | null = null
   /** Lo bien que jugarán los rivales en la siguiente partida. */
@@ -40,7 +49,7 @@ export class Engine {
   private showcase: Showcase | null = null
   private focus = PLAYER
   private readonly camera: CameraControls
-  private mode: Mode = 'mapa'
+  private mode: Mode | null = null
   private panels = { left: 0, right: 0 }
   private last = 0
   private frames = 0
@@ -59,12 +68,15 @@ export class Engine {
     this.camera = new CameraControls(canvas, view)
     this.commander = new Commander(canvas, view)
     this.commander.onPause = () => this.setPaused(!this.match?.paused)
+    this.photographer = new Photographer(canvas)
+    this.keeper = new Keeper(this.saves, { camera: () => view.rig!, photo: () => this.photographer.take() })
     this.observer = new ResizeObserver(() => {
       view.resize()
       this.frame(true)
     })
     this.observer.observe(canvas)
     document.addEventListener('visibilitychange', this.onVisibility)
+    addEventListener('pagehide', this.onLeave)
   }
 
   static async create(canvas: HTMLCanvasElement, quality: Quality): Promise<Engine> {
@@ -72,7 +84,13 @@ export class Engine {
     return new Engine(canvas, await View.create(canvas, assets, quality))
   }
 
-  private onVisibility = (): void => this.music.setHidden(document.hidden)
+  private onVisibility = (): void => {
+    this.music.setHidden(document.hidden)
+    // Es el último aviso seguro: después, el navegador puede cerrar la página sin decir nada.
+    if (document.hidden) this.keeper.rescue()
+  }
+
+  private onLeave = (): void => this.keeper.rescue()
 
   start(): void {
     if (this.request) return
@@ -86,6 +104,7 @@ export class Engine {
       this.match?.advance(dt)
       this.showcase?.advance(dt)
       this.view.render(dt)
+      this.keeper.update(now)
       this.commander.update()
       this.countFrame(now)
       if (now - this.pulsed >= PULSE) this.pulse(now)
@@ -134,18 +153,33 @@ export class Engine {
     for (const listener of this.matchListeners) listener()
   }
 
-  setMap(map: GameMap): void {
-    const first = this.view.rig === null
+  /** Pone una pantalla con su mapa. Si es la que ya había, no hace nada. */
+  show(mode: Mode, map: GameMap): void {
+    const fresh = map !== this.view.landscape?.map
+    if (!fresh && mode === this.mode) return
     this.clearStage()
+    this.setMode(mode)
     this.dress(map)
-    this.view.setMap(map)
-    if (this.mode === 'jugar') {
-      this.beginMatch()
-      this.goToBase(!first)
-      return
+    if (fresh) this.view.setMap(map)
+    if (mode === 'jugar') {
+      this.beginMatch(map, { sides: this.sides, difficulty: this.difficulty })
+      return this.goToBase(fresh)
     }
-    if (this.mode === 'bandos') this.openShowcase()
-    this.frame(true)
+    if (mode !== 'mapa') this.openShowcase()
+    if (mode === 'menu') this.view.flight = sceneFlight(map, this.view.terrain!)
+    this.frame(fresh)
+  }
+
+  /** Sigue una partida guardada, con su mapa ya generado. Si no se puede, falla y todo queda como estaba. */
+  resume(map: GameMap, card: Card, { match: saved, camera }: SavedGame): void {
+    if (map.report.fingerprint !== card.fingerprint) throw new Error('El mapa ya no sale igual que cuando se guardó')
+    const match = this.createMatch(map, { sides: card.sides, difficulty: card.difficulty, saved })
+    this.clearStage()
+    this.setMode('jugar')
+    this.view.dress(card.sides)
+    if (map !== this.view.landscape?.map) this.view.setMap(map)
+    this.follow(match, card)
+    this.view.rig?.lookAt(camera.x, camera.z, camera.distance, true)
   }
 
   setQuality(quality: Quality): void {
@@ -156,7 +190,7 @@ export class Engine {
   setChoices(choices: readonly Choice[]): void {
     this.choices = choices
     const map = this.view.landscape?.map
-    if (!map || this.mode === 'jugar') return
+    if (!map || this.mode === 'jugar' || this.mode === 'menu') return
     const before = this.sides
     this.dress(map)
     if (!this.showcase) return
@@ -166,7 +200,7 @@ export class Engine {
   }
 
   private dress(map: GameMap): void {
-    this.sides = resolveSides(this.choices, map.bases.length, map.settings.semilla)
+    this.sides = this.mode === 'menu' ? SCENE_SIDES : resolveSides(this.choices, map.bases.length, map.settings.semilla)
     this.view.dress(this.sides)
   }
 
@@ -185,20 +219,14 @@ export class Engine {
     this.camera.keys = this.commander.keys = keys
   }
 
-  setMode(mode: Mode): void {
-    if (mode === this.mode) return
+  private setMode(mode: Mode): void {
     this.mode = mode
     this.camera.setEnabled(mode === 'jugar')
     this.commander.setEnabled(mode === 'jugar')
-    this.clearStage()
-    if (mode === 'jugar') {
-      this.beginMatch()
-      this.goToBase(false)
-      return
-    }
-    this.music.stop()
-    if (mode === 'bandos') this.openShowcase()
-    this.frame(false)
+    this.view.flight = null
+    // En el menú suena la música de la civilización que se suele llevar, y sigue mientras se prepara la partida.
+    const [mine] = this.choices
+    if (mode === 'menu') this.music.play(mine && mine.civ !== 'azar' ? mine.civ : 'romanos', true)
   }
 
   /** Recoge la partida o el pueblo de muestra, lo que hubiera. */
@@ -207,20 +235,28 @@ export class Engine {
     if (this.showcase) this.showcase = this.view.stage = null
   }
 
-  private beginMatch(): void {
-    const map = this.view.landscape?.map
-    if (!map) return
-    this.match = new Match(map, (grid) => new PathClient(grid), { sides: this.sides, difficulty: this.difficulty })
-    this.match.onScreen = this.isOnScreen
-    this.match.selection.onChange(this.announce)
-    this.match.onMessages = this.announce
-    this.commander.match = this.view.stage = this.match
-    this.music.play(this.match.sides[PLAYER]!.civ, true)
+  private createMatch(map: GameMap, options: Options): Match {
+    return new Match(map, (grid) => new PathClient(grid), options)
+  }
+
+  private beginMatch(map: GameMap, options: Options): void {
+    this.follow(this.createMatch(map, options))
+  }
+
+  /** Hace de una partida la que se está jugando. `card` es la ficha de la que viene, si se había guardado. */
+  private follow(match: Match, card?: Card): void {
+    match.onScreen = this.isOnScreen
+    match.selection.onChange(this.announce)
+    match.onMessages = this.announce
+    this.match = this.commander.match = this.view.stage = match
+    this.keeper.follow(match, card)
+    this.music.play(match.sides[PLAYER]!.civ, true)
     this.announce()
   }
 
   private endMatch(): void {
     if (!this.match) return
+    this.keeper.follow(null)
     this.commander.place(null)
     this.commander.aim(false)
     this.match.dispose()
@@ -241,11 +277,23 @@ export class Engine {
     this.announce()
   }
 
-  /** Empieza otra partida en el mismo mapa. */
+  /** Para el juego y suelta el teclado y el ratón mientras está abierto el menú de pausa. */
+  setHeld(held: boolean): void {
+    if (!this.match) return
+    this.match.held = held
+    this.camera.setEnabled(!held)
+    this.commander.setEnabled(!held)
+    this.announce()
+  }
+
+  /** Empieza otra partida en el mismo mapa, con los mismos bandos y la misma dificultad. */
   restart(): void {
-    if (this.mode !== 'jugar') return
+    const { match } = this
+    if (!match) return
+    const { sides, difficulty, simulation } = match
     this.endMatch()
-    this.beginMatch()
+    this.setMode('jugar')
+    this.beginMatch(simulation.map, { sides, difficulty })
     this.goToBase(false)
   }
 
@@ -294,7 +342,9 @@ export class Engine {
     this.clearStage()
     this.music.stop()
     document.removeEventListener('visibilitychange', this.onVisibility)
+    removeEventListener('pagehide', this.onLeave)
     this.observer.disconnect()
+    this.photographer.dispose()
     this.camera.dispose()
     this.commander.dispose()
     this.view.dispose()

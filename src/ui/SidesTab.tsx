@@ -11,6 +11,7 @@ import { AGES, BUILDING_TYPES } from '../sim/economy/rules.ts'
 import { UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
 import { Scale } from './fields.tsx'
 import { CivIcon, Sign, UnitIcon } from './icons.tsx'
+import { percentText } from './texts.ts'
 
 interface Props {
   choices: readonly Choice[]
@@ -120,7 +121,7 @@ export function CivCard({ civ, ...sound }: { civ: CivId } & Listening) {
         {ventajas.map((ventaja) => (
           <div key={ventaja.nombre}>
             <dt>{ventaja.nombre}</dt>
-            <dd>{ventaja.descripcion}</dd>
+            <dd>{percentText(ventaja.descripcion)}</dd>
           </div>
         ))}
       </dl>

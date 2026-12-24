@@ -3,7 +3,6 @@ import type { Economy } from '../economy/economy.ts'
 import { UNIT_COST, VILLAGER, type BuildingType } from '../economy/rules.ts'
 import type { Ground } from '../ground.ts'
 import type { GameMap } from '../map/types.ts'
-import type { Rng } from '../random.ts'
 import type { Sight } from '../sight.ts'
 import type { Command } from '../simulation.ts'
 import { UNIT_TYPES, type Units } from '../units.ts'
@@ -28,7 +27,6 @@ export interface Board {
 export interface Self {
   readonly player: number
   readonly level: Level
-  readonly rng: Rng
   /** Donde empezó. */
   readonly base: Point
   /** Hacia dónde queda el enemigo más cercano: ahí mira el ejército, y las casas van al otro lado. */

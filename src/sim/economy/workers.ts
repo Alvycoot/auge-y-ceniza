@@ -68,6 +68,13 @@ export class Workers {
     this.spots = new Int32Array(ground.size * ground.size)
   }
 
+  /** Al cargar una partida: los puestos reservados salen de lo que está haciendo cada uno. */
+  load(tick: number): void {
+    this.tick = tick
+    const { cell } = this.units.data.Job
+    for (const id of this.units.all) if (cell[id]! >= 0) this.spots[cell[id]!] = id + 1
+  }
+
   // --- Órdenes ---
 
   /** Manda a recoger un recurso. Quien no cabe junto a él se va al más cercano de la misma clase. Devuelve los que se quedan sin sitio. */

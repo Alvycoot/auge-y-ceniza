@@ -36,6 +36,8 @@ export class CameraControls {
     // Si la ventana pierde el foco no llega el aviso de soltar la tecla.
     window.addEventListener('blur', () => this.release(), { signal })
     document.addEventListener('pointerleave', () => (this.pointer = null), { signal })
+    // Hay páginas metidas dentro de otras a las que el aviso de arriba no les llega: si el ratón no pasa a otra cosa, es que ha salido.
+    window.addEventListener('pointerout', (e) => !e.relatedTarget && (this.pointer = null), { signal })
     window.addEventListener('pointermove', (e) => this.onPointerMove(e), { signal })
     canvas.addEventListener('wheel', (e) => this.onWheel(e), { signal, passive: false })
   }

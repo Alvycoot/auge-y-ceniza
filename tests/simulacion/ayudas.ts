@@ -106,4 +106,8 @@ export class SlowPaths implements PathSource {
     this.late.delete(id)
     return this.inner.take(id)
   }
+
+  peek(id: number): PathAnswer | null {
+    return (this.late.get(id) ?? 0) < 0 ? this.inner.peek(id) : null
+  }
 }

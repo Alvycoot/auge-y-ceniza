@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { version } from '../../package.json'
+import type { Engine } from '../app/engine.ts'
+import { canOpen, type Card } from '../app/saves.ts'
+import { FullscreenButton } from './FullscreenButton.tsx'
+import { SavesPanel, useCards } from './SavesPanel.tsx'
+import { SettingsPanel, type Preferences } from './SettingsPanel.tsx'
+import { mapText, progressText, whenText } from './texts.ts'
+
+/** Lo que se abre al lado del menú sin salir de él. */
+type Page = 'cargar' | 'ajustes'
+const TITLES: Record<Page, string> = { cargar: 'Partidas guardadas', ajustes: 'Ajustes' }
+
+interface Props {
+  engine: Engine
+  preferences: Preferences
+  /** Lo que haya fallado al abrir una partida guardada. */
+  error: string | null
+  onOpen(card: Card): void
+  onQuick(): void
+}
+
+/** El menú principal, sobre un pueblo de cada civilización. */
+export function MainMenu({ engine, preferences, error, onOpen, onQuick }: Props) {
+  const [page, setPage] = useState<Page | null>(null)
+  const cards = useCards(engine.saves)
+  const last = cards?.find(canOpen)
+  const toggle = (next: Page) => setPage(page === next ? null : next)
+  const list = useRef<HTMLElement>(null)
+  // Con las flechas se sube y se baja por el menú, y con Escape se cierra lo que se haya abierto al lado.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') return setPage(null)
+      const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
+      const focus = document.activeElement
+      // En un panel, las flechas son de sus controles.
+      if (!step || (focus && focus !== document.body && !list.current!.contains(focus))) return
+      const all = [...list.current!.querySelectorAll<HTMLElement>('button:not(:disabled)')]
+      const at = all.indexOf(focus as HTMLElement)
+      all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length]?.focus()
+      event.preventDefault()
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [])
+  // Si no se ha podido abrir la que se pedía, se enseña la lista con el motivo.
+  useEffect(() => {
+    if (error) setPage('cargar')
+  }, [error])
+  return (
+    <div className="menu">
+      <div className="indice" data-panel>
+        <h1>
+          Auge <span>y Ceniza</span>
+        </h1>
+        <nav aria-label="Menú principal" ref={list}>
+          {last && (
+            <Entry name="Continuar" onClick={() => onOpen(last)}>
+              {mapText(last.settings)}, {progressText(last)}. {whenText(last.date)}
+            </Entry>
+          )}
+          <Entry name="Partida rápida" onClick={onQuick}>
+            {last ? null : 'Elige el mapa, tu civilización, tus colores y la dificultad'}
+          </Entry>
+          <Entry name="Campaña" disabled>
+            Seis misiones. Llegan en la próxima versión
+          </Entry>
+          <Entry name="Cargar partida" open={page === 'cargar'} onClick={() => toggle('cargar')} />
+          <Entry name="Ajustes" open={page === 'ajustes'} onClick={() => toggle('ajustes')} />
+        </nav>
+        <footer>
+          <span>Versión {version}</span>
+          <a href={`${import.meta.env.BASE_URL}licencias.txt`} target="_blank" rel="noreferrer">
+            Créditos
+          </a>
+          <FullscreenButton keys={preferences.keys} />
+        </footer>
+      </div>
+      {page && (
+        <section className="panel hoja" data-panel aria-label={TITLES[page]}>
+          <h2>{TITLES[page]}</h2>
+          {page === 'cargar' ? <SavesPanel saves={engine.saves} error={error} onOpen={onOpen} /> : <SettingsPanel {...preferences} />}
+        </section>
+      )}
+    </div>
+  )
+}
+
+function Entry({ name, open, disabled, onClick, children }: { name: string; open?: boolean; disabled?: boolean; onClick?(): void; children?: ReactNode }) {
+  return (
+    <button type="button" aria-expanded={open} disabled={disabled} onClick={onClick}>
+      {name}
+      {children && <small>{children}</small>}
+    </button>
+  )
+}

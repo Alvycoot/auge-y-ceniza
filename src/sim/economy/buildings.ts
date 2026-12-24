@@ -80,6 +80,19 @@ export class Buildings {
     this.version++
   }
 
+  save(): { last: number; list: Building[] } {
+    return structuredClone({ last: this.last, list: [...this.all] })
+  }
+
+  load({ last, list }: ReturnType<Buildings['save']>): void {
+    this.last = last
+    for (const building of structuredClone(list)) {
+      this.list.set(building.id, building)
+      for (const cell of this.cells(building)) this.owner[cell] = building.id
+    }
+    this.version++
+  }
+
   get(id: number): Building | undefined {
     return this.list.get(id)
   }

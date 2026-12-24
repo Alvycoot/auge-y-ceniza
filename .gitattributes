@@ -2,3 +2,4 @@
 * text=auto eol=lf
 *.webp binary
 *.glb binary
+*.bin binary

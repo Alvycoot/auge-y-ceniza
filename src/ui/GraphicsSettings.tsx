@@ -7,12 +7,11 @@ const SWITCHES: [key: 'oclusion' | 'relieve' | 'suavizado', label: string, help:
   ['suavizado', 'Bordes suavizados', 'Quita el diente de sierra'],
 ]
 
-export function GraphicsPanel({ quality, onChange }: { quality: Quality; onChange(quality: Quality): void }) {
+export function GraphicsSettings({ quality, onChange }: { quality: Quality; onChange(quality: Quality): void }) {
   const level = levelOf(quality)
   const set = (change: Partial<Quality>) => onChange({ ...quality, ...change })
   return (
-    <section className="panel lateral" data-panel aria-label="Gráficos">
-      <h2>Gráficos</h2>
+    <>
       <fieldset className="opciones">
         <legend>Calidad{level ? '' : ' (a tu gusto)'}</legend>
         <div>
@@ -61,6 +60,6 @@ export function GraphicsPanel({ quality, onChange }: { quality: Quality; onChang
           </span>
         </label>
       ))}
-    </section>
+    </>
   )
 }

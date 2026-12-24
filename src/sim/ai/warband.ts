@@ -78,12 +78,21 @@ export class Warband {
   private stop = -1
   private rested = 0
 
-  constructor(board: Board, self: Self) {
+  /** `haste` adelanta o retrasa el primer ataque: dos rivales iguales no atacan a la vez. */
+  constructor(board: Board, self: Self, haste: number) {
     this.board = board
     this.self = self
-    // Dos rivales iguales no atacan a la vez.
-    this.next = Math.round(self.level.ataque.minuto * self.rng.range(0.93, 1.1) * MINUTE)
+    this.next = Math.round(self.level.ataque.minuto * haste * MINUTE)
     this.since = this.next * 0.45
+  }
+
+  save() {
+    const { force, late, phase, waves, since, next, victim, goal, alarm, reply, shunned, searched, seen, muster, led, scout, stop, rested } = this
+    return structuredClone({ force, late, phase, waves, since, next, victim, goal, alarm, reply, shunned, searched, seen, muster, led, scout, stop, rested })
+  }
+
+  load(saved: ReturnType<Warband['save']>): void {
+    Object.assign(this, structuredClone(saved))
   }
 
   /** Lo que calcula que tiene el rival. */

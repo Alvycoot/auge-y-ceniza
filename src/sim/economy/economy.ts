@@ -30,6 +30,13 @@ export type EconomyCommand =
 /** Por qué no se puede pedir algo. */
 export type Refusal = 'edad' | 'recursos' | 'cola' | 'ya'
 
+/** Las ventajas de cada bando no se guardan: salen de su civilización. */
+export interface SavedEconomy {
+  players: Omit<Player, 'traits'>[]
+  buildings: ReturnType<Buildings['save']>
+  nodes: ReturnType<Nodes['save']>
+}
+
 /** Casillas al sur de un edificio adonde van las unidades nuevas si no se ha marcado otro destino. */
 const DOOR = 1.7
 
@@ -364,6 +371,25 @@ export class Economy {
   private split(ids: readonly number[]): { villagers: number[]; others: number[] } {
     const { type } = this.units.data.Unit
     return { villagers: ids.filter((id) => type[id] === VILLAGER), others: ids.filter((id) => type[id] !== VILLAGER) }
+  }
+
+  // --- Guardar ---
+
+  save(): SavedEconomy {
+    return { players: this.players.map(({ traits: _traits, ...rest }) => structuredClone(rest)), buildings: this.buildings.save(), nodes: this.nodes.save() }
+  }
+
+  /** Solo vale recién creada, con las unidades ya cargadas. */
+  load({ players, buildings, nodes }: SavedEconomy, tick: number): void {
+    for (const [player, saved] of players.entries()) Object.assign(this.players[player]!, structuredClone(saved))
+    this.nodes.load(nodes)
+    this.buildings.load(buildings)
+    // Se abre lo que dejaron libre las talas y se cierra lo que ocupan los edificios.
+    const opened = nodes.gone.map((node) => this.nodes.cellOf(node))
+    const closed = [...this.buildings.all].filter(({ solid, type }) => solid && !isWalkable(type)).flatMap((building) => this.buildings.cells(building))
+    if (opened.length) this.ground.change(opened, 0)
+    if (closed.length) this.ground.change(closed, BUILT)
+    this.workers.load(tick)
   }
 
   /** Números que resumen el estado, para comparar dos partidas. */

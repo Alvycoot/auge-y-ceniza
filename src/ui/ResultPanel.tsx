@@ -1,39 +1,58 @@
-import { useState } from 'react'
+import dificultades from '../data/dificultades.json'
 import type { Match } from '../app/match.ts'
 import { sideName } from '../app/sides.ts'
 import { CIVS } from '../sim/civs.ts'
+import type { Tally } from '../sim/economy/treasury.ts'
 import { Blazon } from './Blazon.tsx'
+import { HistoryChart } from './HistoryChart.tsx'
+import { mapText, timeText } from './texts.ts'
 
 const number = new Intl.NumberFormat('es-ES')
 
-/** «24 minutos y 5 segundos». */
-function timeText(seconds: number): string {
-  const [m, s] = [Math.floor(seconds / 60), seconds % 60]
-  const part = (count: number, one: string) => (count === 1 ? `1 ${one}` : `${count} ${one}s`)
-  return [m ? part(m, 'minuto') : '', s || !m ? part(s, 'segundo') : ''].filter(Boolean).join(' y ')
+/** Las cuentas que se comparan. En las bajas sufridas, lo mejor es tener pocas. */
+const COLUMNS: [key: keyof Tally, name: string, best: 'max' | 'min'][] = [
+  ['trained', 'Entrenadas', 'max'],
+  ['killed', 'Bajas causadas', 'max'],
+  ['lost', 'Bajas sufridas', 'min'],
+  ['built', 'Edificios', 'max'],
+  ['razed', 'Derribados', 'max'],
+  ['gathered', 'Recursos', 'max'],
+]
+
+interface Props {
+  match: Match
+  onRestart(): void
+  onPrepare(): void
+  onMenu(): void
+  /** Cerrar esto y quedarse mirando el mapa. */
+  onLook(): void
 }
 
 /** Cómo ha acabado la partida, con las cuentas de cada bando. */
-export function ResultPanel({ match, onRestart, onBack }: { match: Match; onRestart(): void; onBack(): void }) {
-  const [closed, setClosed] = useState(false)
-  const { outcome, seconds, report, sides } = match
-  if (!outcome || closed) return null
+export function ResultPanel({ match, onRestart, onPrepare, onMenu, onLook }: Props) {
+  const { outcome, seconds, report, sides, difficulty } = match
+  if (!outcome) return null
   const won = outcome === 'gana'
   return (
     <div className="telon">
       <section className="panel resultado" data-panel data-resultado={outcome} role="dialog" aria-labelledby="resultado">
-        <h1 id="resultado">{won ? 'Victoria' : 'Derrota'}</h1>
-        <p>{won ? `No queda ningún rival en pie. Lo has conseguido en ${timeText(seconds)}.` : `Te has quedado sin centro urbano a los ${timeText(seconds)}.`}</p>
+        <header>
+          <h1 id="resultado">{won ? 'Victoria' : 'Derrota'}</h1>
+          <p>{won ? `No queda ningún rival en pie. Lo has conseguido en ${timeText(seconds)}.` : `Te has quedado sin centro urbano a los ${timeText(seconds)}.`}</p>
+          <p className="nota">
+            {mapText(match.simulation.map.settings)}
+            {difficulty && `, dificultad ${dificultades[difficulty].nombre.toLowerCase()}`}
+          </p>
+        </header>
         <table>
           <thead>
             <tr>
               <td />
-              <th scope="col">Entrenadas</th>
-              <th scope="col">Bajas causadas</th>
-              <th scope="col">Bajas sufridas</th>
-              <th scope="col">Edificios</th>
-              <th scope="col">Derribados</th>
-              <th scope="col">Recursos</th>
+              {COLUMNS.map(([key, name]) => (
+                <th key={key} scope="col">
+                  {name}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -43,27 +62,28 @@ export function ResultPanel({ match, onRestart, onBack }: { match: Match; onRest
                   <Blazon side={sides[player]!} />
                   {sideName(player, sides.length)} <small>{CIVS[sides[player]!.civ].nombre}</small>
                 </th>
-                {[tally.trained, tally.killed, tally.lost, tally.built, tally.razed, tally.gathered].map((value, k) => (
-                  <td key={k}>{number.format(value)}</td>
+                {COLUMNS.map(([key, , best]) => (
+                  <td key={key} data-mejor={tally[key] === Math[best](...report.map((other) => other.tally[key])) || undefined}>
+                    {number.format(tally[key])}
+                  </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
+        {/* De una partida muy corta no hay nada que contar. */}
+        {match.history.army.length > 3 && <HistoryChart match={match} />}
         <div className="ordenes">
           <button type="button" className="principal" onClick={onRestart}>
             Otra partida en este mapa
           </button>
-          <button type="button" onClick={onBack}>
+          <button type="button" onClick={onPrepare}>
             Preparar otra
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              match.reveal()
-              setClosed(true)
-            }}
-          >
+          <button type="button" onClick={onMenu}>
+            Menú principal
+          </button>
+          <button type="button" onClick={onLook}>
             Seguir mirando
           </button>
         </div>

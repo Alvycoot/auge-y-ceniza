@@ -63,6 +63,8 @@ export class Commander {
   onHint: (hint: Hint | null) => void = () => {}
   /** Pide parar o seguir la partida. */
   onPause: () => void = () => {}
+  /** Pide abrir el menú de pausa. */
+  onMenu: () => void = () => {}
   /** El edificio que se está colocando. */
   placing: BuildingType | null = null
   /** ¿El siguiente clic dice hacia dónde avanzar atacando? */
@@ -380,7 +382,7 @@ export class Commander {
     else if (action === 'atacar') this.aim(!this.aiming)
     else if (action === 'pausa') this.onPause()
     else if (action === 'alarma') this.goToAlarm()
-    else if (action === 'soltar') this.release(match)
+    else if (action === 'soltar') this.release(match, event.repeat)
     else if (action === 'ejercito') match.selection.set(match.army)
     else if (action === 'centrar') this.centerOnChosen(match)
     else if (action === 'base') this.goToBase()
@@ -403,11 +405,13 @@ export class Commander {
     else this.place(type)
   }
 
-  /** Primero se deja lo que se estuviera colocando o señalando y luego lo elegido. */
-  private release(match: Match): void {
+  /** Primero se deja lo que se estuviera colocando o señalando y luego lo elegido. Si no hay nada que dejar, se abre el menú. */
+  private release(match: Match, repeat: boolean): void {
     if (this.placing) this.place(null)
     else if (this.aiming) this.aim(false)
-    else match.selection.set([])
+    else if (match.selected.length > 0 || match.chosen) match.selection.set([])
+    // Con la tecla mantenida se abriría y se cerraría sin parar.
+    else if (!repeat) this.onMenu()
   }
 
   /** Elige al siguiente aldeano parado y va a él. */

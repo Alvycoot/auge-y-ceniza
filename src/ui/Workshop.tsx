@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import dificultades from '../data/dificultades.json'
 import type { Engine, Mode } from '../app/engine.ts'
 import type { GeneratedMap } from '../app/map-client.ts'
@@ -6,12 +6,13 @@ import type { Sound } from '../app/music.ts'
 import { PLAYER, type Choice, type Side } from '../app/sides.ts'
 import { DIFFICULTIES, type Difficulty } from '../sim/ai/levels.ts'
 import type { MapSettings } from '../sim/map/types.ts'
-import { Options } from './fields.tsx'
+import { Options, Tabs } from './fields.tsx'
+import { Sign } from './icons.tsx'
 import { MapControls, MapReport } from './MapTab.tsx'
 import { CivCard, SidesControls } from './SidesTab.tsx'
 
 /** Lo que se puede preparar antes de empezar. */
-export type Tab = Exclude<Mode, 'jugar'>
+export type Tab = Extract<Mode, 'mapa' | 'bandos'>
 const TABS: readonly [Tab, string][] = [['mapa', 'El mapa'], ['bandos', 'Los bandos']]
 
 interface Props {
@@ -32,9 +33,11 @@ interface Props {
   onDifficulty(difficulty: Difficulty): void
   onSound(sound: Sound): void
   onEnter(): void
+  onMenu(): void
 }
 
-export function Workshop({ engine, tab, settings, result, error, busy, difficulty, choices, sides, sound, onTab, onChoices, onChange, onDifficulty, onSound, onEnter }: Props) {
+/** La partida rápida: el mapa, los bandos y la dificultad. */
+export function Workshop({ engine, tab, settings, result, error, busy, difficulty, choices, sides, sound, onTab, onChoices, onChange, onDifficulty, onSound, onEnter, onMenu }: Props) {
   const left = useRef<HTMLElement>(null)
   const right = useRef<HTMLElement>(null)
   const [focus, setFocus] = useState(PLAYER)
@@ -62,13 +65,12 @@ export function Workshop({ engine, tab, settings, result, error, busy, difficult
     <div className="taller">
       <section className="panel ajustes" data-panel ref={left} aria-label="Preparar la partida">
         <header>
-          <p className="juego">Auge y Ceniza</p>
-          <a href={`${import.meta.env.BASE_URL}licencias.txt`} target="_blank" rel="noreferrer">
-            Créditos
-          </a>
-          <h1>Nueva partida</h1>
+          <button type="button" className="icono" title="Volver al menú" aria-label="Volver al menú" onClick={onMenu}>
+            <Sign name="volver" />
+          </button>
+          <h1>Partida rápida</h1>
         </header>
-        <Tabs value={tab} onChange={onTab} />
+        <Tabs label="Qué preparar" value={tab} options={TABS} onChange={onTab} />
         <div className="pagina" role="tabpanel" aria-labelledby={`pestana-${tab}`}>
           {tab === 'mapa' ? <MapControls settings={settings} onChange={onChange} /> : side && <SidesControls choices={choices} sides={sides} focus={chosen} onFocus={setFocus} onChoices={onChoices} />}
         </div>
@@ -95,26 +97,6 @@ export function Workshop({ engine, tab, settings, result, error, busy, difficult
           side && <CivCard civ={side.civ} music={engine.music} sound={sound} onSound={onSound} />
         )}
       </aside>
-    </div>
-  )
-}
-
-function Tabs({ value, onChange }: { value: Tab; onChange(tab: Tab): void }) {
-  // Con las flechas se pasa de una a otra, como en cualquier lista de pestañas.
-  const move = (event: KeyboardEvent<HTMLElement>) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
-    if (!step) return
-    const next = TABS[(TABS.findIndex(([id]) => id === value) + step + TABS.length) % TABS.length]![0]
-    onChange(next)
-    document.getElementById(`pestana-${next}`)?.focus()
-  }
-  return (
-    <div className="pestanas" role="tablist" aria-label="Qué preparar" onKeyDown={move}>
-      {TABS.map(([id, label]) => (
-        <button key={id} id={`pestana-${id}`} type="button" role="tab" aria-selected={id === value} tabIndex={id === value ? 0 : -1} onClick={() => onChange(id)}>
-          {label}
-        </button>
-      ))}
     </div>
   )
 }

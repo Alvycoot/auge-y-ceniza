@@ -10,7 +10,7 @@ import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
 import type { PathSource } from '../sim/paths/service.ts'
 import type { WalkGrid } from '../sim/paths/walk-grid.ts'
-import { Simulation, TICKS } from '../sim/simulation.ts'
+import { Simulation, TICKS, type SavedSimulation } from '../sim/simulation.ts'
 import { Task, UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
 import { Lookout } from './lookout.ts'
 import { ALARM_TEXT, eventText, listOf, refusalText, SITE_TEXT, type Message } from './messages.ts'
@@ -31,8 +31,10 @@ const ALARM_REACH = 14
 const ALARM_REST = 10
 /** Segundos de partida sin repetir el mismo aviso de ataque: en una batalla larga cansaría. */
 const HUSH = { tropa: 30, aldeano: 15, edificio: 15 }
-/** Segundos de partida a partir de los que se pregunta antes de dejarla. */
-const STAKE = 60
+/** Segundos de partida a partir de los que merece la pena guardarla, y preguntar antes de cerrar la pestaña. */
+const STAKE = 30
+/** Cada cuántos segundos de partida se apunta cómo va cada bando, para la gráfica del final. */
+export const RECORD = 10
 /** Lo rápido que puede ir el tiempo. */
 export const SPEEDS: readonly number[] = START.velocidades
 
@@ -57,6 +59,26 @@ export interface Options {
   difficulty?: Difficulty
   /** Se empieza con un ejército de tantos en vez de con unos aldeanos: es para medir. */
   army?: number
+  /** Sigue una partida guardada en vez de empezar otra. */
+  saved?: SavedMatch
+}
+
+/** Cómo le ha ido a cada bando: un apunte cada `RECORD` segundos, con un número por bando. */
+export interface History {
+  /** Tropas en pie, sin los aldeanos. */
+  army: readonly number[][]
+  /** Recursos recogidos hasta entonces. */
+  gathered: readonly number[][]
+}
+
+/** Lo que hace falta para seguir una partida, además de su mapa, sus bandos y su dificultad. */
+export interface SavedMatch {
+  simulation: SavedSimulation
+  speed: number
+  groups: (readonly number[])[]
+  /** Los recursos que ha visto agotarse quien juega. */
+  gone: number[]
+  history: History
 }
 
 /** Reparte un número de tropas según el peso de cada tipo; lo que sobra va al primero. */
@@ -76,6 +98,7 @@ export class Match implements Stage {
   readonly selection = new Selection()
   readonly player = PLAYER
   readonly sides: readonly Side[]
+  readonly difficulty: Difficulty | undefined
   readonly stepsPerSecond = TICKS
   between = 0
   speed = 1
@@ -83,10 +106,13 @@ export class Match implements Stage {
   ghost: Stage['ghost'] = null
   hover: Stage['hover'] = null
   paused = false
+  /** Con el menú de pausa abierto también se para el tiempo, pero al cerrarlo queda como estuviera. */
+  held = false
   /** Cómo le ha ido a quien juega, o `null` si sigue en la partida. */
   outcome: 'gana' | 'pierde' | null = null
   /** Las cuentas de cada bando al acabar, y el paso en el que fue. */
   report: readonly { player: number; tally: Tally }[] = []
+  history: History = { army: [], gathered: [] }
   private ended = 0
   /** Hasta qué paso no se vuelve a dar cada aviso de ataque. */
   private readonly hushed = { tropa: 0, aldeano: 0, edificio: 0 }
@@ -107,14 +133,25 @@ export class Match implements Stage {
   private lastIdle = -1
   private readonly paths: Source
 
-  constructor(map: GameMap, paths: (grid: WalkGrid) => Source, { sides, difficulty, army }: Options) {
+  constructor(map: GameMap, paths: (grid: WalkGrid) => Source, { sides, difficulty, army, saved }: Options) {
     this.sides = sides
+    this.difficulty = difficulty
     let source!: Source
     const rivals = difficulty ? Object.fromEntries(map.bases.filter(({ jugador }) => jugador !== PLAYER).map(({ jugador }) => [jugador, difficulty])) : {}
     this.simulation = new Simulation(map, (grid) => (source = paths(grid)), { fog: true, rivals, civs: sides.map(({ civ }) => civ) })
     this.lookout = new Lookout(this.simulation, PLAYER)
     this.paths = source
-    // Todos empiezan igual: un centro urbano y unos aldeanos.
+    try {
+      if (saved) this.resume(saved)
+      else this.begin(map, army)
+    } catch (error) {
+      this.dispose()
+      throw error
+    }
+  }
+
+  /** Todos empiezan igual: un centro urbano y unos aldeanos. */
+  private begin(map: GameMap, army?: number): void {
     for (const { jugador, x, y } of map.bases) {
       this.simulation.found('centro', jugador, x, y)
       if (jugador === PLAYER && army !== undefined) this.simulation.spawn(jugador, composeArmy(army, tropas.ejercito), x + 0.5, y + 7)
@@ -122,9 +159,31 @@ export class Match implements Stage {
     }
     this.simulation.begin()
     this.lookout.update()
-    if (!difficulty) return
+    this.record()
+    if (!this.difficulty) return
     const goal = map.bases.length > 2 ? 'Derriba los centros urbanos de tus rivales' : 'Derriba el centro urbano de tu rival'
     this.messages = [{ id: 0, text: `${goal} y protege el tuyo`, tone: 'bien', left: WELCOME_TIME }]
+  }
+
+  // --- Guardar ---
+
+  /** ¿Se puede guardar ya sin que cambie nada de lo que vendrá? */
+  get settled(): boolean {
+    return this.simulation.settled
+  }
+
+  save(): SavedMatch {
+    return { simulation: this.simulation.save(), speed: this.speed, groups: this.selection.saved, gone: [...this.gone], history: this.history }
+  }
+
+  /** Sigue donde se dejó. Empieza en pausa: da tiempo a recordar qué se estaba haciendo. */
+  private resume({ simulation, speed, groups, gone, history }: SavedMatch): void {
+    this.simulation.load(simulation)
+    this.lookout.restore(gone)
+    this.selection.restore(groups)
+    this.history = history
+    if (SPEEDS.includes(speed)) this.speed = speed
+    this.paused = true
   }
 
   // --- Qué hay ---
@@ -164,7 +223,7 @@ export class Match implements Stage {
 
   /** Veces que va el tiempo más rápido de lo normal; en pausa, ninguna. */
   get pace(): number {
-    return this.paused ? 0 : this.speed
+    return this.paused || this.held ? 0 : this.speed
   }
 
   /** Segundos de partida. */
@@ -309,7 +368,7 @@ export class Match implements Stage {
 
   // --- Órdenes ---
 
-  /** ¿Se perdería algo que merezca la pena si se dejara ahora? */
+  /** ¿Se perdería algo que merezca la pena si se cerrara ahora? */
   get atStake(): boolean {
     return this.outcome === null && this.seconds > STAKE
   }
@@ -500,6 +559,7 @@ export class Match implements Stage {
       this.debt--
       this.markPosts()
       this.tell()
+      if (this.tick % (RECORD * TICKS) === 0 && !this.outcome) this.record()
       news.push(...this.simulation.events.filter((event) => this.lookout.notices(event)))
     }
     if (news.length > 0) this.news = news
@@ -537,10 +597,21 @@ export class Match implements Stage {
     if (this.selection.building && !this.chosen) this.selection.set([])
   }
 
+  /** Apunta cómo va cada bando. */
+  private record(): void {
+    const { players } = this.economy
+    const army = players.map(() => 0)
+    const { player, type } = this.units.data.Unit
+    for (const id of this.units.all) if (type[id] !== VILLAGER) army[player[id]!]!++
+    // Se hace una lista nueva cada vez: la de antes puede estar guardándose.
+    this.history = { army: [...this.history.army, army], gathered: [...this.history.gathered, players.map(({ tally }) => tally.gathered)] }
+  }
+
   private finish(outcome: 'gana' | 'pierde'): void {
     if (this.outcome) return
     this.outcome = outcome
     this.ended = this.tick
+    this.record()
     this.report = this.economy.players.flatMap(({ seated, tally }, player) => (seated ? [{ player, tally: { ...tally } }] : []))
     this.messages = []
     this.onMessages()

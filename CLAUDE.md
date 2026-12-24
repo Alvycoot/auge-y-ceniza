@@ -1,6 +1,6 @@
 # Auge y Ceniza: guía de trabajo
 
-Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases están en `docs/DISENO.md`. **Hechas: fases 1 a 5.** Al acabar una fase se publica, se explica en español sencillo qué probar y se espera respuesta antes de seguir.
+Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases están en `docs/DISENO.md`. **Hechas: fases 1 a 6.** Al acabar una fase se publica, se explica en español sencillo qué probar y se espera respuesta antes de seguir.
 
 ## Órdenes
 
@@ -26,10 +26,10 @@ Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bu
 
 Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 
-- `src/ui`: pantallas en React. Hablan con el juego a través de `Engine`.
-- `src/app`: bucle, partida en curso (`match.ts`), selección, órdenes, teclas, ajustes guardados y medición. `sides.ts` reparte civilizaciones y colores, `showcase.ts` es el pueblo de muestra y `music.ts`, la música.
+- `src/ui`: pantallas en React. Hablan con el juego a través de `Engine`. `App.tsx` decide cuál toca y `texts.ts` escribe horas, fechas y resúmenes.
+- `src/app`: bucle, partida en curso (`match.ts`), selección, órdenes, teclas, ajustes guardados y medición. `sides.ts` reparte civilizaciones y colores, `showcase.ts` es el pueblo de muestra, `scene.ts` el fondo del menú, `saves.ts` las partidas guardadas y `music.ts`, la música.
 - `src/render`: Three.js. No decide nada del juego. Las unidades, en `units/`; los edificios, en `buildings/`.
-- `src/worker`: hilos aparte, para mapas y rutas.
+- `src/worker`: hilos aparte, para mapas, rutas y fotos de las partidas.
 - `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `paths/`, los caminos; `economy/`, recursos, edificios, aldeanos y colas; `combat/`, armas y pelea; `civs.ts`, las ventajas de cada civilización; `sight.ts`, la niebla de guerra; `ai/`, el rival automático.
 - `src/data`: JSON con civilizaciones, unidades, tropas, edificios, edades, dificultades, mapas, recursos, colores, cámara, teclas y calidad.
 - `tools`: lo que fabrica los recursos del juego y lo que juega solo para equilibrarlo. `units/` y `buildings/` modelan; `music/` compone.
@@ -48,6 +48,21 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Consulta la documentación actual de cada librería antes de usarla.
 - Textos y comentarios en español sencillo; identificadores en inglés, salvo las claves de los JSON.
 - El repositorio es público: ni nombres, ni correos, ni rutas personales.
+
+## Pantallas
+
+- Para pasar de una pantalla a otra se usa `travel`, en `App.tsx`: baja el telón, hace el cambio y lo sube. Cambiar de mapa sin él se ve a tirones.
+- `engine.show` pone un mapa con su modo (`menu`, `mapa`, `bandos` o `jugar`) y `engine.resume` abre una partida guardada.
+- Hay dos formas de parar el tiempo: `paused`, la de quien juega, que deja mirar y dar órdenes, y `held`, la del menú de pausa, que no deja nada. No las mezcles: al cerrar el menú tiene que quedar como estaba.
+- El menú de pausa es un `<dialog>` y va fuera de `.partida`, para que lo de detrás no reciba teclas ni clics.
+
+## Partidas guardadas
+
+- Se guarda el estado entero, no las órdenes. Cada parte guarda y recupera lo suyo con `save` y `load`: si le añades algo que influya en lo que viene después, ponlo también ahí. `guardado.test.ts` compara paso a paso una partida recuperada con otra que no se paró, y falla si falta algo.
+- Lo que se guarda tiene que poder copiarlo `structuredClone`: nada de funciones ni objetos con ellas detrás.
+- `tests/juego/partida-guardada.bin` es una partida de una versión publicada. Si `compatibilidad.test.ts` deja de abrirla, a quien juega le pasará lo mismo: rellena lo que falte al cargar o, si no hay manera, sube `FORMAT` en `saves.ts`, borra ese archivo y pasa la prueba, que crea otro.
+- Cambiar los mapas que da cada semilla también invalida las partidas de esos mapas: se comprueba con la huella.
+- La foto solo sale si se pide justo después de dibujar. Encogerla en el hilo de la página da un tirón.
 
 ## Movimiento de grupos
 

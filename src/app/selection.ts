@@ -69,6 +69,17 @@ export class Selection {
     return true
   }
 
+  /** Todos los grupos, del 1 al 9, para guardarlos con la partida. */
+  get saved(): (readonly number[])[] {
+    return [...this.groups]
+  }
+
+  /** Recupera los grupos de una partida guardada. */
+  restore(groups: readonly (readonly number[])[]): void {
+    for (const k of this.groups.keys()) this.groups[k] = [...(groups[k] ?? [])]
+    this.changed()
+  }
+
   /** Olvida a las que han caído. Sus números los puede llevar enseguida otra unidad. */
   drop(gone: ReadonlySet<number>): void {
     this.prune((id) => !gone.has(id))

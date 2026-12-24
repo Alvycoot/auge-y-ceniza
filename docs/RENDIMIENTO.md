@@ -10,6 +10,39 @@ Abre el juego con `?medir` al final de la dirección, cierra lo demás que use l
 
 Para comparar dos versiones hay que medirlas una detrás de otra: con el equipo ocupado, los resultados pueden bajar a la mitad.
 
+## Fase 6: menús y partidas guardadas (24 de diciembre de 2026)
+
+Se añaden el menú principal con su escena 3D, la pausa, las pantallas de final y las partidas guardadas.
+
+Otra vez la ventana no estaba en primer plano y todo fue más o menos a la mitad de velocidad, también la fase 5. Las dos versiones se midieron por turnos, dos veces cada una.
+
+**Antes y después, en un bosque mediano con calidad media y 500 unidades elegidas:**
+
+| Versión | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Fase 5 | 275 y 267 | 269 y 259 | 266 y 273 |
+| **Fase 6** | **259 y 270** | **247 y 265** | **262 y 269** |
+| Fase 5, batalla de 250 contra 250 | 210 y 220 | 204 y 199 | 193 y 204 |
+| **Fase 6, batalla de 250 contra 250** | **213 y 214** | **204 y 201** | **194 y 196** |
+| Fase 5, con una base entera | 217 y 204 | 199 y 198 | 215 y 206 |
+| **Fase 6, con una base entera** | **205 y 216** | **196 y 193** | **201 y 209** |
+
+Entre las dos no hay una diferencia que se pueda medir, y hasta en estas condiciones se queda por encima del listón.
+
+**Imágenes por segundo en cada calidad:**
+
+| Calidad | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Baja | 521 y 482 | 472 y 470 | 526 y 505 |
+| **Media** | **259 y 270** | **247 y 265** | **262 y 269** |
+| Alta | 235 y 234 | 219 y 232 | 234 y 227 |
+
+**El menú.** La escena de fondo, con tres pueblos, va al tope de la pantalla del equipo de medida: 240 imágenes por segundo.
+
+**La simulación.** Tres partidas de veinte minutos entre rivales automáticos acaban exactamente igual que con la fase 5 y cada paso cuesta lo mismo, unos 0,24 ms de media.
+
+**Guardar.** En un mapa grande con cuatro bandos y 189 habitantes, guardar la partida ocupa el hilo del juego unos 3 ms. Al principio eran 28: casi todo se iba en encoger y comprimir la foto, que ahora se hace en un hilo aparte. En veinte guardados seguidos, la imagen más lenta tardó 21 ms. Una partida ocupa entre 0,1 y 2,2 MB y se abre en menos de 50 ms, sin contar el mapa.
+
 ## Fase 5: civilizaciones y colores (24 de diciembre de 2026)
 
 Se añaden la ropa y los edificios de tres civilizaciones, dos colores por bando, tres unidades nuevas y la música.

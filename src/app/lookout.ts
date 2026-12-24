@@ -28,6 +28,15 @@ export class Lookout {
     this.everything = !simulation.sight.fog
   }
 
+  /** Al recuperar una partida: `gone` son los recursos que ya había visto agotarse. */
+  restore(gone: readonly number[]): void {
+    const known = new Set(gone)
+    this.gone.push(...gone)
+    this.unseen = this.simulation.economy.nodes.gone.filter((node) => !known.has(node))
+    this.counted = this.simulation.economy.nodes.gone.length
+    this.update()
+  }
+
   /** Levanta la niebla: al acabar la partida se puede ver todo. */
   open(): void {
     this.everything = true

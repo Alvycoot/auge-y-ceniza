@@ -1,4 +1,4 @@
-import { addComponent, addComponents, addEntity, createWorld, entityExists, hasComponent, query, removeComponent, removeEntity } from 'bitecs'
+import { addComponent, addComponents, addEntity, createEntityIndex, createWorld, entityExists, hasComponent, query, removeComponent, removeEntity } from 'bitecs'
 import unidades from '../data/unidades.json' with { type: 'json' }
 import type { Armour, TargetClass, Weapon } from './combat/weapons.ts'
 
@@ -54,6 +54,7 @@ export const Stance = {
 /** Tope de unidades vivas a la vez, entre todos los bandos. */
 export const MAX_UNITS = 4096
 
+type Numbers = Uint8Array | Uint16Array | Uint32Array | Int32Array | Float32Array
 const floats = () => new Float32Array(MAX_UNITS)
 
 /** Los datos de cada unidad, en listas paralelas: el número de la unidad es la posición en todas. */
@@ -176,12 +177,32 @@ const createComponents = () => ({
   },
 })
 
+/** Las unidades, tal como se guardan para seguir otro día. */
+export interface SavedUnits {
+  /** Los números de las que hay, de menor a mayor. */
+  ids: number[]
+  /** Los números libres, en el orden en que se volverán a repartir. */
+  free: number[]
+  /** Las que van de camino. */
+  moving: number[]
+  /** Los mismos datos que `Units.data`, solo de las que hay y en el orden de `ids`. */
+  data: Record<string, Record<string, ArrayLike<number>>>
+}
+
 /** Las unidades de una partida. */
 export class Units {
   readonly data = createComponents()
-  private readonly world = createWorld()
+  /** De aquí saca bitECS los números: guardándolo, la siguiente en nacer lleva el que le habría tocado. */
+  private readonly numbers = createEntityIndex()
+  private readonly world = createWorld(this.numbers)
   private list: number[] = []
   private stale = false
+
+  /** Le pone todos los datos menos `Moving`, que solo lo llevan las que andan. */
+  private equip(id: number): void {
+    const { Unit, Position, Heading, Speed, Previous, Post, Job, Health, Fight } = this.data
+    addComponents(this.world, id, Unit, Position, Heading, Speed, Previous, Post, Job, Health, Fight)
+  }
 
   add(type: UnitType, player: number, x: number, y: number, faceX = 0, faceY = 1): number {
     const { Unit, Position, Heading, Speed, Previous, Post, Job, Health, Fight } = this.data
@@ -190,7 +211,7 @@ export class Units {
       removeEntity(this.world, id)
       throw new Error(`No caben más de ${MAX_UNITS - 1} unidades`)
     }
-    addComponents(this.world, id, Unit, Position, Heading, Speed, Previous, Post, Job, Health, Fight)
+    this.equip(id)
     Unit.type[id] = UNIT_TYPES.indexOf(type)
     Unit.player[id] = player
     Unit.radius[id] = unidades[type].radio
@@ -249,6 +270,34 @@ export class Units {
 
   stopMoving(id: number): void {
     removeComponent(this.world, id, this.data.Moving)
+  }
+
+  save(): SavedUnits {
+    const ids = [...this.all]
+    const { dense, aliveCount } = this.numbers
+    const pick = (list: Numbers) => {
+      const kept = list.slice(0, ids.length)
+      for (const [k, id] of ids.entries()) kept[k] = list[id]!
+      return kept
+    }
+    const pickAll = (part: Record<string, Numbers>) => Object.fromEntries(Object.entries(part).map(([name, list]) => [name, pick(list)]))
+    return { ids, free: dense.slice(aliveCount), moving: ids.filter((id) => this.isMoving(id)), data: Object.fromEntries(Object.entries(this.data).map(([name, part]) => [name, pickAll(part)])) }
+  }
+
+  /** Solo vale recién creada, sin ninguna unidad todavía. */
+  load({ ids, free, moving, data }: SavedUnits): void {
+    // Se reparten todos los números y se devuelven los libres: el último en devolverse es el primero que se reutiliza.
+    for (let k = ids.length + free.length; k > 0; k--) addEntity(this.world)
+    for (const id of free.toReversed()) removeEntity(this.world, id)
+    for (const id of ids) this.equip(id)
+    for (const id of moving) this.startMoving(id)
+    for (const [name, part] of Object.entries(this.data) as [string, Record<string, Numbers>][]) {
+      for (const [field, list] of Object.entries(part)) {
+        const saved = data[name]?.[field]
+        if (saved) for (const [k, id] of ids.entries()) list[id] = saved[k]!
+      }
+    }
+    this.stale = true
   }
 
   copyToPrevious(): void {

@@ -49,6 +49,10 @@ export class PathClient implements PathSource {
     return answer
   }
 
+  peek(id: number): PathAnswer | null {
+    return this.answers.get(id) ?? this.spare?.peek(id) ?? null
+  }
+
   dispose(): void {
     this.worker.terminate()
   }

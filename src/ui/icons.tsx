@@ -233,6 +233,15 @@ const SIGNS = {
   sonido: <path d="M4 11v6h4.500l6 5V6l-6 5zM18 10.500c1.600 1.800 1.600 5.200 0 7M21 7.500c3.400 3.600 3.400 9.400 0 13" />,
   callado: <path d="M4 11v6h4.500l6 5V6l-6 5zM18.500 11l6 6M24.500 11l-6 6" />,
   parar: <path d="M8 8h12v12H8z" />,
+  volver: <path d="M17.5 5.500 9 14l8.500 8.500" />,
+  borrar: <path d="M5 8h18M11 8V4.500h6V8M7.500 8l1 15.500h11l1-15.500M12 12v7.500M16 12v7.500" />,
+  ajustes: (
+    <>
+      <path d="M4 8.500h9M19 8.500h5M4 19.500h5M15 19.500h9" />
+      <circle cx="16" cy="8.500" r="3" />
+      <circle cx="12" cy="19.500" r="3" />
+    </>
+  ),
 }
 
 function Drawing({ children, className }: { children: ReactNode; className?: string }) {
