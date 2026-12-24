@@ -2,7 +2,6 @@ import type { Engine } from '../app/engine.ts'
 import type { KeyMap } from '../app/keys.ts'
 import type { Match } from '../app/match.ts'
 import { refusalText } from '../app/messages.ts'
-import { PLAYER } from '../app/sides.ts'
 import { BUILDING_COST, BUILDING_TYPES, BUILDINGS } from '../sim/economy/rules.ts'
 import { Cost, NeedsAge } from './Cost.tsx'
 import { BuildingIcon } from './icons.tsx'
@@ -12,7 +11,8 @@ import { useClickMode, usePulse } from './use-match.ts'
 /** Los edificios que pueden levantar los aldeanos elegidos. */
 export function BuildMenu({ engine, match, keys }: { engine: Engine; match: Match; keys: KeyMap }) {
   const { me } = match
-  usePulse(engine, () => [...me.stock, me.age].join())
+  // Con el tiempo parado, las cuentas son otras después de cada orden: hay que pedirlas de nuevo.
+  usePulse(engine, () => [...match.me.stock, match.me.age].join())
   const mode = useClickMode(engine)
   const placing = mode === 'atacar' ? null : mode
   return (
@@ -20,7 +20,7 @@ export function BuildMenu({ engine, match, keys }: { engine: Engine; match: Matc
       <ul aria-label="Construir">
         {BUILDING_TYPES.map((type) => {
           const { nombre, descripcion, edad } = BUILDINGS[type]
-          const refusal = match.economy.refusesBuilding(PLAYER, type)
+          const refusal = match.refusesBuilding(type)
           const why = refusal ? refusalText(refusal, me, BUILDING_COST[type], edad) : ''
           return (
             <li key={type}>

@@ -340,7 +340,7 @@ export class Commander {
     const key = `${type},${x},${y}`
     if (key !== this.checked.key || now - this.checked.time > RECHECK) {
       this.checked = { key, time: now }
-      const site = match.economy.site(PLAYER, type, x, y)
+      const site = match.site(type, x, y)
       const { size } = match.simulation.map
       const taken = new Set(site.problem === 'ocupado' ? site.taken : [])
       const cells: { x: number; y: number; allowed: boolean }[] = []

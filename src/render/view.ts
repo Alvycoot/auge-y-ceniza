@@ -91,6 +91,8 @@ export interface Stage {
   /** El edificio elegido y adónde irán las unidades que salgan de él. */
   chosen: BuildingLook | null
   rally: { x: number; z: number; player: number } | null
+  /** Edificios encargados en pausa, que se empezarán al seguir. */
+  planned: readonly Ghost[]
   /** El edificio que se está colocando y las casillas que ocupa, buenas y malas. */
   ghost: (Ghost & { cells: readonly { x: number; y: number; allowed: boolean }[] }) | null
 }
@@ -441,7 +443,7 @@ export class View {
 
   private placeBuildings({ land }: World, dt: number): void {
     const { stage, effects } = this
-    this.buildings.update({ buildings: (stage?.buildings ?? this.founded).all, ghost: stage?.ghost ?? null, rally: stage?.rally ?? null, seconds: this.seconds, dt, effects, onBurn: (x, z, fierce) => this.listener?.burn(x, z, fierce) }, this.camera, this.renderer.domElement.height, land.heightAt)
+    this.buildings.update({ buildings: (stage?.buildings ?? this.founded).all, ghosts: [...(stage?.ghost ? [stage.ghost] : []), ...(stage?.planned ?? [])], rally: stage?.rally ?? null, seconds: this.seconds, dt, effects, onBurn: (x, z, fierce) => this.listener?.burn(x, z, fierce) }, this.camera, this.renderer.domElement.height, land.heightAt)
   }
 
   private placeShots({ land: { heightAt } }: World): void {

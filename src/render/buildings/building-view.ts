@@ -59,6 +59,8 @@ interface Ruin extends Razed {
 
 /** Copias que caben de cada modelo. */
 const MOST = 400
+/** Siluetas de cada modelo: la que se está colocando y las que se han encargado en pausa. */
+const GHOSTS = 40
 const MOST_TILES = 2700
 /** Píxeles por casilla a partir de los que se dibuja el modelo detallado. */
 const NEAR = 34
@@ -137,7 +139,7 @@ export class BuildingView {
     for (const [side, geometry] of parts.plots) this.plots.set(side, put(`solar ${side}`, own(geometry), 'acabado'))
     for (const [side, geometry] of parts.rubbles) this.rubbles.set(side, put(`escombros ${side}`, own(geometry), 'acabado'))
     this.tiles = put('surcos', own(parts.furrow), 'siembra', MOST_TILES)
-    this.tileGhost = put('surcos por colocar', own(parts.furrow), 'fantasma', 9)
+    this.tileGhost = put('surcos por colocar', own(parts.furrow), 'fantasma', GHOSTS * 9)
     this.markers = put('mojones', own(parts.markers), 'acabado')
     this.flag = put('bandera', own(parts.flag), 'acabado', 1)
     const flame = { index: null, attributes: { position: parts.flame.getAttribute('position'), normal: parts.flame.getAttribute('normal'), color: parts.flame.getAttribute('color') } as Source['attributes'] }
@@ -180,7 +182,7 @@ export class BuildingView {
       near: this.put(name, near, 'acabado'),
       far: this.put(`${name} de lejos`, far, 'acabado'),
       site: this.put(`${name} en obras`, near, 'obra'),
-      ghost: this.put(`${name} por colocar`, far, 'fantasma', 1),
+      ghost: this.put(`${name} por colocar`, far, 'fantasma', GHOSTS),
       fan: hub ? this.put(`aspas de ${name}`, this.levelsOf(styled(models, 'aspas', civ))[0]!, 'aspas') : null,
       hub: hub ?? [0, 0, 0],
       fires: fires[name] ?? [],
@@ -207,7 +209,7 @@ export class BuildingView {
    * `seconds` mueve lo que crece despacio y `dt`, lo que arde o se derrumba. `rally` es adónde
    * irán las unidades del edificio elegido. `onBurn` avisa de cada uno que está ardiendo.
    */
-  update({ buildings, ghost, rally, seconds, dt, effects, onBurn }: { buildings: Iterable<BuildingLook>; ghost: Ghost | null; rally: { x: number; z: number; player: number } | null; seconds: number; dt: number; effects: Effects; onBurn(x: number, z: number, fierce: number): void }, camera: PerspectiveCamera, pixels: number, heightAt: HeightAt): void {
+  update({ buildings, ghosts, rally, seconds, dt, effects, onBurn }: { buildings: Iterable<BuildingLook>; ghosts: readonly Ghost[]; rally: { x: number; z: number; player: number } | null; seconds: number; dt: number; effects: Effects; onBurn(x: number, z: number, fierce: number): void }, camera: PerspectiveCamera, pixels: number, heightAt: HeightAt): void {
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
     for (const copies of this.drawn) copies.begin()
     this.smoulder += dt
@@ -245,7 +247,7 @@ export class BuildingView {
     }
 
     this.drawRuins(dt)
-    if (ghost) this.drawGhost(ghost, heightAt)
+    for (const ghost of ghosts) this.drawGhost(ghost, heightAt)
     if (rally) this.flag.add(rally.x, heightAt(rally.x, rally.z), rally.z, 1, rally.player, 0, 0, 0)
     for (const copies of this.drawn) copies.end()
   }

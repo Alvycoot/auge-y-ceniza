@@ -33,6 +33,9 @@ export type Command =
   | { kind: 'signal'; player: number; what: string }
   | EconomyCommand
 
+/** ¿Es una orden de las que se pagan o cambian lo que hay en una cola? */
+const isDeal = (command: Command) => command.kind === 'build' || command.kind === 'train' || command.kind === 'advance' || command.kind === 'cancel'
+
 /** Ancho máximo con el que un grupo rodea un obstáculo, en casillas. */
 const WIDEST = 14
 
@@ -211,6 +214,17 @@ export class Simulation {
   /** De las que esperan, las que ha dado un bando. */
   waiting(player: number): number {
     return this.commands.filter((command) => command.player === player && command.kind !== 'signal').length
+  }
+
+  /** Cómo le quedarán las reservas y las colas a un bando cuando se cumpla lo que ha mandado, o `null` si no espera nada. */
+  foresee(player: number): ReturnType<Economy['foresee']> | null {
+    const deals = this.commands.filter(isDeal).filter((command) => command.player === player)
+    return deals.length > 0 ? this.economy.foresee(player, deals) : null
+  }
+
+  /** Los edificios que ha encargado un bando y aún no se han empezado: con el tiempo parado se van juntando. */
+  planned(player: number): Extract<Command, { kind: 'build' }>[] {
+    return this.commands.flatMap((command) => (command.kind === 'build' && command.player === player ? [command] : []))
   }
 
   /** ¿Se puede dar el paso siguiente, o falta alguna ruta por llegar? */

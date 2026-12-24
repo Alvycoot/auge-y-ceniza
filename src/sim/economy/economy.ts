@@ -37,6 +37,9 @@ export interface SavedEconomy {
   nodes: ReturnType<Nodes['save']>
 }
 
+/** La cola de un edificio, o una copia para saber cómo quedaría. */
+type Line = Pick<Building, 'type' | 'player' | 'queue'>
+
 /** Casillas al sur de un edificio adonde van las unidades nuevas si no se ha marcado otro destino. */
 const DOOR = 1.7
 
@@ -88,24 +91,43 @@ export class Economy {
   }
 
   /** Por qué no se puede construir algo, sin mirar todavía dónde. */
-  refusesBuilding(player: number, type: BuildingType): Refusal | null {
-    const mine = this.players[player]!
+  refusesBuilding(player: number, type: BuildingType, mine = this.players[player]!): Refusal | null {
     if (BUILDINGS[type].edad > mine.age) return 'edad'
     return canPay(mine, BUILDING_COST[type]) ? null : 'recursos'
   }
 
-  refusesTraining(player: number, building: Building, unit: number): Refusal | null {
-    const mine = this.players[player]!
+  refusesTraining(player: number, { queue }: Line, unit: number, mine = this.players[player]!): Refusal | null {
     if (UNIT_STATS[unit]!.edad > mine.age) return 'edad'
-    if (building.queue.length >= MAX_QUEUE) return 'cola'
+    if (queue.length >= MAX_QUEUE) return 'cola'
     return canPay(mine, UNIT_COST[unit]!) ? null : 'recursos'
   }
 
-  refusesAdvance(player: number, building: Building): Refusal | null {
-    const mine = this.players[player]!
+  refusesAdvance(player: number, { queue }: Line, mine = this.players[player]!): Refusal | null {
     if (mine.advancing || mine.age + 1 >= AGES.length) return 'ya'
-    if (building.queue.length >= MAX_QUEUE) return 'cola'
+    if (queue.length >= MAX_QUEUE) return 'cola'
     return canPay(mine, AGE_COST[mine.age + 1]!) ? null : 'recursos'
+  }
+
+  /**
+   * Cómo quedarán las reservas y las colas de un bando cuando se cumplan unas órdenes que esperan.
+   * Con el tiempo parado se van juntando, y así se ve al momento lo que cuestan.
+   */
+  foresee(player: number, commands: readonly EconomyCommand[]): { mine: Player; queues: ReadonlyMap<number, readonly number[]> } {
+    const now = this.players[player]!
+    const mine = { ...now, stock: [...now.stock] }
+    const queues = new Map<number, number[]>()
+    for (const command of commands) {
+      if (command.kind === 'build' && !this.refusesBuilding(player, command.type, mine)) pay(mine, BUILDING_COST[command.type])
+      if (command.kind !== 'train' && command.kind !== 'advance' && command.kind !== 'cancel') continue
+      const building = this.buildings.get(command.building)
+      if (building?.player !== player || !building.done) continue
+      const line = { type: building.type, player, queue: queues.get(building.id) ?? [...building.queue] }
+      queues.set(building.id, line.queue)
+      if (command.kind === 'train') this.train(line, UNIT_TYPES.indexOf(command.unit), mine)
+      else if (command.kind === 'advance') this.advance(line, mine)
+      else this.drop(line, command.slot, mine)
+    }
+    return { mine, queues }
   }
 
   // --- Órdenes ---
@@ -194,29 +216,31 @@ export class Economy {
     this.sendNear(this.workers.build(free, building), x + building.side / 2, y + building.side / 2)
   }
 
-  private train(building: Building, unit: number): void {
-    const mine = this.players[building.player]!
-    if (!mine.traits.trains[building.type].includes(unit) || this.refusesTraining(building.player, building, unit)) return
+  private train(line: Line, unit: number, mine = this.players[line.player]!): void {
+    if (!mine.traits.trains[line.type].includes(unit) || this.refusesTraining(line.player, line, unit, mine)) return
     pay(mine, UNIT_COST[unit]!)
-    building.queue.push(unit)
+    line.queue.push(unit)
   }
 
-  private advance(building: Building): void {
-    if (!BUILDINGS[building.type].avanza || this.refusesAdvance(building.player, building)) return
-    const mine = this.players[building.player]!
+  private advance(line: Line, mine = this.players[line.player]!): void {
+    if (!BUILDINGS[line.type].avanza || this.refusesAdvance(line.player, line, mine)) return
     pay(mine, AGE_COST[mine.age + 1]!)
     mine.advancing = true
-    building.queue.push(ADVANCE)
+    line.queue.push(ADVANCE)
+  }
+
+  /** Quita algo de una cola y devuelve lo que se pagó. ¿Había algo? */
+  private drop({ player, queue }: Line, slot: number, mine = this.players[player]!): boolean {
+    const item = queue[slot]
+    if (item === undefined) return false
+    refund(mine, item === ADVANCE ? AGE_COST[mine.age + 1]! : UNIT_COST[item]!)
+    if (item === ADVANCE) mine.advancing = false
+    queue.splice(slot, 1)
+    return true
   }
 
   private cancel(building: Building, slot: number): void {
-    const item = building.queue[slot]
-    if (item === undefined) return
-    const mine = this.players[building.player]!
-    refund(mine, item === ADVANCE ? AGE_COST[mine.age + 1]! : UNIT_COST[item]!)
-    if (item === ADVANCE) mine.advancing = false
-    building.queue.splice(slot, 1)
-    if (slot > 0) return
+    if (!this.drop(building, slot) || slot > 0) return
     building.spent = 0
     building.started = false
   }

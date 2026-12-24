@@ -15,7 +15,10 @@ export function ResourceBar({ engine, match, keys }: { engine: Engine; match: Ma
   const { me } = match
   const letters = useLayoutMap()
   const progress = () => Math.floor((match.ageProgress ?? 0) * 100)
-  usePulse(engine, () => [...me.stock, me.population, me.room, me.age, me.advancing, progress(), match.idle.length, ...match.workers].join())
+  usePulse(engine, () => {
+    const { stock, population, room, age, advancing } = match.me
+    return [...stock, population, room, age, advancing, progress(), match.idle.length, ...match.workers].join()
+  })
   const { workers } = match
   const idle = match.idle.length
   const full = me.population >= me.room

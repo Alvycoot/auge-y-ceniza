@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import tropas from '../../src/data/tropas.json' with { type: 'json' }
 import { composeArmy, Match } from '../../src/app/match.ts'
 import { PLAYER, resolveSides } from '../../src/app/sides.ts'
-import { START } from '../../src/sim/economy/rules.ts'
+import { BUILDINGS, START } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import { RESOURCES } from '../../src/sim/map/types.ts'
@@ -198,6 +198,50 @@ describe('edificios', () => {
     play(match, 25)
     expect(match.me.room).toBe(before + 6)
     expect([...match.buildings.all].filter(({ player, done }) => player === PLAYER && done)).toHaveLength(2)
+  })
+
+  it('lo que se manda construir en pausa se ve, ocupa su sitio y se descuenta hasta que empieza', () => {
+    const match = start()
+    match.selection.set(mine(match))
+    match.paused = true
+    const [x, y] = room(match, 'casa')
+    expect(match.build('casa', x, y, false)).toBe(true)
+    match.simulation.order({ kind: 'build', player: 1, units: [], type: 'casa', x: 1, y: 1, later: false })
+    play(match, 1)
+    expect(match.planned, 'solo lo de quien juega').toEqual([{ type: 'casa', player: PLAYER, x, y, allowed: true }])
+    expect(match.me.stock[1]).toBe(START.reserva.madera - 40)
+    expect(match.economy.players[PLAYER]!.stock[1], 'aún no se ha pagado').toBe(START.reserva.madera)
+    const { lado } = BUILDINGS.casa
+    expect(match.site('casa', x + 1, y).problem).toBe('ocupado')
+    expect(match.site('casa', x + lado, y).problem).toBe('pegado')
+    expect(match.site('casa', x + lado + 1, y).problem).not.toBe('pegado')
+    match.paused = false
+    play(match, 0.2)
+    expect(match.planned).toEqual([])
+    expect(match.me.stock[1]).toBe(START.reserva.madera - 40)
+    expect([...match.economy.buildings.all].some((building) => building.type === 'casa' && building.x === x && building.y === y)).toBe(true)
+  })
+
+  it('en pausa no se puede encargar más de lo que se puede pagar, y lo que se quita se devuelve', () => {
+    const match = start()
+    const seat = [...match.economy.buildings.all].find(({ player }) => player === PLAYER)!
+    match.selection.setBuilding(seat.id)
+    match.paused = true
+    const food = match.me.stock[0]!
+    const affordable = Math.floor(food / 50)
+    match.train('aldeano', affordable + 3)
+    expect(match.queueOf(seat)).toHaveLength(affordable)
+    expect(seat.queue).toEqual([])
+    expect(match.me.stock[0]).toBe(food - affordable * 50)
+    match.train('aldeano')
+    expect(texts(match).at(-1)).toMatch(/^Faltan/)
+    match.cancel(0)
+    match.cancel(0)
+    expect(match.queueOf(seat)).toHaveLength(affordable - 2)
+    match.paused = false
+    play(match, 0.1)
+    expect(seat.queue, 'al seguir queda como se veía').toHaveLength(affordable - 2)
+    expect(match.me.stock[0]).toBe(food - (affordable - 2) * 50)
   })
 
   it('explica por qué no se puede construir', () => {

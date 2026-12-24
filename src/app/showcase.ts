@@ -57,6 +57,7 @@ export class Showcase implements Stage {
   readonly chosen = null
   readonly rally = null
   readonly ghost = null
+  readonly planned = []
   between = 0
   private debt = 0
   private readonly mission: boolean

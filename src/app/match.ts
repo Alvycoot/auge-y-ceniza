@@ -3,8 +3,9 @@ import tropas from '../data/tropas.json' with { type: 'json' }
 import type { Stage } from '../render/view.ts'
 import type { Difficulty } from '../sim/ai/levels.ts'
 import { centerOf, type Building } from '../sim/economy/buildings.ts'
-import type { Economy } from '../sim/economy/economy.ts'
-import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, queueTicks, START, UNIT_COST, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
+import type { Economy, Refusal } from '../sim/economy/economy.ts'
+import type { Site } from '../sim/economy/placement.ts'
+import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, isWalkable, queueTicks, START, UNIT_COST, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
 import type { Player, Tally } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
@@ -314,6 +315,11 @@ export class Match implements Stage {
     return this.simulation.queued
   }
 
+  /** Edificios encargados que se empezarán en cuanto siga el tiempo. */
+  get planned(): Stage['planned'] {
+    return this.simulation.planned(PLAYER).map(({ type, player, x, y }) => ({ type, player, x, y, allowed: true }))
+  }
+
   /** De esas, las que ha dado quien juega. */
   get waiting(): number {
     return this.simulation.waiting(PLAYER)
@@ -336,8 +342,14 @@ export class Match implements Stage {
   }
 
   /** Las reservas, la edad y los habitantes de quien juega. */
+  /** Las cuentas de quien juega. Lo que encarga con el tiempo parado ya está descontado. */
   get me(): Player {
-    return this.economy.players[PLAYER]!
+    return this.simulation.foresee(PLAYER)?.mine ?? this.economy.players[PLAYER]!
+  }
+
+  /** La cola de un edificio propio, también con lo que se ha pedido o quitado con el tiempo parado. */
+  queueOf({ id, queue }: Building): readonly number[] {
+    return this.simulation.foresee(PLAYER)?.queues.get(id) ?? queue
   }
 
   get base(): Base | undefined {
@@ -568,10 +580,41 @@ export class Match implements Stage {
     this.onCue('orden')
   }
 
+  // Por qué no se puede pedir algo, contando lo que ya está encargado.
+  refusesBuilding(type: BuildingType): Refusal | null {
+    return this.economy.refusesBuilding(PLAYER, type, this.me)
+  }
+
+  refusesTraining(building: Building, unit: number): Refusal | null {
+    return this.economy.refusesTraining(PLAYER, { ...building, queue: [...this.queueOf(building)] }, unit, this.me)
+  }
+
+  refusesAdvance(building: Building): Refusal | null {
+    return this.economy.refusesAdvance(PLAYER, { ...building, queue: [...this.queueOf(building)] }, this.me)
+  }
+
+  /** ¿Cabe un edificio con la esquina noroeste en esa casilla? También tiene que caber junto a los encargados. */
+  site(type: BuildingType, x: number, y: number): Site {
+    const site = this.economy.site(PLAYER, type, x, y)
+    if (site.problem) return site
+    const { size } = this.simulation.map
+    const { lado: side } = BUILDINGS[type]
+    for (const plan of this.planned) {
+      const { lado: other } = BUILDINGS[plan.type]
+      const meets = (gap: number) => x < plan.x + other + gap && plan.x < x + side + gap && y < plan.y + other + gap && plan.y < y + side + gap
+      if (meets(0)) {
+        const taken = Array.from({ length: other * other }, (_, k) => (plan.y + Math.floor(k / other)) * size + plan.x + (k % other))
+        return { problem: 'ocupado', taken }
+      }
+      if (!isWalkable(type) && !isWalkable(plan.type) && meets(1)) return { problem: 'pegado' }
+    }
+    return site
+  }
+
   /** ¿Se puede empezar a colocar este edificio? Si no, dice por qué. */
   canPlace(type: BuildingType): boolean {
     if (this.builders.length === 0) return false
-    const refusal = this.economy.refusesBuilding(PLAYER, type)
+    const refusal = this.refusesBuilding(type)
     if (refusal) this.refuse(refusalText(refusal, this.me, BUILDING_COST[type], BUILDINGS[type].edad))
     return refusal === null
   }
@@ -579,7 +622,7 @@ export class Match implements Stage {
   /** Empieza una obra con la esquina noroeste en una casilla. Con `later`, quien ya esté en otra la acaba antes. */
   build(type: BuildingType, x: number, y: number, later: boolean): boolean {
     if (!this.canPlace(type)) return false
-    const { problem } = this.economy.site(PLAYER, type, x, y)
+    const { problem } = this.site(type, x, y)
     if (problem) {
       this.refuse(SITE_TEXT[problem])
       return false
@@ -594,11 +637,11 @@ export class Match implements Stage {
     const { ready, me } = this
     const index = UNIT_TYPES.indexOf(unit)
     if (!ready || !me.traits.trains[ready.type].includes(index)) return
-    const refusal = this.economy.refusesTraining(PLAYER, ready, index)
+    const refusal = this.refusesTraining(ready, index)
     if (refusal) return this.refuse(refusalText(refusal, me, UNIT_COST[index]!, UNIT_STATS[index]!.edad))
     this.onCue('clic')
-    // Las que no se puedan pagar, la simulación no las pone.
-    for (let k = 0; k < count; k++) this.simulation.order({ kind: 'train', player: PLAYER, building: ready.id, unit })
+    // De las pedidas, solo las que se puedan pagar.
+    for (let k = 0; k < count && !this.refusesTraining(ready, index); k++) this.simulation.order({ kind: 'train', player: PLAYER, building: ready.id, unit })
   }
 
   /** Entrena lo que ocupa un puesto en la lista del edificio elegido: es la orden de las teclas. */
@@ -610,7 +653,7 @@ export class Match implements Stage {
   advanceAge(): void {
     const { ready, me } = this
     if (!ready || !BUILDINGS[ready.type].avanza) return
-    const refusal = this.economy.refusesAdvance(PLAYER, ready)
+    const refusal = this.refusesAdvance(ready)
     if (refusal) return refusal === 'ya' && !me.advancing ? undefined : this.refuse(refusalText(refusal, me, AGE_COST[me.age + 1] ?? []))
     this.onCue('orden')
     this.simulation.order({ kind: 'advance', player: PLAYER, building: ready.id })

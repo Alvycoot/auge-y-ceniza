@@ -29,9 +29,12 @@ const percent = (part: number, whole: number) => Math.min(100, Math.floor((part 
 /** El edificio elegido: su obra, lo que entrena y su cola. */
 export function BuildingPanel({ engine, match, building, keys }: Props) {
   const { me } = match
-  const { type, player, done, work, effort, queue } = building
+  const { type, player, done, work, effort } = building
   const { nombre, descripcion } = BUILDINGS[type]
-  usePulse(engine, () => [building.done, percent(building.work, building.effort), building.queue.join('/'), building.started, Math.ceil(building.health), Math.floor(building.spent / 3), building.farmer >= 0, building.rally !== null, ...me.stock, me.age, me.advancing].join())
+  usePulse(engine, () => {
+    const { stock, age, advancing } = match.me
+    return [building.done, percent(building.work, building.effort), match.queueOf(building).join('/'), building.started, Math.ceil(building.health), Math.floor(building.spent / 3), building.farmer >= 0, building.rally !== null, ...stock, age, advancing].join()
+  })
   const own = player === PLAYER
 
   return (
@@ -56,7 +59,7 @@ export function BuildingPanel({ engine, match, building, keys }: Props) {
         <>
           <p className="nota">{isWalkable(type) ? (building.farmer >= 0 ? 'Un aldeano lo está trabajando.' : 'No lo trabaja nadie: elige a un aldeano y haz clic derecho aquí.') : descripcion}</p>
           <Training match={match} building={building} keys={keys} />
-          {queue.length > 0 && <Queue match={match} building={building} age={me.age} />}
+          {match.queueOf(building).length > 0 && <Queue match={match} building={building} age={me.age} />}
           {BUILDINGS[type].entrena && (
             <p className="nota">{building.rally ? 'Lo que salga de aquí irá a la bandera.' : 'Clic derecho en el mapa, en un árbol o en una mina para elegir adónde irá lo que salga de aquí.'}</p>
           )}
@@ -67,17 +70,17 @@ export function BuildingPanel({ engine, match, building, keys }: Props) {
 }
 
 function Training({ match, building, keys }: { match: Match; building: Building; keys: KeyMap }) {
-  const { economy, me } = match
+  const { me } = match
   const next = BUILDINGS[building.type].avanza ? AGES[me.age + 1] : undefined
   const units = me.traits.trains[building.type]
   if (units.length === 0 && !next) return null
-  const waiting = economy.refusesAdvance(PLAYER, building)
+  const waiting = match.refusesAdvance(building)
   const foes = match.foesOf(PLAYER)
   return (
     <ul className="entrenar">
       {units.map((k, place) => {
         const unit = UNIT_TYPES[k]!
-        const refusal = economy.refusesTraining(PLAYER, building, k)
+        const refusal = match.refusesTraining(building, k)
         const why = refusal ? refusalText(refusal, me, UNIT_COST[k]!, UNIT_STATS[k]!.edad) : ''
         const strong = strongAgainst(unit, foes)
         return (
@@ -108,9 +111,11 @@ function Training({ match, building, keys }: { match: Match; building: Building;
 
 /** Lo que está en marcha y lo que espera. Un clic lo quita y devuelve lo pagado. */
 function Queue({ match, building, age }: { match: Match; building: Building; age: number }) {
-  const { queue, spent, started } = building
-  const [first] = queue
-  const blocked = !started && first !== ADVANCE
+  const { spent, started } = building
+  const queue = match.queueOf(building)
+  // Lo encargado con el tiempo parado todavía no ha intentado empezar.
+  const [first] = building.queue
+  const blocked = !started && first !== undefined && first !== ADVANCE
   return (
     <div className="cola">
       <ol aria-label="En cola">
