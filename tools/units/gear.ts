@@ -1,5 +1,6 @@
 import { Vector3 } from 'three/webgpu'
-import { Shape, solid, tinted, type Ring, type Shade } from '../../src/render/shape.ts'
+import { Shape, solid, tinted, type Paint, type Ring, type Shade } from '../../src/render/shape.ts'
+import { GOLD, PLANK, STONE, STRAW } from '../../src/render/tones.ts'
 import { createRng } from '../../src/sim/random.ts'
 import { mask } from './paint.ts'
 
@@ -93,4 +94,64 @@ export function lance(grip: Vector3): Shape {
   s.quad(cloth[0], cloth[1], cloth[2], cloth[3], flag, () => 1.1)
   s.quad(cloth[3], cloth[2], cloth[1], cloth[0], flag, () => 0.85)
   return s
+}
+
+/** Pieza alargada de sección cuadrada: `steps` da el centro y los medios lados de cada corte a lo largo de x. */
+function carve(s: Shape, steps: readonly (readonly [x: number, y: number, z: number, tall: number, deep: number])[], paint: Paint): void {
+  const corner = Math.SQRT2
+  s.loft(steps.map(([x, y, z, tall, deep]) => ({ center: v(x, y, z), u: v(0, tall * corner, 0), v: v(0, 0, deep * corner) })), 4, paint, (p) => 0.92 + p.y * 0.06)
+}
+
+/**
+ * Herramientas del aldeano, en el orden de `TOOLS`: hacha, pico, martillo y azada.
+ * En reposo, con el brazo en cruz, el mango sale del puño hacia delante (+z) y el filo
+ * mira hacia fuera (-x): al bajar el brazo apunta al suelo.
+ */
+export function tools(grip: Vector3): Shape[] {
+  const handle = (back: number, front: number) => {
+    const s = new Shape()
+    s.tube(v(grip.x, grip.y, grip.z - back), v(grip.x, grip.y, grip.z + front), 0.05, 0.045, 6, WOOD)
+    return s
+  }
+  const head = (s: Shape, z: number, steps: readonly (readonly [x: number, dz: number, tall: number, deep: number])[]) => carve(s, steps.map(([x, dz, tall, deep]) => [grip.x + x, grip.y, grip.z + z + dz, tall, deep] as const), STEEL)
+  const axe = handle(0.3, 0.98)
+  head(axe, 0.8, [[0.14, 0, 0.055, 0.1], [-0.08, 0, 0.055, 0.11], [-0.36, 0.02, 0.012, 0.27]])
+  const pick = handle(0.32, 0.92)
+  head(pick, 0.86, [[0.52, -0.16, 0.014, 0.014], [0.25, -0.03, 0.05, 0.05], [0, 0, 0.065, 0.07], [-0.27, -0.03, 0.05, 0.05], [-0.58, -0.17, 0.014, 0.014]])
+  const hammer = handle(0.2, 0.62)
+  head(hammer, 0.58, [[0.2, 0, 0.1, 0.1], [0.06, 0, 0.1, 0.1], [0.05, 0, 0.075, 0.075], [-0.1, 0, 0.075, 0.075], [-0.11, 0, 0.11, 0.11], [-0.25, 0, 0.11, 0.11]])
+  const hoe = handle(0.5, 1.02)
+  head(hoe, 0.98, [[0.05, 0, 0.05, 0.05], [-0.06, 0, 0.06, 0.04], [-0.12, -0.01, 0.17, 0.03], [-0.42, -0.07, 0.19, 0.012]])
+  return [axe, pick, hammer, hoe]
+}
+
+/** Lo que lleva a la espalda, en el orden de los recursos: bayas o grano, leña, oro y piedra. */
+export function loads(): Shape[] {
+  const rng = createRng('cargas')
+  const strap = solid('#5b3a24')
+  const back = -0.6
+  const start = () => {
+    const s = new Shape()
+    // Correas por delante de los hombros.
+    for (const x of [-0.2, 0.2]) s.box(v(x, 1.12, -0.36), v(0.07, 0.62, 0.1), strap)
+    return s
+  }
+  const basket = start()
+  basket.tube(v(0, 0.66, back), v(0, 1.16, back), 0.24, 0.34, 8, STRAW, (p) => 0.75 + (p.y - 0.66) * 0.6)
+  basket.tube(v(0, 1.13, back), v(0, 1.2, back), 0.37, 0.37, 8, solid('#a97c32'))
+  for (let k = 0; k < 8; k++) basket.blob(v(Math.cos(k * 2.4) * 0.09 * Math.sqrt(k), 1.24, back + Math.sin(k * 2.4) * 0.09 * Math.sqrt(k)), v(0.115, 0.1, 0.115), 0, 0.1, rng, solid(k % 3 ? '#c4183c' : '#e0b652'))
+  const logs = start()
+  for (const [y, z, long] of [[0.84, back - 0.16, 0.66], [0.84, back + 0.14, 0.7], [1.09, back - 0.01, 0.62]] as const) {
+    logs.tube(v(-long, y, z), v(long, y, z), 0.15, 0.14, 7, WOOD, () => 1.05, false)
+    for (const x of [-long, long]) logs.tube(v(x, y, z), v(x + Math.sign(x) * 0.012, y, z), 0.145, 0.135, 7, solid('#d9b27c'))
+  }
+  const sack = start()
+  sack.blob(v(0, 0.9, back), v(0.34, 0.34, 0.28), 1, 0.07, rng, solid('#a88a5f'))
+  for (let k = 0; k < 6; k++) sack.blob(v(Math.cos(k * 1.05) * 0.15, 1.2 + (k % 2) * 0.05, back + Math.sin(k * 1.05) * 0.13), v(0.125, 0.115, 0.125), 0, 0.2, rng, GOLD)
+  const rock = start()
+  rock.box(v(0, 0.68, back), v(0.8, 0.07, 0.5), PLANK)
+  rock.box(v(-0.17, 0.9, back), v(0.42, 0.38, 0.4), STONE, 0.12, 0.94, () => 1.12)
+  rock.box(v(0.24, 0.86, back + 0.02), v(0.32, 0.3, 0.36), STONE, -0.2, 0.92)
+  rock.box(v(0.02, 1.17, back), v(0.36, 0.22, 0.32), STONE, 0.4, 0.9, () => 1.2)
+  return [basket, logs, sack, rock]
 }

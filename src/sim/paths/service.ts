@@ -1,5 +1,5 @@
 import { PathFinder, type FlowField, type FoundPath } from './finder.ts'
-import type { WalkGrid } from './walk-grid.ts'
+import type { GridChange, WalkGrid } from './walk-grid.ts'
 
 /** `crowd` es cuántas van juntas: cuantas más, más evitan los pasos estrechos. */
 export type PathQuery = { kind: 'field'; goal: number; crowd: number } | { kind: 'path'; from: number; to: number; radius: number }
@@ -16,6 +16,8 @@ export function solve(finder: PathFinder, query: PathQuery): PathAnswer {
  */
 export interface PathSource {
   request(id: number, query: PathQuery): void
+  /** Avisa de que la rejilla ha cambiado: vale para todo lo que se pida a partir de ahora. */
+  change(change: GridChange): void
   /** ¿Está lista la respuesta? */
   has(id: number): boolean
   /** Entrega la respuesta y la olvida. */
@@ -34,6 +36,9 @@ export class InstantPaths implements PathSource {
   request(id: number, query: PathQuery): void {
     this.answers.set(id, solve(this.finder, query))
   }
+
+  /** Usa la misma rejilla que la partida, así que ya está al día. */
+  change(_change: GridChange): void {}
 
   has(id: number): boolean {
     return this.answers.has(id)

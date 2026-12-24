@@ -4,16 +4,19 @@ import type { Match } from '../app/match.ts'
 import { GROUPS } from '../app/selection.ts'
 import unidades from '../data/unidades.json'
 import { UNIT_TYPES } from '../sim/units.ts'
+import { BuildingPanel } from './BuildingPanel.tsx'
+import { BuildMenu } from './BuildMenu.tsx'
 import { UnitIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
 import { PLAYER_COLORS } from './players.ts'
+import { usePulse } from './use-match.ts'
 
 const NUMBERS = Array.from({ length: GROUPS }, (_, i) => i + 1)
 const SIDES = ['arriba', 'izquierda', 'abajo', 'derecha'] as const
 
 /** Lo que hay elegido, sus órdenes y los grupos guardados. */
 export function SelectionPanel({ engine, match, keys }: { engine: Engine; match: Match; keys: KeyMap }) {
-  const { selection, selected, watching } = match
+  const { selection, selected, watching, chosen, builders } = match
   const saved = NUMBERS.filter((n) => selection.group(n).length > 0)
   const free = NUMBERS.find((n) => selection.group(n).length === 0)
   const kinds = match.countTypes(selected)
@@ -37,13 +40,14 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
           ))}
         </ul>
       )}
-      <div className="panel elegidas" data-panel>
+      {chosen ? <BuildingPanel engine={engine} match={match} building={chosen} keys={keys} /> : null}
+      <div className="panel elegidas" data-panel hidden={chosen !== null}>
         {selected.length === 0 ? (
           <p className="vacio">
-            Arrastra un recuadro sobre tus tropas para elegirlas
-            {keys.todas[0] && (
+            Arrastra un recuadro sobre tus aldeanos para elegirlos, o pulsa en un edificio
+            {keys.base[0] && (
               <>
-                , o pulsa <Key code={keys.todas[0]} /> para elegirlas a todas
+                ; con <Key code={keys.base[0]} /> vas a tu centro urbano
               </>
             )}
             . La vista se mueve{' '}
@@ -60,47 +64,62 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
           </p>
         ) : (
           <>
-            <ul className="tipos-elegidos">
-              {kinds.map(({ type, count }) => (
-                <li key={type}>
-                  <button
-                    type="button"
-                    disabled={watching}
-                    title={watching ? undefined : `Quedarse solo con ${unidades[type].plural.toLowerCase()}. Con mayúsculas, quitarlos.`}
-                    onClick={(e) => selection.set(selected.filter((id) => (typeOf(id) === type) !== e.shiftKey))}
-                  >
-                    <UnitIcon type={type} />
-                    <strong>{count}</strong>
-                    <span>{count === 1 ? unidades[type].nombre : unidades[type].plural}</span>
+            <div className="encabezado">
+              <ul className="tipos-elegidos">
+                {kinds.map(({ type, count }) => (
+                  <li key={type}>
+                    <button
+                      type="button"
+                      disabled={watching}
+                      title={watching ? undefined : `Quedarse solo con ${unidades[type].plural.toLowerCase()}. Con mayúsculas, quitarlos.`}
+                      onClick={(e) => selection.set(selected.filter((id) => (typeOf(id) === type) !== e.shiftKey))}
+                    >
+                      <UnitIcon type={type} />
+                      <strong>{count}</strong>
+                      <span>{count === 1 ? unidades[type].nombre : unidades[type].plural}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {!watching && (
+                <div className="ordenes">
+                  <button type="button" onClick={() => match.stop()}>
+                    Parar <Key code={keys.parar[0]} />
                   </button>
-                </li>
-              ))}
-            </ul>
+                  {free && (
+                    <button type="button" onClick={() => match.saveGroup(free)}>
+                      Guardar grupo <kbd>Ctrl</kbd>
+                      <kbd>{free}</kbd>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             {watching ? (
               <p className="rival">
                 <i style={{ background: PLAYER_COLORS[match.units.data.Unit.player[selected[0]!]!]!.hex }} />
                 Es de otro bando: solo puedes mirarlo.
               </p>
+            ) : builders.length > 0 ? (
+              <Work engine={engine} match={match} ids={builders} />
             ) : (
-              <div className="ordenes">
-                <p>
-                  Clic derecho para mandar{selected.length === 1 ? 'lo' : 'los'} a un sitio.
-                </p>
-                <button type="button" onClick={() => match.stop()}>
-                  Parar <Key code={keys.parar[0]} />
-                </button>
-                {free && (
-                  <button type="button" onClick={() => match.saveGroup(free)}>
-                    Guardar grupo <kbd>Ctrl</kbd>
-                    <kbd>{free}</kbd>
-                  </button>
-                )}
-              </div>
+              <p className="nota">Clic derecho para mandar{selected.length === 1 ? 'lo' : 'los'} a un sitio.</p>
             )}
+            {builders.length > 0 && <BuildMenu engine={engine} match={match} keys={keys} />}
           </>
         )}
       </div>
     </section>
+  )
+}
+
+/** Qué hacen los aldeanos elegidos; si no hacen nada, cómo ponerlos a trabajar. */
+function Work({ engine, match, ids }: { engine: Engine; match: Match; ids: readonly number[] }) {
+  usePulse(engine, () => match.describeWork(ids))
+  return (
+    <p className="nota">
+      <strong>{match.describeWork(ids)}.</strong> Clic derecho en un árbol, unas bayas, una mina o una obra para que {ids.length === 1 ? 'se ponga' : 'se pongan'} con ello.
+    </p>
   )
 }
 

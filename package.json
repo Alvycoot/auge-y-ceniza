@@ -1,7 +1,7 @@
 {
   "name": "auge-y-ceniza",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Juego de estrategia en tiempo real para navegador",
   "engines": {
@@ -15,6 +15,7 @@
     "lint": "oxlint",
     "assets": "node tools/build-assets.ts",
     "unidades": "node tools/build-units.ts",
+    "edificios": "node tools/build-buildings.ts",
     "licencias": "node tools/build-licences.ts"
   },
   "dependencies": {

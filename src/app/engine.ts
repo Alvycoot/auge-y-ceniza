@@ -5,8 +5,11 @@ import { Commander } from './commander.ts'
 import { CameraControls } from './controls.ts'
 import type { Quality } from '../render/quality.ts'
 import type { KeyMap } from './keys.ts'
-import { ARMY_START, Match } from './match.ts'
+import { Match, SPEEDS } from './match.ts'
 import { PathClient } from './path-client.ts'
+
+/** Milisegundos entre dos avisos a los paneles de que el tiempo pasa: reservas, colas y obras. */
+const PULSE = 150
 
 /** `taller`: vista general mientras se ajusta el mapa. `jugar`: cámara de juego y tropas. */
 export type Mode = 'taller' | 'jugar'
@@ -19,16 +22,17 @@ export class Engine {
   match: Match | null = null
   private readonly camera: CameraControls
   private mode: Mode = 'taller'
-  private army = ARMY_START
   private panels = { left: 0, right: 0 }
   private last = 0
   private frames = 0
   private since = 0
+  private pulsed = 0
   private request = 0
   /** Cambia cada vez que hay algo nuevo que contar de la partida. */
   version = 0
   private readonly fpsListeners = new Set<(fps: number) => void>()
   private readonly matchListeners = new Set<() => void>()
+  private readonly pulseListeners = new Set<() => void>()
   private readonly observer: ResizeObserver
 
   private constructor(canvas: HTMLCanvasElement, view: View) {
@@ -60,6 +64,7 @@ export class Engine {
       this.view.render(dt)
       this.commander.update()
       this.countFrame(now)
+      if (now - this.pulsed >= PULSE) this.pulse(now)
     }
     this.request = requestAnimationFrame(loop)
   }
@@ -81,6 +86,17 @@ export class Engine {
   onFps(listener: (fps: number) => void): () => void {
     this.fpsListeners.add(listener)
     return () => this.fpsListeners.delete(listener)
+  }
+
+  private pulse(now: number): void {
+    this.pulsed = now
+    for (const listener of this.pulseListeners) listener()
+  }
+
+  /** Avisa varias veces por segundo: para lo que cambia solo, como las reservas. */
+  onPulse(listener: () => void): () => void {
+    this.pulseListeners.add(listener)
+    return () => this.pulseListeners.delete(listener)
   }
 
   /** Avisa cuando cambia la partida, la selección o un grupo. */
@@ -130,25 +146,25 @@ export class Engine {
   private beginMatch(): void {
     const map = this.view.landscape?.map
     if (!map) return
-    this.match = new Match(map, (grid) => new PathClient(grid), this.army)
+    this.match = new Match(map, (grid) => new PathClient(grid))
     this.match.selection.onChange(this.announce)
+    this.match.onMessages = this.announce
     this.commander.match = this.view.stage = this.match
-    this.view.units.forget()
     this.announce()
   }
 
   private endMatch(): void {
     if (!this.match) return
+    this.commander.place(null)
     this.match.dispose()
     this.match = this.commander.match = this.view.stage = null
     this.announce()
   }
 
-  /** Cambia el tamaño del ejército de prueba. */
-  setArmy(size: number): void {
-    this.army = size
-    this.match?.setArmy(size)
-    this.view.units.forget()
+  /** Cambia lo rápido que pasa el tiempo, entre los valores de `SPEEDS`. */
+  setSpeed(speed: number): void {
+    if (!this.match || !SPEEDS.includes(speed)) return
+    this.match.speed = speed
     this.announce()
   }
 

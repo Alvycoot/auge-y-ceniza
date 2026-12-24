@@ -36,7 +36,7 @@ interface Result {
   cost: number
 }
 
-const ARMY: Record<UnitType, number> = { soldado: 250, arquero: 125, jinete: 75, aldeano: 50 }
+const ARMY: Record<UnitType, number> = { soldado: 250, arquero: 125, jinete: 75, catapulta: 0, aldeano: 50 }
 const GROUPS = [200, 120, 80, 60, 40]
 /** Segundos que se espera, como mucho, a que se paren todas. */
 const LIMIT = 400
@@ -142,6 +142,7 @@ if (isMainThread) {
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() >> 1) }, line))
+  console.log(mode)
   for (const tipo of MAP_TYPES) report(tipo, results.filter(({ job }) => job.tipo === tipo))
   report('todos', results)
   for (const { job, slowest, faults } of results) {

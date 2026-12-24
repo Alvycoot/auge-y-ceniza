@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { Document, NodeIO } from '@gltf-transform/core'
 import sharp from 'sharp'
 import materiales from '../src/data/materiales.json' with { type: 'json' }
+import { calm, greyOf, openAtlas } from './atlas.ts'
 
 const work = process.argv[2]
 if (!work) throw new Error('Falta la carpeta de trabajo')
@@ -19,11 +20,8 @@ const side = Number(process.argv[3] ?? 1024)
 const out = 'public/assets'
 const headers = { 'User-Agent': 'texture-downloader/1.0' }
 
-const KAYKIT = 'https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration'
-const MODELS: Record<string, string[]> = {
-  nature: ['tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'rock_single_D', 'rock_single_E', 'waterplant_B', 'waterplant_C', 'waterlily_A', 'waterlily_B'],
-  props: ['tent', 'barrel', 'crate_A_big', 'crate_B_small', 'sack', 'weaponrack', 'resource_lumber'],
-}
+const KAYKIT = 'https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0/main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature'
+const MODELS = ['tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'rock_single_D', 'rock_single_E', 'waterplant_B', 'waterplant_C', 'waterlily_A', 'waterlily_B']
 
 async function download(url: string, path: string) {
   if (existsSync(path)) return
@@ -70,31 +68,22 @@ async function buildTextures() {
   await sharp(height, shape(1)).webp({ quality: 78, effort: 5 }).toFile(join(out, 'alturas.webp'))
 }
 
-const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
-
 /** Une los modelos en un solo archivo y pasa los colores de la imagen a los vértices. */
 async function buildModels() {
   const dir = join(work!, 'kaykit')
   await mkdir(dir, { recursive: true })
-  const wanted = Object.entries(MODELS).flatMap(([folder, names]) => names.map((name) => ({ folder, name })))
   await Promise.all([
-    download(`${KAYKIT}/nature/hexagons_medieval.png`, join(dir, 'hexagons_medieval.png')),
-    ...wanted.flatMap(({ folder, name }) => ['gltf', 'bin'].map((ext) => download(`${KAYKIT}/${folder}/${name}.${ext}`, join(dir, `${name}.${ext}`)))),
+    download(`${KAYKIT}/hexagons_medieval.png`, join(dir, 'hexagons_medieval.png')),
+    ...MODELS.flatMap((name) => ['gltf', 'bin'].map((ext) => download(`${KAYKIT}/${name}.${ext}`, join(dir, `${name}.${ext}`)))),
   ])
-  const atlas = await sharp(join(dir, 'hexagons_medieval.png')).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-  const { width, height } = atlas.info
-  const texel = (u: number, v: number) => {
-    const x = Math.min(width - 1, Math.floor((u - Math.floor(u)) * width))
-    const y = Math.min(height - 1, Math.floor((v - Math.floor(v)) * height))
-    return [0, 1, 2].map((c) => toLinear(atlas.data[(y * width + x) * 3 + c]! / 255)) as [number, number, number]
-  }
+  const texel = await openAtlas(join(dir, 'hexagons_medieval.png'))
 
   const io = new NodeIO()
   const pack = new Document()
   const buffer = pack.createBuffer()
   const scene = pack.createScene()
 
-  for (const { name } of wanted) {
+  for (const name of MODELS) {
     const doc = await io.read(join(dir, `${name}.gltf`))
     const position: number[] = []
     const normal: number[] = []
@@ -112,19 +101,15 @@ async function buildModels() {
           position.push(x + t[0], y + t[1], z + t[2])
           normal.push(...nor.getElement(i, []))
           const [u, v] = uv.getElement(i, [0, 0]) as [number, number]
-          const [r, g, b] = texel(u, v)
+          const rgb = texel(u, v)
+          const [r, g, b] = rgb
           // Hojas y rocas se guardan en gris: el juego les da el color de cada tipo de mapa.
           const leaf = g > r * 1.15 && g > b * 1.15
           const rock = name.startsWith('rock')
           if (leaf || rock) {
-            const grey = (0.21 * r + 0.72 * g + 0.07 * b) / (leaf ? 0.2 : 0.26)
+            const grey = greyOf(rgb) / (leaf ? 0.2 : 0.26)
             color.push(grey, grey, grey, 1)
-          } else {
-            // Los tonos del paquete son muy vivos: se apagan un poco para casar con el terreno.
-            const grey = 0.21 * r + 0.72 * g + 0.07 * b
-            const calm = (c: number) => (grey + (c - grey) * 0.68) * 1.18
-            color.push(calm(r), calm(g), calm(b), 0)
-          }
+          } else color.push(...calm(rgb), 0)
         }
         for (const i of p.getIndices()!.getArray()!) index.push(base + i)
       }

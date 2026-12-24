@@ -1,6 +1,6 @@
 # Auge y Ceniza: guía de trabajo
 
-Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases están en `docs/DISENO.md`. **Hechas: fases 1 y 2.** Al acabar una fase se publica, se explica en español sencillo qué probar y se espera respuesta antes de seguir.
+Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases están en `docs/DISENO.md`. **Hechas: fases 1, 2 y 3.** Al acabar una fase se publica, se explica en español sencillo qué probar y se espera respuesta antes de seguir.
 
 ## Órdenes
 
@@ -12,11 +12,12 @@ Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases e
 | `npm run preview` | Sirve la versión final en `/auge-y-ceniza/` |
 | `npm run licencias` | Rehace los créditos; una prueba falla si no están al día |
 | `npm run assets -- <carpeta vacía>` | Descarga y empaqueta texturas y modelos |
-| `npm run unidades -- <carpeta vacía>` | Rehace `unidades.bin`: piezas de KayKit, caballo y equipo propios, animaciones |
+| `npm run unidades -- <carpeta vacía>` | Rehace `unidades.bin`: piezas de KayKit, caballo, catapulta y equipo propios, animaciones |
+| `npm run edificios -- <carpeta vacía>` | Rehace `edificios.bin`: piezas de KayKit y propias |
 
-`tools/draw-maps.ts` y `tools/try-map.ts` dibujan mapas y buscan semillas problemáticas en cantidad. `node tools/try-marches.ts marcha` y `… revuelo` juegan 24 mapas con 500 unidades y cuentan las que se atascan: pásalos al tocar `movement.ts`, `formation.ts` o `paths/`. Todos los fallos tienen que salir a 0; las pruebas normales no cubren tantos casos.
+`tools/draw-maps.ts` y `tools/try-map.ts` dibujan mapas y buscan semillas problemáticas en cantidad. `node tools/try-marches.ts marcha` y `… revuelo` juegan 24 mapas con 500 unidades y cuentan las que se atascan: pásalos al tocar `movement.ts`, `formation.ts` o `paths/`. `node tools/try-economy.ts` juega 24 partidas de 15 minutos con un jugador automático y dice en qué minuto llega a cada meta: pásalo al tocar `economy/` o los costes. Todos los fallos tienen que salir a 0; las pruebas normales no cubren tantos casos.
 
-Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bucle, y `engine.match.advance(1 / 60)` seguido de `view.render(1 / 60)` avanza un fotograma.
+Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bucle, y `engine.match.advance(1 / 60)` seguido de `view.render(1 / 60)` avanza un fotograma. Para que se muevan también los paneles y lo que señala el cursor, añade `engine.commander.update()` y `engine.pulse(performance.now())`.
 
 ## Partes
 
@@ -24,15 +25,17 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 
 - `src/ui`: pantallas en React. Hablan con el juego a través de `Engine`.
 - `src/app`: bucle, partida en curso (`match.ts`), selección, órdenes, teclas, ajustes guardados y medición.
-- `src/render`: Three.js. No decide nada del juego. Las unidades, en `units/`.
+- `src/render`: Three.js. No decide nada del juego. Las unidades, en `units/`; los edificios, en `buildings/`.
 - `src/worker`: hilos aparte, para mapas y rutas.
-- `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `paths/`, los caminos.
-- `src/data`: JSON con unidades, tropas, mapas, recursos, colores, cámara, teclas y calidad.
+- `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `paths/`, los caminos; `economy/`, recursos, edificios, aldeanos y colas.
+- `src/data`: JSON con unidades, tropas, edificios, edades, mapas, recursos, colores, cámara, teclas y calidad.
 
 ## Reglas
 
 - **Misma semilla, mismo resultado.** En `src/sim` el azar sale de `createRng`, y nada de `Math.sin`, `Math.exp`, `**`, fechas ni relojes: cambian entre navegadores. Usa `src/sim/maths.ts`.
 - **La partida solo cambia con `simulation.order`.** El dibujo y los menús la miran sin tocarla. Las rutas se recogen siempre dos pasos después de pedirlas, tarde lo que tarde el hilo.
+- **El suelo solo se cambia con `Ground.change`**, que avisa también al hilo de rutas. Si se toca la rejilla por otro lado, las dos copias dejan de coincidir.
+- Lo que se puede hacer o no lo dice la economía (`refusesBuilding`, `refusesTraining`, `refusesAdvance`, `site`). Los paneles preguntan ahí en vez de repetir las cuentas.
 - Recorre las unidades con `units.all`: el orden de bitECS depende de las altas y bajas anteriores. Los números se reutilizan, así que al retirar unidades hay que llamar a `selection.prune`.
 - Si cambian a propósito los mapas que da cada semilla, actualiza las huellas con `npx vitest run -u` y dilo: los enlaces compartidos darán otro mapa.
 - **Sombreadores solo en TSL**, con materiales `*NodeMaterial`. Ni `ShaderMaterial` ni GLSL.
@@ -50,6 +53,13 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Dos compañeras se cambian el sitio solo si cada una ve el suyo nuevo. Sin eso, con un muro en medio, no paran nunca.
 - Quien no cabe en su sitio, tras unos intentos, queda suelta (`Post.loose`): su sitio pasa a ser donde la dejen.
 
+## Economía
+
+- Cada aldeano reserva su casilla de trabajo. Los que tienen trabajo se atraviesan siempre entre compañeros: si no, se taponan yendo y viniendo de la misma mina.
+- Una obra no cierra el suelo hasta que llega el primer aldeano (`solid`). Entonces sale quien esté encima.
+- Un hueco pequeño que se quedaría sin salida se cierra con el edificio (`pockets`). Si lo que se cierra es un paso de verdad, no se puede construir.
+- Al terminar una obra, cada aldeano va a la siguiente que tenga cerca o encargada; si no hay, usa lo que ha levantado o vuelve a lo que hacía.
+
 ## Trampas de Three.js r188
 
 - Los pases y la oclusión solo se calculan una vez por fotograma del motor. `View.render` llama a `renderer.updateFrame`; no dibujes por otro lado.
@@ -58,6 +68,9 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Tras cambiar `near` o `far` hay que llamar a `csm.updateFrustums()`.
 - Los tipos de TSL son estrictos: `src/render/tsl.ts` tiene ayudas para listas y colores. Usa `texture(t, uv, 0)` y `.mul(1 / n)` en vez de `.level(0)` y `.div(n)`.
 - Las unidades dan sombra con una malla aparte, la más sencilla, en la capa `SHADOW_LAYER`. La cámara de la sombra necesita esa capa antes de crear `CSMShadowNode`.
+- Lo que se recorta con `maskNode`, como las obras, va en la capa `CUT_LAYER`: el cálculo de los rincones no sabe de recortes y pintaría sombras en el aire. `allowOverride = false` no sirve para eso, porque rompe las sombras.
+- Un número entero que llega interpolado al sombreador de píxeles puede quedarse corto por muy poco: súmale medio antes de compararlo.
+- `Scatter` es para lo que se queda quieto y `Copies` para lo que cambia en cada imagen. Las herramientas y cargas de los aldeanos son piezas de quita y pon (`PARTS`) del mismo modelo.
 - Las unidades no llevan normales: sin ese atributo las caras salen planas, que es lo que se busca.
 
 ## Rendimiento

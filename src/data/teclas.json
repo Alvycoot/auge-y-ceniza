@@ -4,12 +4,28 @@
     "abajo": { "nombre": "Vista abajo", "teclas": ["KeyS", "ArrowDown"] },
     "izquierda": { "nombre": "Vista a la izquierda", "teclas": ["KeyA", "ArrowLeft"] },
     "derecha": { "nombre": "Vista a la derecha", "teclas": ["KeyD", "ArrowRight"] },
-    "base": { "nombre": "Ir a tu base", "teclas": ["KeyH"] }
+    "base": { "nombre": "Ir a tu centro urbano", "teclas": ["KeyH"] },
+    "centrar": { "nombre": "Ir a lo elegido", "teclas": ["Space"] }
   },
-  "unidades": {
+  "elegir": {
+    "ocioso": { "nombre": "Siguiente aldeano parado", "teclas": ["KeyE"] },
+    "ejercito": { "nombre": "Elegir a todo el ejército", "teclas": ["KeyQ"] },
     "parar": { "nombre": "Parar", "teclas": ["KeyX"] },
-    "centrar": { "nombre": "Ir a lo elegido", "teclas": ["Space"] },
-    "todas": { "nombre": "Elegir a todas", "teclas": ["KeyQ"] },
     "soltar": { "nombre": "Soltar lo elegido", "teclas": ["Escape"] }
+  },
+  "construir": {
+    "casa": { "nombre": "Casa", "teclas": ["KeyC"] },
+    "almacen": { "nombre": "Almacén", "teclas": ["KeyZ"] },
+    "molino": { "nombre": "Molino", "teclas": ["KeyM"] },
+    "cultivo": { "nombre": "Cultivo", "teclas": ["KeyF"] },
+    "cuartel": { "nombre": "Cuartel", "teclas": ["KeyR"] },
+    "galeria": { "nombre": "Galería de tiro", "teclas": ["KeyG"] },
+    "establo": { "nombre": "Establo", "teclas": ["KeyT"] },
+    "taller": { "nombre": "Taller de asedio", "teclas": ["KeyY"] },
+    "centro": { "nombre": "Centro urbano", "teclas": ["KeyN"] }
+  },
+  "edificios": {
+    "entrenar": { "nombre": "Entrenar", "teclas": ["KeyV"] },
+    "edad": { "nombre": "Pasar de edad", "teclas": ["KeyB"] }
   }
 }

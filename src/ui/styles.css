@@ -468,22 +468,27 @@ tfoot td {
   user-select: none;
 }
 
-.barra {
+/* Franja de arriba: reservas a la izquierda y botones a la derecha. Si no caben, en dos filas. */
+.cabecera {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
+  inset: 1rem 1rem auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.barra {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
-  padding: 0.5rem 0.9rem 0.5rem 0.5rem;
+  gap: 0.5rem;
+  min-height: 3.35rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.9rem;
   border-radius: var(--radio);
 }
 
 .barra.derecha {
-  right: 1rem;
-  left: auto;
-  gap: 0.5rem;
-  padding: 0.5rem 0.5rem 0.5rem 0.9rem;
+  margin-left: auto;
 }
 
 .barra p {
@@ -491,13 +496,111 @@ tfoot td {
 }
 
 .barra strong {
-  margin-right: 0.35rem;
   color: var(--hueso);
 }
 
 .fps {
-  min-width: 7.6rem;
+  min-width: 7.3rem;
   font-variant-numeric: tabular-nums;
+}
+
+.icono {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  padding: 0;
+}
+
+.icono svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.velocidad > div {
+  margin: 0;
+}
+
+.velocidad label {
+  min-width: 2.2rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.reservas {
+  gap: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reservas ul {
+  display: flex;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reservas li,
+.reservas p {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.reservas li strong {
+  min-width: 2.2rem;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.reservas li span {
+  min-width: 1rem;
+  color: var(--humo);
+  font-size: 0.88rem;
+}
+
+.reservas svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.reservas p svg,
+.parados svg {
+  color: var(--laton);
+}
+
+.gente[data-lleno] strong,
+.gente[data-lleno] svg {
+  color: var(--brasa-viva);
+}
+
+.parados {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-block: 0;
+  color: var(--humo);
+}
+
+.parados[data-hay] {
+  border-color: var(--brasa);
+  background: rgb(226 105 44 / 0.2);
+  color: var(--hueso);
+}
+
+.recurso.comida {
+  color: #ec6a55;
+}
+
+.recurso.madera {
+  color: #c98f5a;
+}
+
+.recurso.oro {
+  color: #f1c13f;
+}
+
+.recurso.piedra {
+  color: #b9c1c7;
 }
 
 .lateral {
@@ -575,12 +678,53 @@ button kbd {
   box-shadow: 0 0 0 1px rgb(27 26 25 / 0.55);
 }
 
-/* Franja de abajo: minimapa, tropas elegidas y tropas de prueba. */
+/* Junto al cursor: qué se señala o por qué no se puede construir. */
+.letrero {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  display: none;
+  padding: 0.15rem 0.55rem 0.2rem;
+  border-radius: var(--radio);
+  background: var(--panel);
+  white-space: nowrap;
+}
+
+.letrero[data-mal='true'] {
+  background: #7d2413;
+  font-weight: 700;
+}
+
+/* Van en la franja de arriba para quedar siempre debajo de los botones, ocupen una fila o dos. */
+.avisos {
+  display: grid;
+  flex: 1 0 100%;
+  justify-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.avisos li {
+  padding: 0.35rem 1rem 0.4rem;
+  border-radius: var(--radio);
+  background: var(--panel);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.avisos li[data-tono='mal'] {
+  background: #7d2413;
+}
+
+/* Franja de abajo: minimapa y lo que se haya elegido. */
 .tablero {
   position: absolute;
   inset: auto 1rem 1rem;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: end;
   gap: 0.8rem;
 }
@@ -607,7 +751,7 @@ button kbd {
   display: grid;
   justify-self: center;
   gap: 0.4rem;
-  max-width: 44rem;
+  max-width: 62rem;
 }
 
 .tropas ul {
@@ -649,9 +793,20 @@ button kbd {
 }
 
 .vacio,
-.ordenes p,
 .rival {
   color: var(--humo);
+}
+
+.elegidas .nota strong {
+  color: var(--hueso);
+}
+
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
 }
 
 .tipos-elegidos button {
@@ -691,12 +846,7 @@ button kbd {
 .ordenes {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 0.5rem;
-}
-
-.ordenes p {
-  flex: 1 1 14rem;
 }
 
 .rival i {
@@ -707,9 +857,191 @@ button kbd {
   border-radius: 50%;
 }
 
-.ejercito {
-  padding: 0.6rem 0.8rem 0.8rem;
-  border-radius: var(--radio);
+/* ---------- Construir y entrenar ---------- */
+
+.elegidas[hidden] {
+  display: none;
+}
+
+.construir,
+.cola {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.tropas:has(.construir) {
+  width: 100%;
+}
+
+/* Cinco por fila como mucho, y menos si no hay ancho. */
+.construir ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(10.2rem, 18%), 1fr));
+}
+
+.pieza {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 0.45rem;
+  width: 100%;
+  min-height: 3.2rem;
+  padding: 0.25rem 1.75rem 0.3rem 0.4rem;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.pieza > svg {
+  grid-row: span 2;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--laton);
+}
+
+.pieza .nombre {
+  font-weight: 700;
+}
+
+.pieza kbd {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.pieza[aria-pressed='true'] {
+  border-color: var(--brasa);
+  background: rgb(226 105 44 / 0.3);
+}
+
+/* Lo que ahora no se puede pedir se apaga, pero se puede pulsar para saber por qué. */
+.pieza[data-no] {
+  background: var(--ceniza-2);
+}
+
+.pieza[data-no] > svg,
+.pieza[data-no] .nombre {
+  opacity: 0.5;
+}
+
+.coste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.55rem;
+  color: var(--humo);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.coste > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--hueso);
+}
+
+.coste svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Cabe en una línea aprovechando el hueco de debajo de la tecla. */
+.luego {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.2rem;
+  margin-right: -1.6rem;
+  white-space: nowrap;
+}
+
+.coste > span[data-falta],
+.falta {
+  color: var(--brasa-viva);
+}
+
+.edificio {
+  width: 34rem;
+  max-width: 100%;
+}
+
+.edificio header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.edificio header > svg {
+  width: 1.9rem;
+  height: 1.9rem;
+  color: var(--laton);
+}
+
+.edificio header h2 {
+  flex: 1;
+}
+
+.confirmar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--humo);
+}
+
+.entrenar li {
+  flex: 1 1 14rem;
+}
+
+.cola ol {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cola button {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  padding: 0;
+}
+
+.cola button:hover {
+  border-color: var(--brasa);
+  background: #7d2413;
+}
+
+.cola svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--laton);
+}
+
+.progreso {
+  position: relative;
+  height: 1.35rem;
+  border-radius: 2px;
+  background: var(--ceniza-3);
+  overflow: hidden;
+}
+
+.progreso i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--brasa);
+}
+
+.progreso span {
+  position: absolute;
+  inset: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.35rem;
+  text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
 }
 
 .controles {
@@ -793,6 +1125,10 @@ button kbd {
 /* ---------- Pantallas estrechas ---------- */
 
 @media (max-height: 830px) {
+  .partida:has(.lateral) .tablero {
+    right: 25rem;
+  }
+
   .ajustes {
     padding-top: 1.1rem;
   }
@@ -807,6 +1143,33 @@ button kbd {
   }
 }
 
+@media (max-width: 1400px) {
+  .barra .largo {
+    display: none;
+  }
+
+  .barra .fps {
+    min-width: 2.4rem;
+    text-align: right;
+  }
+
+  .reservas {
+    gap: 0.9rem;
+  }
+
+  .reservas ul {
+    gap: 0.8rem;
+  }
+}
+
+/* Aquí los botones ya pasan a la segunda fila. */
+@media (max-width: 1110px) {
+  .lateral {
+    top: 8.9rem;
+    max-height: calc(100% - 9.9rem);
+  }
+}
+
 @media (max-width: 1000px) {
   .taller {
     grid-template-columns: minmax(300px, 340px) 1fr;
@@ -814,16 +1177,6 @@ button kbd {
 
   .ficha {
     display: none;
-  }
-
-  .tablero {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .ejercito {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    justify-self: start;
   }
 
   .minimapa {

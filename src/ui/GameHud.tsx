@@ -3,12 +3,14 @@ import mapas from '../data/mapas.json'
 import type { Engine } from '../app/engine.ts'
 import { toggleFullscreen } from '../app/fullscreen.ts'
 import type { KeyMap } from '../app/keys.ts'
-import { ARMY_SIZES, type Match } from '../app/match.ts'
+import { SPEEDS, type Match } from '../app/match.ts'
 import type { Quality } from '../render/quality.ts'
 import type { MapSettings } from '../sim/map/types.ts'
 import { GraphicsPanel } from './GraphicsPanel.tsx'
+import { Sign } from './icons.tsx'
 import { KeysPanel } from './KeysPanel.tsx'
 import { Minimap } from './Minimap.tsx'
+import { ResourceBar } from './ResourceBar.tsx'
 import { SelectionPanel } from './SelectionPanel.tsx'
 import { useMatch } from './use-match.ts'
 
@@ -47,25 +49,26 @@ export function GameHud({ engine, settings, quality, keys, onQuality, onKeys, on
   return (
     <div className="partida" onFocus={returnKeyboard}>
       <SelectionBox engine={engine} />
-      <div className="barra" data-panel>
-        <button type="button" onClick={onBack}>
-          Volver al taller
-        </button>
-        <p>
-          <strong>{settings.semilla}</strong> {mapas.tipos[settings.tipo].nombre}
-        </p>
-      </div>
-      <div className="barra derecha" data-panel>
-        <Fps engine={engine} />
-        <button type="button" aria-expanded={panel === 'controles'} onClick={() => toggle('controles')}>
-          Controles
-        </button>
-        <button type="button" aria-expanded={panel === 'graficos'} onClick={() => toggle('graficos')}>
-          Gráficos
-        </button>
-        <button type="button" onClick={() => void toggleFullscreen(keys)}>
-          {fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-        </button>
+      <CursorHint engine={engine} />
+      <div className="cabecera">
+        {match && <ResourceBar engine={engine} match={match} keys={keys} />}
+        <div className="barra derecha" data-panel>
+          {match && <Speed engine={engine} match={match} />}
+          <Fps engine={engine} />
+          <button type="button" aria-expanded={panel === 'controles'} onClick={() => toggle('controles')}>
+            Controles
+          </button>
+          <button type="button" aria-expanded={panel === 'graficos'} onClick={() => toggle('graficos')}>
+            Gráficos
+          </button>
+          <button type="button" className="icono" aria-pressed={fullscreen} title={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} aria-label="Pantalla completa" onClick={() => void toggleFullscreen(keys)}>
+            <Sign name="completa" />
+          </button>
+          <button type="button" title={`${settings.semilla}, ${mapas.tipos[settings.tipo].nombre.toLowerCase()}`} onClick={onBack}>
+            Volver<span className="largo"> al taller</span>
+          </button>
+        </div>
+        {match && <Messages messages={match.messages} />}
       </div>
       {panel === 'graficos' && <GraphicsPanel quality={quality} onChange={onQuality} />}
       {panel === 'controles' && <KeysPanel keys={keys} onChange={onKeys} />}
@@ -75,7 +78,6 @@ export function GameHud({ engine, settings, quality, keys, onQuality, onKeys, on
             <Minimap engine={engine} match={match} />
           </div>
           <SelectionPanel engine={engine} match={match} keys={keys} />
-          {panel !== 'controles' && <ArmyPicker engine={engine} match={match} />}
         </div>
       )}
     </div>
@@ -101,22 +103,52 @@ function SelectionBox({ engine }: { engine: Engine }) {
   return <div className="recuadro" ref={box} />
 }
 
-/** Mientras no se pueden entrenar tropas, se elige con cuántas probar. */
-function ArmyPicker({ engine, match }: { engine: Engine; match: Match }) {
+/** Letrero junto al cursor: qué es lo que se señala o por qué no se puede construir ahí. */
+function CursorHint({ engine }: { engine: Engine }) {
+  const sign = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    engine.commander.onHint = (hint) => {
+      const { style, dataset } = sign.current!
+      style.display = hint ? 'block' : 'none'
+      if (!hint) return
+      sign.current!.textContent = hint.text
+      dataset.mal = String(hint.bad)
+      // Cerca del borde derecho pasa al otro lado del cursor.
+      const left = hint.x > innerWidth - 260
+      style.transform = `translate(${hint.x + (left ? -14 : 18)}px, ${hint.y + 20}px)${left ? ' translateX(-100%)' : ''}`
+    }
+    return () => {
+      engine.commander.onHint = () => {}
+    }
+  }, [engine])
+  return <div className="letrero" ref={sign} />
+}
+
+/** Avisos cortos: lo que se termina y lo que no se puede hacer. */
+function Messages({ messages }: { messages: Match['messages'] }) {
   return (
-    <div className="panel ejercito" data-panel>
-      <fieldset className="opciones">
-        <legend>Tropas de prueba</legend>
-        <div>
-          {ARMY_SIZES.map((size) => (
-            <label key={size}>
-              <input type="radio" name="ejercito" checked={match.armySize === size} onChange={() => engine.setArmy(size)} />
-              <span>{size}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-    </div>
+    <ul className="avisos" role="status">
+      {messages.map(({ id, text, tone }) => (
+        <li key={id} data-tono={tone}>
+          {text}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Speed({ engine, match }: { engine: Engine; match: Match }) {
+  return (
+    <fieldset className="opciones velocidad" title="Lo rápido que pasa el tiempo">
+      <div>
+        {SPEEDS.map((speed) => (
+          <label key={speed}>
+            <input type="radio" name="velocidad" aria-label={`Velocidad por ${speed}`} checked={match.speed === speed} onChange={() => engine.setSpeed(speed)} />
+            <span>×{speed}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
@@ -125,7 +157,7 @@ function Fps({ engine }: { engine: Engine }) {
   useEffect(() => engine.onFps(setFps), [engine])
   return (
     <p className="fps">
-      <strong>{fps === null ? '–' : Math.round(fps)}</strong> imágenes/s
+      <strong>{fps === null ? '–' : Math.round(fps)}</strong> <span className="largo">imágenes/s</span>
     </p>
   )
 }

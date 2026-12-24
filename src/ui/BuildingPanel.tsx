@@ -1,0 +1,159 @@
+import { useEffect, useState } from 'react'
+import { BATCH } from '../app/commander.ts'
+import type { Engine } from '../app/engine.ts'
+import type { KeyMap } from '../app/keys.ts'
+import { PLAYER, type Match } from '../app/match.ts'
+import { refusalText } from '../app/messages.ts'
+import unidades from '../data/unidades.json'
+import type { Building } from '../sim/economy/buildings.ts'
+import { ADVANCE, AGE_COST, AGES, BUILDINGS, isWalkable, queueTicks, UNIT_COST } from '../sim/economy/rules.ts'
+import { UNIT_STATS, UNIT_TYPES } from '../sim/units.ts'
+import { Cost, NeedsAge } from './Cost.tsx'
+import { BuildingIcon, Sign, UnitIcon } from './icons.tsx'
+import { Key } from './Key.tsx'
+import { PLAYER_COLORS } from './players.ts'
+import { usePulse } from './use-match.ts'
+
+interface Props {
+  engine: Engine
+  match: Match
+  building: Building
+  keys: KeyMap
+}
+
+const percent = (part: number, whole: number) => Math.min(100, Math.floor((part / whole) * 100))
+
+/** El edificio elegido: su obra, lo que entrena y su cola. */
+export function BuildingPanel({ engine, match, building, keys }: Props) {
+  const { me } = match
+  const { type, player, done, work, effort, queue } = building
+  const { nombre, descripcion } = BUILDINGS[type]
+  usePulse(engine, () => [building.done, percent(building.work, building.effort), building.queue.join('/'), building.started, Math.floor(building.spent / 3), building.farmer >= 0, building.rally !== null, ...me.stock, me.age, me.advancing].join())
+  const own = player === PLAYER
+
+  return (
+    <div className="panel elegidas edificio" data-panel>
+      <header>
+        <BuildingIcon type={type} />
+        <h2>{nombre}</h2>
+        {own && <Demolish key={building.id} match={match} done={done} />}
+      </header>
+      {!own ? (
+        <p className="rival">
+          <i style={{ background: PLAYER_COLORS[player]!.hex }} />
+          Es de otro bando: solo puedes mirarlo.
+        </p>
+      ) : !done ? (
+        <>
+          <Bar value={percent(work, effort)} label="Obra" />
+          <p className="nota">En obras. Avanza más deprisa cuantos más aldeanos la levanten: elígelos y haz clic derecho sobre ella.</p>
+        </>
+      ) : (
+        <>
+          <p className="nota">{isWalkable(type) ? (building.farmer >= 0 ? 'Un aldeano lo está trabajando.' : 'No lo trabaja nadie: elige a un aldeano y haz clic derecho aquí.') : descripcion}</p>
+          <Training match={match} building={building} keys={keys} />
+          {queue.length > 0 && <Queue match={match} building={building} age={me.age} />}
+          {BUILDINGS[type].entrena && (
+            <p className="nota">{building.rally ? 'Lo que salga de aquí irá a la bandera.' : 'Clic derecho en el mapa, en un árbol o en una mina para elegir adónde irá lo que salga de aquí.'}</p>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function Training({ match, building, keys }: { match: Match; building: Building; keys: KeyMap }) {
+  const { economy, me } = match
+  const { entrena = [], avanza } = BUILDINGS[building.type]
+  const next = avanza ? AGES[me.age + 1] : undefined
+  if (entrena.length === 0 && !next) return null
+  const waiting = economy.refusesAdvance(PLAYER, building)
+  return (
+    <ul className="entrenar">
+      {entrena.map((unit, n) => {
+        const k = UNIT_TYPES.indexOf(unit)
+        const refusal = economy.refusesTraining(PLAYER, building, k)
+        const why = refusal ? refusalText(refusal, me, UNIT_COST[k]!, UNIT_STATS[k]!.edad) : ''
+        return (
+          <li key={unit}>
+            <button type="button" className="pieza" data-no={refusal ?? undefined} title={`${why ? `${why}. ` : ''}Con mayúsculas, ${BATCH} de una vez.`} onClick={(e) => match.train(unit, e.shiftKey ? BATCH : 1)}>
+              <UnitIcon type={unit} />
+              <span className="nombre">Entrenar {unidades[unit].nombre.toLowerCase()}</span>
+              {refusal === 'edad' ? <NeedsAge age={UNIT_STATS[k]!.edad} /> : <Cost cost={UNIT_COST[k]!} stock={me.stock} />}
+              {n === 0 && <Key code={keys.entrenar[0]} />}
+            </button>
+          </li>
+        )
+      })}
+      {next && (
+        <li>
+          <button type="button" className="pieza" data-no={waiting ?? undefined} title={waiting ? refusalText(waiting, me, AGE_COST[me.age + 1]!) : `Desbloquea edificios y tropas. Tarda ${next.tiempo} segundos.`} onClick={() => match.advanceAge()}>
+            <Sign name="edad" />
+            <span className="nombre">Pasar a la {next.nombre}</span>
+            {me.advancing ? <span className="coste">En marcha</span> : <Cost cost={AGE_COST[me.age + 1]!} stock={me.stock} />}
+            <Key code={keys.edad[0]} />
+          </button>
+        </li>
+      )}
+    </ul>
+  )
+}
+
+/** Lo que está en marcha y lo que espera. Un clic lo quita y devuelve lo pagado. */
+function Queue({ match, building, age }: { match: Match; building: Building; age: number }) {
+  const { queue, spent, started } = building
+  const [first] = queue
+  const blocked = !started && first !== ADVANCE
+  return (
+    <div className="cola">
+      <ol aria-label="En cola">
+        {queue.map((item, slot) => {
+          const name = item === ADVANCE ? AGES[age + 1]!.nombre : unidades[UNIT_TYPES[item]!].nombre
+          return (
+            // La posición es lo que distingue a dos iguales.
+            <li key={slot}>
+              <button type="button" title={`${name}. Pulsa para quitarlo y recuperar lo pagado.`} aria-label={`Quitar de la cola: ${name}`} onClick={() => match.cancel(slot)}>
+                {item === ADVANCE ? <Sign name="edad" /> : <UnitIcon type={UNIT_TYPES[item]!} />}
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+      {blocked ? <p className="falta">No hay sitio para nadie más: construye casas.</p> : <Bar value={started ? percent(spent, queueTicks(first!, age)) : 0} label="Lo primero de la cola" />}
+    </div>
+  )
+}
+
+function Bar({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="progreso" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+      <i style={{ width: `${value}%` }} />
+      <span>{value} %</span>
+    </div>
+  )
+}
+
+/** Derribar pide confirmación, porque no se puede deshacer. */
+function Demolish({ match, done }: { match: Match; done: boolean }) {
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    if (!asking) return
+    const timer = setTimeout(() => setAsking(false), 4000)
+    return () => clearTimeout(timer)
+  }, [asking])
+  if (!asking) {
+    return (
+      <button type="button" onClick={() => setAsking(true)}>
+        {done ? 'Derribar' : 'Cancelar la obra'}
+      </button>
+    )
+  }
+  return (
+    <span className="confirmar">
+      {done ? '¿Seguro? No se recupera nada.' : '¿Seguro? Se recupera lo que no se ha gastado.'}
+      <button type="button" className="principal" onClick={() => match.demolish()}>
+        {done ? 'Sí, derribar' : 'Sí, cancelar'}
+      </button>
+    </span>
+  )
+}

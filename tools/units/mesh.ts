@@ -88,44 +88,60 @@ export function dropHidden(soup: Vertex[], poses: readonly (readonly Matrix4[])[
   })
 }
 
+/** Una pieza del modelo y los triángulos que debe tener en cada nivel de detalle. */
+export interface Group {
+  /** Pieza de quita y pon, según `PARTS`; 0 si se ve siempre. */
+  part: number
+  soup: Vertex[]
+  targets: readonly number[]
+}
+
 /** Junta vértices iguales y prepara varios niveles de detalle que comparten la misma lista. */
-export async function buildModel(rig: string, soup: Vertex[], targets: readonly number[]): Promise<UnitModel> {
+export async function buildModel(rig: string, clips: string[], groups: readonly Group[]): Promise<UnitModel> {
   await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready])
   const slots = new Map<string, number>()
-  const vertices: Vertex[] = []
-  const all = Uint32Array.from(soup, (vertex) => {
-    const { p, w, color, kind } = vertex
-    const key = [p.x, p.y, p.z].map((n) => n.toFixed(3)).join() + color.map((c) => c.toFixed(2)).join() + kind + w.map(([b, k]) => `${b}:${k.toFixed(1)}`).join()
-    let slot = slots.get(key)
-    if (slot === undefined) {
-      slot = vertices.length
-      slots.set(key, slot)
-      vertices.push(vertex)
+  const vertices: (Vertex & { part: number })[] = []
+  /** Triángulos de una pieza, ya con números de vértice y sin los que se han quedado en nada. */
+  const join = ({ part, soup }: Group) => {
+    const all = soup.map((vertex) => {
+      const { p, w, color, kind } = vertex
+      const key = `${part}:` + [p.x, p.y, p.z].map((n) => n.toFixed(3)).join() + color.map((c) => c.toFixed(2)).join() + kind + w.map(([b, k]) => `${b}:${k.toFixed(1)}`).join()
+      let slot = slots.get(key)
+      if (slot === undefined) {
+        slot = vertices.length
+        slots.set(key, slot)
+        vertices.push({ ...vertex, part })
+      }
+      return slot
+    })
+    const kept: number[] = []
+    for (let t = 0; t < all.length; t += 3) {
+      const [a, b, c] = [all[t]!, all[t + 1]!, all[t + 2]!]
+      if (a !== b && b !== c && a !== c) kept.push(a, b, c)
     }
-    return slot
-  })
-  const full = Uint32Array.from({ length: all.length / 3 }, (_, t) => t).reduce<number[]>((kept, t) => {
-    const [a, b, c] = [all[t * 3]!, all[t * 3 + 1]!, all[t * 3 + 2]!]
-    if (a !== b && b !== c && a !== c) kept.push(a, b, c)
-    return kept
-  }, [])
+    return Uint32Array.from(kept)
+  }
+  const joined = groups.map(join)
 
   const positions = Float32Array.from(vertices.flatMap(({ p }) => p.toArray()))
   const traits = Float32Array.from(vertices.flatMap(({ color, kind }) => [...color, kind]))
-  const levels: Uint32Array[] = []
-  let from: Uint32Array = Uint32Array.from(full)
-  for (const triangles of targets) {
-    if (from.length > triangles * 3) {
-      ;[from] = MeshoptSimplifier.simplifyWithAttributes(from, positions, 3, traits, 4, [0.35, 0.35, 0.35, 0.5], null, triangles * 3, 1, levels.length ? ['Permissive', 'Prune'] : ['Prune'])
-    }
-    levels.push(from)
-  }
+  const count = groups[0]!.targets.length
+  const levels = Array.from({ length: count }, (): number[] => [])
+  groups.forEach(({ targets }, g) => {
+    let from: Uint32Array = joined[g]!
+    targets.forEach((triangles, n) => {
+      if (from.length > triangles * 3) {
+        ;[from] = MeshoptSimplifier.simplifyWithAttributes(from, positions, 3, traits, 4, [0.35, 0.35, 0.35, 0.5], null, triangles * 3, 1, n > 0 ? ['Permissive', 'Prune'] : ['Prune'])
+      }
+      for (const i of from) levels[n]!.push(i)
+    })
+  })
 
   // Se ordenan para que la GPU repita el menor trabajo posible y se tiran los vértices que ya no usa nadie.
   const order = Uint32Array.from(levels[0]!)
   const [remap, used] = MeshoptEncoder.reorderMesh(order, true, false)
   const numbered = [order, ...levels.slice(1).map((level) => level.map((i) => remap[i]!))]
-  const sorted: Vertex[] = Array.from({ length: used })
+  const sorted: (typeof vertices)[number][] = Array.from({ length: used })
   vertices.forEach((vertex, i) => {
     if (remap[i]! < used) sorted[remap[i]!] = vertex
   })
@@ -145,10 +161,12 @@ export async function buildModel(rig: string, soup: Vertex[], targets: readonly 
   let start = 0
   return {
     rig,
+    clips,
     position: Float32Array.from(sorted.flatMap(({ p }) => p.toArray())),
     paint: Uint16Array.from(sorted.flatMap(({ color, kind }) => [...color.map((c) => Math.round(Math.min(1, Math.max(0, c / 2)) * 65535)), Math.round((kind / 8) * 65535)])),
     bones,
     weights,
+    part: Uint8Array.from(sorted, ({ part }) => part),
     index: Uint16Array.from(numbered.flatMap((level) => [...level])),
     levels: numbered.map(({ length }) => {
       const level = { start, count: length }

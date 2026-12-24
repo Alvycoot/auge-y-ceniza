@@ -75,7 +75,7 @@ export function buildLicences(): { txt: string; md: string } {
     '| --- | --- | --- | --- |',
     ...creditos.modelos.map((m) => `| [${m.nombre}](${m.web}) | ${m.autor} | ${m.licencia} | ${m.uso} |`),
     '',
-    'Los robles, palmeras, cactus, minas, ruinas, estandartes y demás modelos están hechos por código en `src/render/models.ts`. Los caballos y el equipo propio de las unidades, en `tools/units`.',
+    'Los robles, palmeras, cactus, minas, ruinas y demás modelos están hechos por código en `src/render/models.ts`. Los cultivos, los andamios y la bandera de reunión, en `src/render/buildings`. Los caballos, la catapulta y el equipo propio de las unidades, en `tools/units`. El almacén, el establo, el salón del centro urbano y los patios, en `tools/buildings`.',
     '',
     '## Texturas',
     '',

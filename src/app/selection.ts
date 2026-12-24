@@ -1,11 +1,13 @@
 /** Grupos que se pueden guardar: del 1 al 9. */
 export const GROUPS = 9
 
-/** Unidades elegidas y grupos guardados. Solo maneja números: no sabe dónde están ni de quién son. */
+/** Lo elegido, que son unidades o un edificio, y los grupos guardados. Solo maneja números: no sabe dónde están ni de quién son. */
 export class Selection {
   private chosen: ReadonlySet<number> = new Set()
   /** Las elegidas, de menor a mayor número. */
   ids: readonly number[] = []
+  /** El edificio elegido, o 0 si no hay ninguno. */
+  building = 0
   private readonly groups: (readonly number[])[] = Array.from({ length: GROUPS }, () => [])
   private readonly listeners = new Set<() => void>()
 
@@ -21,6 +23,13 @@ export class Selection {
     this.replace(new Set(ids))
   }
 
+  setBuilding(id: number): void {
+    if (id === this.building) return
+    this.building = id
+    this.keep(new Set())
+    this.changed()
+  }
+
   /** Con mayúsculas: añade las que falten y, si ya estaban todas, las quita. */
   toggle(ids: readonly number[]): void {
     const next = new Set(this.chosen)
@@ -30,7 +39,8 @@ export class Selection {
   }
 
   private replace(next: Set<number>): void {
-    if (next.size === this.chosen.size && [...next].every((id) => this.chosen.has(id))) return
+    if (this.building === 0 && next.size === this.chosen.size && [...next].every((id) => this.chosen.has(id))) return
+    this.building = 0
     this.keep(next)
     this.changed()
   }

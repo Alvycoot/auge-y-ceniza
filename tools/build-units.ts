@@ -12,12 +12,14 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Color, Matrix4, SRGBColorSpace, Vector3 } from 'three/webgpu'
 import type { Shape } from '../src/render/shape.ts'
-import { encodeUnits, type Clip, type Rig, type UnitFile } from '../src/render/units/unit-file.ts'
-import { bow, crest, lance, quiver, strawHat } from './units/gear.ts'
+import { packLists } from '../src/render/lists.ts'
+import { FIRST_LOAD, type Clip, type Rig, type UnitFile } from '../src/render/units/unit-file.ts'
+import { bow, crest, lance, loads, quiver, strawHat, tools } from './units/gear.ts'
 import { createHorse, GAITS, HORSE_BONES, poseHorse, SEAT, strideOf, type GaitName } from './units/horse.ts'
 import { human, HUMAN_BONES, loadCharacter, STRETCH, type Character, type Corner } from './units/kaykit.ts'
 import { buildModel, dropHidden, type Vertex } from './units/mesh.ts'
 import { KIND } from './units/paint.ts'
+import { createSiege, poseSiege, SIEGE_BONES, TURN } from './units/siege.ts'
 
 const work = process.argv[2]
 if (!work) throw new Error('Falta la carpeta de trabajo')
@@ -25,7 +27,7 @@ const SOURCE = 'https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Char
 /** De las medidas de KayKit a casillas del mapa. */
 const SIZE = 0.5
 /** Triángulos de cada nivel de detalle. */
-const LEVELS = { person: [2000, 850, 320], rider: [2900, 1350, 760] }
+const LEVELS = { person: [2000, 850, 320], rider: [2900, 1350, 760], siege: [1000, 640, 380], tool: [90, 60, 26], load: [220, 120, 40] }
 
 async function character(name: string): Promise<Character> {
   await mkdir(work!, { recursive: true })
@@ -132,16 +134,25 @@ const [knight, rogue, hooded] = await Promise.all(['Knight', 'Rogue', 'Rogue_Hoo
 
 const HUMAN_CLIPS = [
   { name: 'quieto', source: 'Idle', rate: 14 },
-  { name: 'andar', source: 'Walking_A', rate: 24 },
-  { name: 'correr', source: 'Running_A', rate: 26 },
+  { name: 'andar', source: 'Walking_A', rate: 24, walks: true },
+  { name: 'correr', source: 'Running_A', rate: 26, walks: true },
+  // Los trabajos son golpes sueltos que acaban en la misma postura en la que empiezan.
+  { name: 'talar', source: '2H_Melee_Attack_Slice', rate: 22 },
+  { name: 'picar', source: '2H_Melee_Attack_Chop', rate: 20 },
+  { name: 'martillar', source: '1H_Melee_Attack_Chop', rate: 22 },
+  { name: 'recoger', source: 'PickUp', rate: 16 },
 ]
 const person = record(
   HUMAN_BONES.length,
-  HUMAN_CLIPS.map(({ name, source, rate }) => {
+  HUMAN_CLIPS.map(({ name, source, rate, walks }) => {
     const seconds = knight.seconds(source)
-    return { name, seconds, rate, stride: name === 'quieto' ? 0 : measureStride(knight, source), pose: (t) => knight.pose(source, seconds * t) }
+    return { name, seconds, rate, stride: walks ? measureStride(knight, source) : 0, pose: (t) => knight.pose(source, seconds * t) }
   }),
 )
+const siege = record(SIEGE_BONES.length, [
+  { name: 'quieto', seconds: 2.4, rate: 4, stride: 0, pose: (t) => poseSiege(false, t) },
+  { name: 'andar', seconds: 1.2, rate: 20, stride: TURN, pose: (t) => poseSiege(true, t) },
+])
 
 /** El jinete va sentado: las piernas se colocan por código a los lados del caballo. */
 function ridePose(gait: GaitName, t: number): Matrix4[] {
@@ -184,17 +195,24 @@ const leftHand = knight.joints[human('handslotl')]!
 const rightHand = knight.joints[human('handslotr')]!
 
 const horse = createHorse().flatMap(({ geometry, weigh }) => soupOf(geometry, (p) => weigh(p).map(([bone, k]): [number, number] => [bone + HUMAN_BONES.length, k])))
+const WALKS = ['quieto', 'andar', 'correr']
+/** Lo que un aldeano se pone y se quita, cada cosa con su número. */
+const parts = [
+  ...tools(rightHand).map((shape, k) => ({ part: k + 1, soup: wear(shape, human('handslotr')), targets: LEVELS.tool })),
+  ...loads().map((shape, k) => ({ part: FIRST_LOAD + k, soup: wear(shape, human('chest')), targets: LEVELS.load })),
+]
 const RECIPES = {
-  aldeano: { rig: 'persona', levels: LEVELS.person, soup: [...paint(pick(rogue, [...body('Rogue'), 'Rogue_Head']), 'own'), ...wear(strawHat(), human('head'))] },
-  soldado: { rig: 'persona', levels: LEVELS.person, soup: [...paint(pick(knight, [...body('Knight'), 'Knight_Head', 'Knight_Helmet', 'Knight_Cape', '1H_Sword', 'Rectangle_Shield']), 'own'), ...wear(crest(), human('head'))] },
-  jinete: { rig: 'jinete', levels: LEVELS.rider, soup: [...paint(pick(knight, [...body('Knight'), 'Knight_Head', 'Knight_Helmet', 'Knight_Cape', 'Round_Shield']), 'own'), ...wear(crest(), human('head')), ...wear(lance(rightHand), human('handslotr')), ...horse] },
-  arquero: { rig: 'persona', levels: LEVELS.person, soup: [...paint(pick(hooded, [...body('Rogue'), 'Rogue_Head_Hooded', 'Rogue_Cape']), 'secondary'), ...wear(bow(leftHand), human('handslotl')), ...wear(quiver(), human('chest'))] },
+  aldeano: { rig: 'persona', clips: HUMAN_CLIPS.map(({ name }) => name), levels: LEVELS.person, parts, soup: [...paint(pick(rogue, [...body('Rogue'), 'Rogue_Head']), 'own'), ...wear(strawHat(), human('head'))] },
+  soldado: { rig: 'persona', clips: WALKS, levels: LEVELS.person, parts: [], soup: [...paint(pick(knight, [...body('Knight'), 'Knight_Head', 'Knight_Helmet', 'Knight_Cape', '1H_Sword', 'Rectangle_Shield']), 'own'), ...wear(crest(), human('head'))] },
+  jinete: { rig: 'jinete', clips: Object.keys(rider.clips), levels: LEVELS.rider, parts: [], soup: [...paint(pick(knight, [...body('Knight'), 'Knight_Head', 'Knight_Helmet', 'Knight_Cape', 'Round_Shield']), 'own'), ...wear(crest(), human('head')), ...wear(lance(rightHand), human('handslotr')), ...horse] },
+  arquero: { rig: 'persona', clips: WALKS, levels: LEVELS.person, parts: [], soup: [...paint(pick(hooded, [...body('Rogue'), 'Rogue_Head_Hooded', 'Rogue_Cape']), 'secondary'), ...wear(bow(leftHand), human('handslotl')), ...wear(quiver(), human('chest'))] },
+  catapulta: { rig: 'maquina', clips: Object.keys(siege.clips), levels: LEVELS.siege, parts: [], soup: createSiege().flatMap(({ geometry, bone }) => soupOf(geometry, () => [[bone, 1]])) },
 }
 
-const rigs: UnitFile['rigs'] = { persona: person, jinete: rider }
+const rigs: UnitFile['rigs'] = { persona: person, jinete: rider, maquina: siege }
 /** Posturas sueltas de un esqueleto, para comprobar desde ellas qué se ve. */
-function samples({ bones, clips, poses }: Rig): Matrix4[][] {
-  return Object.values(clips).flatMap(({ from, frames }) => [0, 0.3, 0.6].map((t) => {
+function samples({ bones, clips, poses }: Rig, names: readonly string[]): Matrix4[][] {
+  return names.map((name) => clips[name]!).flatMap(({ from, frames }) => [0, 0.3, 0.6].map((t) => {
     const at = (from + Math.floor(t * frames)) * bones * 12
     return Array.from({ length: bones }, (_, b) => {
       const e = poses.subarray(at + b * 12, at + b * 12 + 12)
@@ -204,12 +222,15 @@ function samples({ bones, clips, poses }: Rig): Matrix4[][] {
 }
 
 const models: UnitFile['models'] = {}
-for (const [name, { rig, levels, soup }] of Object.entries(RECIPES)) {
-  const visible = dropHidden(soup, samples(rigs[rig]!))
-  models[name] = await buildModel(rig, visible, levels)
+for (const [name, { rig, clips, levels, parts, soup }] of Object.entries(RECIPES)) {
+  const poses = samples(rigs[rig]!, clips)
+  const visible = dropHidden(soup, poses)
+  // Lo de quita y pon se mira aparte: no tapa el cuerpo, porque a veces no está.
+  const extra = parts.map((group) => ({ ...group, soup: dropHidden(group.soup, poses.slice(0, 1)) }))
+  models[name] = await buildModel(rig, clips, [{ part: 0, soup: visible, targets: levels }, ...extra])
   console.log(`${name}: ${soup.length / 3} triángulos, ${visible.length / 3} a la vista → ${models[name].levels.map((l) => l.count / 3).join(' / ')} con ${models[name].position.length / 3} vértices`)
 }
 for (const [name, rig] of Object.entries(rigs)) console.log(name, Object.entries(rig.clips).map(([clip, { frames, seconds, stride }]) => `${clip}: ${frames} posturas, ${seconds.toFixed(2)} s, ${(stride / seconds).toFixed(2)} casillas/s`).join(' | '))
-const file = encodeUnits({ rigs, models })
+const file = packLists({ rigs, models } satisfies UnitFile)
 await writeFile('public/assets/unidades.bin', file)
 console.log('unidades.bin', (file.length / 1024).toFixed(0), 'KB')

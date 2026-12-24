@@ -15,10 +15,11 @@ const GROUND: Record<number, Rgb> = {
 const NODE: Record<string, Rgb> = { comida: [190, 52, 74], madera: [56, 84, 46], oro: [246, 196, 62], piedra: [216, 219, 222] }
 
 /**
- * Dibuja el mapa visto desde arriba, con sombreado de relieve.
+ * Dibuja el mapa visto desde arriba, con sombreado de relieve. Sin colores no marca las
+ * bases, y con `bare` tampoco dibuja los recursos.
  * Es una función pura: sirve igual en la página que en las herramientas.
  */
-export function paintMap(map: GameMap, scale: number, colors: readonly Rgb[]): { width: number; data: Uint8ClampedArray<ArrayBuffer> } {
+export function paintMap(map: GameMap, scale: number, colors: readonly Rgb[], bare = false): { width: number; data: Uint8ClampedArray<ArrayBuffer> } {
   const { size, heights, ground, nodes, ruins, bases } = map
   const width = size * scale
   const data = new Uint8ClampedArray(width * width * 4)
@@ -53,13 +54,13 @@ export function paintMap(map: GameMap, scale: number, colors: readonly Rgb[]): {
       }
     }
   }
-  for (let k = 0; k < nodes.count; k++) {
+  for (let k = 0; k < (bare ? 0 : nodes.count); k++) {
     const kind = RESOURCES[nodes.kind[k]!]!
     fill(nodes.x[k]!, nodes.y[k]!, NODE[kind]!, 0, kind === 'madera' ? 0.82 + (nodes.variant[k]! / 255) * 0.4 : 1)
   }
   for (let k = 0; k < ruins.count; k++) fill(ruins.x[k]!, ruins.y[k]!, [92, 86, 92], 0)
 
-  for (const base of bases) {
+  for (const base of colors.length > 0 ? bases : []) {
     const color = colors[base.jugador % colors.length]!
     const cx = (base.x + 0.5) * scale
     const cy = (base.y + 0.5) * scale

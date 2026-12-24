@@ -6,9 +6,43 @@ La gráfica del equipo de medida rinde más o menos el doble que una de gama med
 
 ## Cómo repetir la medida
 
-Abre el juego con `?medir` al final de la dirección, cierra lo demás que use la gráfica y deja la ventana a la vista medio minuto. Juega con 500 unidades elegidas que van y vienen sin parar, a 1920 × 1080 y sin el tope de la pantalla, y espera a que la gráfica termine cada tanda. Incluye la simulación, las animaciones, las sombras y los aros de selección.
+Abre el juego con `?medir` al final de la dirección, cierra lo demás que use la gráfica y deja la ventana a la vista medio minuto. Juega con 500 unidades elegidas que van y vienen sin parar, a 1920 × 1080 y sin el tope de la pantalla, y espera a que la gráfica termine cada tanda. Incluye la simulación, las animaciones, las sombras y los aros de selección. Al final repite la medida con una base entera de 45 edificios.
 
 Para comparar dos versiones hay que medirlas una detrás de otra: con el equipo ocupado, los resultados pueden bajar a la mitad.
+
+## Fase 3: economía (24 de diciembre de 2026)
+
+Se añaden edificios, obras, cultivos, aldeanos que trabajan y árboles que caen al talarlos.
+
+Esta vez la ventana no estaba a la vista y todo fue más lento, también la versión anterior: sus cifras son más o menos la mitad que las que dio en su día. Para comparar sirve igual, porque las dos se midieron por turnos y dos veces, en las mismas condiciones.
+
+**Antes y después, en un bosque mediano con calidad media y 500 unidades. En cada casilla, las dos medidas:**
+
+| Versión | Cámara de juego | Lejos | Cerca | Sin unidades |
+| --- | ---: | ---: | ---: | ---: |
+| Fase 2 | 264 y 276 | 250 y 267 | 254 y 261 | 425 y 460 |
+| **Fase 3** | **279 y 254** | **271 y 252** | **267 y 238** | **467 y 513** |
+| Fase 3 con una base entera | 225 y 217 | 215 y 201 | 217 y 197 | |
+
+Entre las dos versiones no hay una diferencia que se pueda medir. La base entera tiene 45 edificios, cuatro de ellos en obras, y a sus aldeanos trabajando mientras el ejército va y viene: cuesta entre 0,7 y 1 ms por imagen y sigue por encima del listón, incluso en estas condiciones.
+
+**Imágenes por segundo en cada calidad:**
+
+| Calidad | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Baja | 681 y 725 | 675 y 681 | 773 y 652 |
+| **Media** | **279 y 254** | **271 y 252** | **267 y 238** |
+| Alta | 239 y 217 | 227 y 208 | 223 y 199 |
+
+**Mapas grandes vistos desde lejos, en calidad media:**
+
+| Llanura | Bosque | Desierto | Paso de montaña |
+| ---: | ---: | ---: | ---: |
+| 272 y 253 | 253 y 239 | 267 y 255 | 258 y 244 |
+
+Lo que más cuesta siguen siendo las sombras y la sombra en los rincones: al quitar una de las dos se pasa de unas 270 imágenes por segundo a unas 420.
+
+**La simulación.** En una partida normal de 15 minutos, con hasta 75 habitantes, cada paso gasta unos 0,12 ms. Con 500 unidades en marcha son entre 1,4 y 1,8 ms, igual que la fase 2 en estas condiciones: menos del 4 % del tiempo.
 
 ## Fase 2: unidades y movimiento (24 de diciembre de 2026)
 

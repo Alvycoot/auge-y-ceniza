@@ -3,11 +3,12 @@ import { loadAssets } from '../render/assets.ts'
 import { QUALITY_LEVELS, qualityOf, type Quality } from '../render/quality.ts'
 import { View } from '../render/view.ts'
 import mapas from '../data/mapas.json'
+import { isWalkable, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
 import { normalizeSettings } from '../sim/map/settings.ts'
-import type { MapSettings } from '../sim/map/types.ts'
+import { RESOURCES, type MapSettings } from '../sim/map/types.ts'
 import { InstantPaths } from '../sim/paths/service.ts'
 import { MapClient } from './map-client.ts'
-import { Match } from './match.ts'
+import { Match, PLAYER } from './match.ts'
 
 /** Unidades en pantalla que fija el encargo. */
 export const UNITS = 500
@@ -18,6 +19,9 @@ const BATCH = 48
 const BATCHES = 5
 /** Fotogramas entre dos órdenes: el ejército va y viene sin llegar a pararse. */
 const TURN = 150
+/** Los edificios de una base grande, y cuántos quedan en obras. */
+const TOWN: Partial<Record<BuildingType, number>> = { almacen: 3, molino: 2, cuartel: 2, galeria: 1, establo: 1, taller: 1, cultivo: 12, casa: 18 }
+const SITES = 4
 
 export interface Sample {
   grupo: string
@@ -50,6 +54,8 @@ interface Step {
   /** Distancia de la cámara. */
   distance: number
   map: MapSettings
+  /** Con una base entera y sus aldeanos trabajando. */
+  town?: boolean
 }
 
 const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1]!
@@ -72,7 +78,7 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
   let match: Match | null = null
   let clock = 0
   let shown: MapSettings | null = null
-  const prepare = async ({ quality, count, map }: Step) => {
+  const prepare = async ({ quality, count, map, town }: Step) => {
     if (map !== shown) {
       const generated = await client.generate(map)
       view.setMap(generated!.map)
@@ -82,8 +88,8 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
     }
     view.setQuality(quality)
     match = view.stage = new Match(view.landscape!.map, (grid) => new InstantPaths(grid), count)
-    match.selection.set(match.units.all.filter(match.isMine))
-    view.units.forget()
+    if (town) settle(match)
+    match.selection.set(town ? match.army : match.units.all.filter(match.isMine))
     clock = 0
   }
   const frame = () => {
@@ -117,6 +123,9 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
   for (const count of [100, 250, 1000]) {
     steps.push({ grupo: 'Más y menos unidades, en calidad media', prueba: `${count} unidades`, quality: media, count, distance: 40, map: forest })
   }
+  for (const [prueba, distance] of [['cámara de juego', 40], ['lejos', 96], ['cerca', 16]] as const) {
+    steps.push({ grupo: 'Con una base entera, en calidad media', prueba, quality: media, count: UNITS, distance, map: forest, town: true })
+  }
   for (const tipo of ['llanura', 'bosque', 'desierto', 'paso'] as const) {
     const map = normalizeSettings({ semilla: 'medida', tipo, tamano: 'grande', jugadores: 4 })
     steps.push({ grupo: 'Mapas grandes desde lejos, en calidad media', prueba: mapas.tipos[tipo].nombre, quality: media, count: UNITS, distance: 96, map })
@@ -129,7 +138,7 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
     onProgress(k, steps.length)
     // Un respiro para que la página pueda pintar el avance.
     await new Promise((resolve) => setTimeout(resolve, 30))
-    const key = JSON.stringify([step.quality, step.count, step.map])
+    const key = JSON.stringify([step.quality, step.count, step.map, step.town])
     if (key !== built) await prepare(step)
     built = key
     view.rig!.lookAt(spot.x, spot.z, step.distance, true)
@@ -175,6 +184,37 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
   view.dispose()
   const info = device.adapterInfo
   return { equipo: [info.vendor, info.architecture].filter(Boolean).join(' ') || 'desconocido', resolucion: `${WIDTH} × ${HEIGHT}`, unidades: UNITS, paso, muestras: samples }
+}
+
+/** Levanta una base entera alrededor del centro urbano, con obras a medias, y pone a cada aldeano a trabajar. */
+function settle(match: Match): void {
+  const { economy, simulation, units, nodes } = match
+  const { x, y } = match.base!
+  /** El hueco más cercano al centro urbano. */
+  const room = (type: BuildingType): [number, number] => {
+    for (let r = 4; r < 40; r++) {
+      for (let i = -r; i < r; i++) {
+        for (const [dx, dy] of [[i, -r], [r, i], [-i, r], [-r, -i]] as const) if (economy.site(type, x + dx, y + dy).problem === null) return [x + dx, y + dy]
+      }
+    }
+    throw new Error(`No hay sitio para ${type}`)
+  }
+  for (const [type, count] of Object.entries(TOWN) as [BuildingType, number][]) for (let k = 0; k < count; k++) economy.found(type, PLAYER, ...room(type))
+
+  const villagers = units.all.filter((id) => match.isMine(id) && units.data.Unit.type[id] === VILLAGER)
+  match.me.stock.fill(1000)
+  for (const id of villagers.splice(0, SITES)) {
+    const [tx, ty] = room('casa')
+    simulation.order({ kind: 'build', player: PLAYER, units: [id], type: 'casa', x: tx, y: ty, later: false })
+    // La obra tiene que ocupar su sitio antes de buscar el de la siguiente.
+    simulation.step()
+  }
+  for (const { id, type, player } of match.buildings.all) {
+    if (player === PLAYER && isWalkable(type)) simulation.order({ kind: 'work', player: PLAYER, units: villagers.splice(0, 1), building: id })
+  }
+  const far = (node: number) => (nodes.x[node]! - x) ** 2 + (nodes.y[node]! - y) ** 2
+  const nearest = RESOURCES.map((_, kind) => Array.from({ length: nodes.count }, (__, node) => node).filter((node) => nodes.kind[node] === kind).reduce((a, b) => (far(b) < far(a) ? b : a)))
+  for (const [k, id] of villagers.entries()) simulation.order({ kind: 'gather', player: PLAYER, units: [id], node: nearest[k % nearest.length]! })
 }
 
 /** Media de milisegundos por paso en una marcha de diez segundos hasta el centro del mapa. */

@@ -7,21 +7,31 @@ import { colorList } from '../tsl.ts'
 /**
  * Datos de cada copia:
  *  - `place`: x, altura, z e inclinación del suelo hacia delante.
- *  - `pose`: fila de la animación, fila de la anterior, cuánto pesa la anterior y bando.
+ *  - `pose`: fila de la animación, fila de la anterior, cuánto pesa la anterior y, juntos en
+ *    un número, el bando y las dos piezas de quita y pon que lleva (`packWorn`).
  *  - `face`: hacia dónde mira (x, z), tamaño y un número al azar fijo.
  */
 const place = () => attribute<'vec4'>('place', 'vec4')
 const pose = () => attribute<'vec4'>('pose', 'vec4')
 const face = () => attribute<'vec4'>('face', 'vec4')
 
+/** Junta en un número el bando, la herramienta y la carga. */
+export const packWorn = (player: number, tool: number, load: number): number => player + tool * 8 + load * 128
+const worn = () => int(pose().w.add(0.5))
+
 /** Coloca cada vértice leyendo su posición de la textura de animaciones. */
 function animate(frames: DataTexture) {
   const { width, height } = frames.image as { width: number; height: number }
   return Fn(() => {
     const column = float(vertexIndex).add(0.5).mul(1 / width).toVar()
-    const at = (row: Node<'float'>) => texture(frames, vec2(column, row.add(0.5).mul(1 / height)), 0).xyz
+    const at = (row: Node<'float'>) => texture(frames, vec2(column, row.add(0.5).mul(1 / height)), 0)
     const now = pose()
-    const p = mix(at(now.x), at(now.y), now.z).mul(face().z).toVar()
+    const first = at(now.x).toVar()
+    const p = mix(first.xyz, at(now.y).xyz, now.z).mul(face().z).toVar()
+    // Las piezas que no lleva puestas se encogen hasta desaparecer.
+    const part = int(first.w.add(0.5)).toVar()
+    const has = worn().toVar()
+    p.mulAssign(select(part.equal(0).or(part.equal(has.shiftRight(3).bitAnd(15))).or(part.equal(has.shiftRight(7))), float(1), float(0)))
     const look = face()
     const ground = place()
     // En cuesta, los cascos de delante quedan más altos que los de atrás.
@@ -42,7 +52,7 @@ export function createUnitMaterial(name: string, frames: DataTexture): MeshStand
   const coats = colorList(pelajes)
   const paint = attribute<'vec4'>('paint', 'vec4')
   const kind = int(paint.w.mul(8).add(0.5)).toVar()
-  const main = teams(int(pose().w.add(0.5)))
+  const main = teams(worn().bitAnd(7))
   const coat = coats(int(face().w.mul(pelajes.length)))
   const tint = select(kind.equal(1), main, select(kind.equal(2), main.mul(0.42), select(kind.equal(3), coat, vec3(1))))
   material.colorNode = vec4(paint.xyz.mul(2).mul(tint), 1)

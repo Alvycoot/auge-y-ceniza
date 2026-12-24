@@ -5,6 +5,9 @@ export type UnitType = keyof typeof unidades
 export const UNIT_TYPES = Object.keys(unidades) as UnitType[]
 export const UNIT_STATS = UNIT_TYPES.map((type) => unidades[type])
 
+/** Lo que está haciendo un aldeano. */
+export const Task = { None: 0, Gather: 1, Farm: 2, Build: 3, Deliver: 4 } as const
+
 /** Tope de unidades vivas a la vez, entre todos los bandos. */
 export const MAX_UNITS = 4096
 
@@ -29,12 +32,16 @@ const createComponents = () => ({
     faceY: floats(),
     /** Con qué grupo llegó. */
     group: new Uint32Array(MAX_UNITS),
-    /** Pasos seguidos sin que la empujen. */
+    /** Pasos seguidos sin que la empujen, y pasos seguidos con empujones. */
     calm: new Uint8Array(MAX_UNITS),
+    pressed: new Uint8Array(MAX_UNITS),
     /** Veces que ha intentado volver a su sitio y no la han dejado. */
     tries: new Uint8Array(MAX_UNITS),
     /** 1 si se quedó donde pudo: su sitio es donde la dejen. */
     loose: new Uint8Array(MAX_UNITS),
+    /** Dónde se conformó. */
+    restX: floats(),
+    restY: floats(),
   },
   /** Solo lo llevan las que van de camino. */
   Moving: {
@@ -63,6 +70,30 @@ const createComponents = () => ({
     /** Radio que ocupa el grupo alrededor del destino: ahí dentro cada una va por su cuenta y, si no hay forma de seguir, se conforma. */
     near: floats(),
   },
+  /** El trabajo de los aldeanos; en las demás unidades siempre está a cero. */
+  Job: {
+    /** Uno de `Task`. */
+    task: new Uint8Array(MAX_UNITS),
+    /** El recurso, la obra o el cultivo. */
+    target: new Int32Array(MAX_UNITS),
+    /** Su puesto, y la casilla que reserva para él, o -1. */
+    x: floats(),
+    y: floats(),
+    cell: new Int32Array(MAX_UNITS),
+    /** 1 si está en su puesto, trabajando. */
+    busy: new Uint8Array(MAX_UNITS),
+    /** Lo que lleva encima: posición en `RESOURCES` y cantidad. */
+    kind: new Uint8Array(MAX_UNITS),
+    load: new Uint8Array(MAX_UNITS),
+    /** Milésimas de la unidad que está sacando. */
+    work: new Uint16Array(MAX_UNITS),
+    /** Edificio al que va a dejar la carga, o 0. */
+    home: new Int32Array(MAX_UNITS),
+    /** Intentos fallidos de llegar. */
+    tries: new Uint8Array(MAX_UNITS),
+    /** Lo que hará al acabar la obra: el recurso más uno, el cultivo en negativo, o 0. */
+    after: new Int32Array(MAX_UNITS),
+  },
 })
 
 /** Las unidades de una partida. */
@@ -73,25 +104,28 @@ export class Units {
   private stale = false
 
   add(type: UnitType, player: number, x: number, y: number, faceX = 0, faceY = 1): number {
-    const { Unit, Position, Heading, Speed, Previous, Post } = this.data
+    const { Unit, Position, Heading, Speed, Previous, Post, Job } = this.data
     const id = addEntity(this.world)
     if (id >= MAX_UNITS) {
       removeEntity(this.world, id)
       throw new Error(`No caben más de ${MAX_UNITS - 1} unidades`)
     }
-    addComponents(this.world, id, Unit, Position, Heading, Speed, Previous, Post)
+    addComponents(this.world, id, Unit, Position, Heading, Speed, Previous, Post, Job)
     Unit.type[id] = UNIT_TYPES.indexOf(type)
     Unit.player[id] = player
     Unit.radius[id] = unidades[type].radio
-    Position.x[id] = Previous.x[id] = Post.x[id] = x
-    Position.y[id] = Previous.y[id] = Post.y[id] = y
+    Position.x[id] = Previous.x[id] = Post.x[id] = Post.restX[id] = x
+    Position.y[id] = Previous.y[id] = Post.y[id] = Post.restY[id] = y
     Heading.x[id] = Previous.headingX[id] = Post.faceX[id] = faceX
     Heading.y[id] = Previous.headingY[id] = Post.faceY[id] = faceY
     Speed.now[id] = 0
     Post.group[id] = 0
     Post.calm[id] = 0
+    Post.pressed[id] = 0
     Post.tries[id] = 0
     Post.loose[id] = 0
+    for (const part of Object.values(Job)) part[id] = 0
+    Job.cell[id] = -1
     this.stale = true
     return id
   }
@@ -116,6 +150,11 @@ export class Units {
       this.stale = false
     }
     return this.list
+  }
+
+  /** De una lista, las que existen y son de un bando, sin repetir y de menor a mayor. */
+  owned(ids: readonly number[], player: number): number[] {
+    return [...new Set(ids)].filter((id) => this.has(id) && this.data.Unit.player[id] === player).sort((a, b) => a - b)
   }
 
   isMoving(id: number): boolean {

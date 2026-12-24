@@ -1,16 +1,15 @@
 import { Color, type BufferGeometry, type Material } from 'three/webgpu'
-import { int, mix } from 'three/tsl'
-import bandos from '../data/bandos.json'
-import campamento from '../data/campamento.json'
+import { mix } from 'three/tsl'
 import { createRng } from '../sim/random.ts'
 import { RESOURCES, Suelo, type MapType, type ResourceId } from '../sim/map/types.ts'
 import type { Assets } from './assets.ts'
+import { Falling } from './falling.ts'
 import { BORDER, type Landscape } from './landscape.ts'
 import { createModels } from './models.ts'
 import { createPropMaterial, createStoneMaterial } from './prop-material.ts'
 import { Scatter, type Placement } from './scatter.ts'
 import type { Ambience } from './terrain.ts'
-import { colorList, rgb } from './tsl.ts'
+import { rgb } from './tsl.ts'
 
 interface TreeKind {
   model: string
@@ -47,12 +46,15 @@ const TREES: Record<MapType, TreeKind[]> = {
 
 export interface Props {
   scatter: Scatter
+  falling: Falling
+  /** Quita un recurso agotado. Con `show` se le ve caer. */
+  remove(node: number, show: boolean): void
   dispose(): void
 }
 
 let ownModels: Map<string, BufferGeometry> | null = null
 
-/** Planta el mapa: árboles, minas, ruinas, campamentos y vegetación menuda. */
+/** Planta el mapa: árboles, minas, ruinas y vegetación menuda. */
 export function createProps(land: Landscape, assets: Assets, ambience: Ambience, options: { relief: boolean; detail: number }): Props {
   ownModels ??= createModels()
   const model = (name: string) => {
@@ -70,7 +72,6 @@ export function createProps(land: Landscape, assets: Assets, ambience: Ambience,
   const grassLight = rgb(ambience.suelo.hierba[1]!)
   const rockDark = rgb(ambience.suelo.roca[0]!)
   const rockLight = rgb(ambience.suelo.roca[1]!)
-  const players = colorList(bandos.colores)
   const stoneDark = rgb(new Color(ambience.suelo.roca[0]).lerp(new Color('#a59d8c'), 0.35))
   const stoneLight = rgb(new Color(ambience.suelo.roca[1]).lerp(new Color('#ddd2ba'), 0.55))
 
@@ -81,8 +82,6 @@ export function createProps(land: Landscape, assets: Assets, ambience: Ambience,
     rigido: createPropMaterial({ name: 'Rígido', roughness: 0.85 }),
     piedra: createPropMaterial({ name: 'Piedra', roughness: 0.92, tint: (t) => mix(rockDark, rockLight, t) }),
     oro: createPropMaterial({ name: 'Oro', roughness: 0.34, metalness: 0.75 }),
-    tela: createPropMaterial({ name: 'Tela', sway: 0.0035, roughness: 0.8, tint: (t) => players(int(t.add(0.5))) }),
-    fuego: createPropMaterial({ name: 'Fuego', glow: 2.6, sway: 0.1 }),
     sillares: createStoneMaterial(assets, stoneDark, stoneLight, options.relief),
   }
 
@@ -96,13 +95,20 @@ export function createProps(land: Landscape, assets: Assets, ambience: Ambience,
 
   plantNodes()
   buildRuins()
-  buildCamps()
   if (options.detail > 0) sowDetail(options.detail)
 
   for (const [name, { material, castShadow, list }] of layers) scatter.addLayer(model(name), material, list, { name, castShadow })
+  const falling = new Falling()
+  const wood = RESOURCES.indexOf('madera')
   return {
     scatter,
+    falling,
+    remove(node, show) {
+      const falls = map.nodes.kind[node] === wood
+      scatter.hideNode(node, show ? (mesh, place, look) => falling.add(mesh.geometry, mesh.material as Material, place, look, falls) : undefined)
+    },
     dispose() {
+      falling.clear()
       scatter.dispose()
       for (const material of Object.values(materials)) material.dispose()
     },
@@ -133,16 +139,16 @@ export function createProps(land: Landscape, assets: Assets, ambience: Ambience,
         const tree = bag[nodes.variant[k]! % bag.length]!
         const tint = rng.next()
         withMirrors(x, z, (px, pz) =>
-          put(tree.model, tree.model === 'mata' ? materials.matas : materials.hojas, { x: px, z: pz, scale: rng.range(...tree.scale), turn: spin(), tint, stretch: rng.range(0.9, 1.14) }),
+          put(tree.model, tree.model === 'mata' ? materials.matas : materials.hojas, { x: px, z: pz, scale: rng.range(...tree.scale), turn: spin(), tint, stretch: rng.range(0.9, 1.14), node: k }),
         )
       } else if (kind === 'comida') {
-        put(map.settings.tipo === 'desierto' ? 'mata_higos' : 'mata_bayas', materials.matas, { x, z, scale: rng.range(1.2, 1.4), turn: spin(), tint: rng.range(0.2, 0.7), stretch: 1 })
+        put(map.settings.tipo === 'desierto' ? 'mata_higos' : 'mata_bayas', materials.matas, { x, z, scale: rng.range(1.2, 1.4), turn: spin(), tint: rng.range(0.2, 0.7), stretch: 1, node: k })
       } else if (kind === 'oro') {
         const turn = spin()
-        put('rock_single_C', materials.piedra, { x, z, scale: rng.range(3, 3.4), turn, tint: 0.35, stretch: 1.05, sink: 0.04 })
-        put('oro', materials.oro, { x, z, scale: rng.range(0.95, 1.15), turn: spin(), tint: 0, stretch: 1, sink: 0.02 })
+        put('rock_single_C', materials.piedra, { x, z, scale: rng.range(3, 3.4), turn, tint: 0.35, stretch: 1.05, sink: 0.04, node: k })
+        put('oro', materials.oro, { x, z, scale: rng.range(0.95, 1.15), turn: spin(), tint: 0, stretch: 1, sink: 0.02, node: k })
       } else {
-        put('cantera', materials.rigido, { x, z, scale: rng.range(1.12, 1.3), turn: spin(), tint: 0, stretch: rng.range(0.9, 1.15), sink: 0.06 })
+        put('cantera', materials.rigido, { x, z, scale: rng.range(1.12, 1.3), turn: spin(), tint: 0, stretch: rng.range(0.9, 1.15), sink: 0.06, node: k })
       }
     }
   }
@@ -156,15 +162,6 @@ export function createProps(land: Landscape, assets: Assets, ambience: Ambience,
       const quarter = rng.int(0, 3) * (Math.PI / 2)
       if (ruins.kind[k] === 1) put(height > 2 ? 'columna' : 'columna_rota', materials.sillares, { x, z, scale: 1, turn: quarter, tint: 0, stretch: 1, sink: 0.05 })
       else put(rng.next() < 0.5 ? 'muro_a' : 'muro_b', materials.sillares, { x, z, scale: 1, turn: quarter, tint: 0, stretch: 0.5 + height * 0.52, sink: 0.05 })
-    }
-  }
-
-  function buildCamps() {
-    for (const base of map.bases) {
-      for (const { modelo, material, x, y, tamano, giro } of campamento) {
-        const tint = modelo === 'estandarte' ? base.jugador : 0
-        put(modelo, materials[material as 'tela' | 'rigido' | 'fuego'], { x: base.x + 0.5 + x, z: base.y + 0.5 + y, scale: tamano, turn: giro, tint, stretch: 1 }, material !== 'fuego')
-      }
     }
   }
 

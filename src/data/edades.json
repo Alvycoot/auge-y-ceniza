@@ -1,0 +1,5 @@
+[
+  { "nombre": "Edad de la Lumbre", "corto": "Lumbre", "coste": {}, "tiempo": 0 },
+  { "nombre": "Edad de la Fragua", "corto": "Fragua", "coste": { "comida": 400, "oro": 150 }, "tiempo": 45 },
+  { "nombre": "Edad del Auge", "corto": "Auge", "coste": { "comida": 800, "oro": 400 }, "tiempo": 60 }
+]

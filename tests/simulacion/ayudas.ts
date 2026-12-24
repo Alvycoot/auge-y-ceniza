@@ -1,6 +1,6 @@
-import type { GameMap } from '../../src/sim/map/types.ts'
+import { RESOURCES, type GameMap, type ResourceId } from '../../src/sim/map/types.ts'
 import { InstantPaths, type PathAnswer, type PathQuery, type PathSource } from '../../src/sim/paths/service.ts'
-import { NORMAL, passWidths, type WalkGrid } from '../../src/sim/paths/walk-grid.ts'
+import { NORMAL, passWidths, type GridChange, type WalkGrid } from '../../src/sim/paths/walk-grid.ts'
 import { createRng } from '../../src/sim/random.ts'
 import { Simulation, TICKS } from '../../src/sim/simulation.ts'
 import type { UnitType } from '../../src/sim/units.ts'
@@ -13,12 +13,27 @@ export function draw(...rows: string[]): WalkGrid {
 }
 
 type Wall = [x0: number, y0: number, x1: number, y1: number]
+type Node = [kind: ResourceId, x: number, y: number, amount: number]
 
-/** Mapa llano y sin bases, con los muros que se digan. */
-export function flatMap(size: number, walls: Wall[] = []): GameMap {
+/** Mapa llano, con los muros, los recursos y las bases que se digan. */
+export function flatMap(size: number, walls: Wall[] = [], nodes: Node[] = [], bases: { x: number; y: number }[] = []): GameMap {
   const blocked = new Uint8Array(size * size)
   for (const [x0, y0, x1, y1] of walls) for (let y = y0; y <= y1; y++) blocked.fill(1, y * size + x0, y * size + x1 + 1)
-  return { size, blocked, ground: new Uint8Array(size * size), bases: [] } as unknown as GameMap
+  for (const [, x, y] of nodes) blocked[y * size + x] = 1
+  return {
+    size,
+    blocked,
+    ground: new Uint8Array(size * size),
+    heights: new Float32Array((size + 1) * (size + 1)),
+    bases: bases.map((base, jugador) => ({ jugador, ...base })),
+    nodes: {
+      count: nodes.length,
+      x: Uint16Array.from(nodes, ([, x]) => x),
+      y: Uint16Array.from(nodes, ([, , y]) => y),
+      kind: Uint8Array.from(nodes, ([kind]) => RESOURCES.indexOf(kind)),
+      amount: Uint16Array.from(nodes, ([, , , amount]) => amount),
+    },
+  } as unknown as GameMap
 }
 
 export const simulate = (map: GameMap) => new Simulation(map, (grid) => new InstantPaths(grid))
@@ -63,7 +78,7 @@ export function anyInsideWall(sim: Simulation): boolean {
 
 /** Rutas que tardan en llegar, unas más que otras, como las de un hilo de verdad. */
 export class SlowPaths implements PathSource {
-  private readonly inner: InstantPaths
+  private readonly inner: PathSource
   private readonly rng = createRng('lentitud')
   private readonly late = new Map<number, number>()
 
@@ -74,6 +89,10 @@ export class SlowPaths implements PathSource {
   request(id: number, query: PathQuery): void {
     this.inner.request(id, query)
     this.late.set(id, this.rng.int(0, 9))
+  }
+
+  change(change: GridChange): void {
+    this.inner.change(change)
   }
 
   /** Cada pregunta acerca un poco la respuesta. */

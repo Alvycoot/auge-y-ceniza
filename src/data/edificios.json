@@ -1,0 +1,95 @@
+{
+  "casa": {
+    "nombre": "Casa",
+    "descripcion": "Da sitio a seis habitantes más.",
+    "lado": 3,
+    "alto": 2.9,
+    "edad": 0,
+    "coste": { "madera": 40 },
+    "tiempo": 14,
+    "plazas": 6
+  },
+  "almacen": {
+    "nombre": "Almacén",
+    "descripcion": "Para dejar madera, oro y piedra. Cuanto más cerca de árboles y minas, mejor.",
+    "lado": 3,
+    "alto": 2.2,
+    "edad": 0,
+    "coste": { "madera": 70 },
+    "tiempo": 16,
+    "guarda": ["madera", "oro", "piedra"]
+  },
+  "molino": {
+    "nombre": "Molino",
+    "descripcion": "Para dejar la comida. Ponlo junto a las bayas y rodéalo de cultivos.",
+    "lado": 3,
+    "alto": 3.8,
+    "edad": 0,
+    "coste": { "madera": 70 },
+    "tiempo": 16,
+    "guarda": ["comida"]
+  },
+  "cultivo": {
+    "nombre": "Cultivo",
+    "descripcion": "Da comida sin agotarse nunca. Lo trabaja un solo aldeano.",
+    "lado": 3,
+    "alto": 0.6,
+    "edad": 0,
+    "coste": { "madera": 50 },
+    "tiempo": 9,
+    "cosecha": 0.5
+  },
+  "cuartel": {
+    "nombre": "Cuartel",
+    "descripcion": "Entrena soldados.",
+    "lado": 4,
+    "alto": 3.6,
+    "edad": 0,
+    "coste": { "madera": 140 },
+    "tiempo": 28,
+    "entrena": ["soldado"]
+  },
+  "galeria": {
+    "nombre": "Galería de tiro",
+    "descripcion": "Entrena arqueros.",
+    "lado": 4,
+    "alto": 3.8,
+    "edad": 1,
+    "coste": { "madera": 150, "oro": 30 },
+    "tiempo": 30,
+    "entrena": ["arquero"]
+  },
+  "establo": {
+    "nombre": "Establo",
+    "descripcion": "Entrena jinetes.",
+    "lado": 4,
+    "alto": 2.8,
+    "edad": 1,
+    "coste": { "madera": 150, "piedra": 50 },
+    "tiempo": 32,
+    "entrena": ["jinete"]
+  },
+  "taller": {
+    "nombre": "Taller de asedio",
+    "descripcion": "Construye catapultas.",
+    "lado": 4,
+    "alto": 3,
+    "edad": 2,
+    "coste": { "madera": 200, "piedra": 120 },
+    "tiempo": 40,
+    "entrena": ["catapulta"]
+  },
+  "centro": {
+    "nombre": "Centro urbano",
+    "descripcion": "Forma aldeanos, guarda de todo y es donde se pasa de edad.",
+    "lado": 5,
+    "alto": 4.8,
+    "edad": 2,
+    "coste": { "madera": 300, "piedra": 200 },
+    "tiempo": 80,
+    "plazas": 10,
+    "guarda": ["comida", "madera", "oro", "piedra"],
+    "entrena": ["aldeano"],
+    "avanza": true
+  }
+}

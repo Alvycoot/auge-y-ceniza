@@ -1,8 +1,4 @@
 {
   "guarnicion": { "soldado": 6, "arquero": 4, "jinete": 2, "aldeano": 3 },
-  "ejercito": {
-    "tamanos": [30, 100, 250, 500],
-    "inicio": 100,
-    "reparto": { "soldado": 50, "arquero": 25, "jinete": 15, "aldeano": 10 }
-  }
+  "ejercito": { "soldado": 50, "arquero": 25, "jinete": 15, "aldeano": 10 }
 }

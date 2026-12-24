@@ -1,9 +1,9 @@
 {
   "tipos": {
-    "comida": { "nombre": "Comida", "fuente": "Bayas", "porCasilla": 125 },
-    "madera": { "nombre": "Madera", "fuente": "Árbol", "porCasilla": 100 },
-    "oro": { "nombre": "Oro", "fuente": "Mina de oro", "porCasilla": 400 },
-    "piedra": { "nombre": "Piedra", "fuente": "Cantera", "porCasilla": 350 }
+    "comida": { "nombre": "Comida", "fuente": "Bayas", "porCasilla": 125, "ritmo": 0.68 },
+    "madera": { "nombre": "Madera", "fuente": "Árbol", "porCasilla": 100, "ritmo": 0.58 },
+    "oro": { "nombre": "Oro", "fuente": "Mina de oro", "porCasilla": 400, "ritmo": 0.52 },
+    "piedra": { "nombre": "Piedra", "fuente": "Cantera", "porCasilla": 350, "ritmo": 0.5 }
   },
   "inicio": [
     { "recurso": "comida", "casillas": 6, "distancia": 9 },

@@ -1,16 +1,28 @@
 import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshBasicNodeMaterial, PlaneGeometry, type DataTexture, type Node } from 'three/webgpu'
-import { atan, attribute, float, Fn, fract, fwidth, length, max, mix, positionGeometry, select, smoothstep, texture, vec3, vec4 } from 'three/tsl'
+import { atan, attribute, cameraPosition, float, Fn, fract, fwidth, length, max, mix, positionGeometry, select, smoothstep, step, texture, vec3, vec4 } from 'three/tsl'
 import { BORDER, SUBDIV } from '../landscape.ts'
 
 const MOST = 5000
 /** El dibujo se sale un poco del radio, para que quepa el borde. */
 const MARGIN = 1.35
+/** Lo que se separa el marco de las paredes del edificio. */
+const FRAME = 0.14
 /** Lo que se levanta del suelo para que no lo tape la hierba baja. */
 const LIFT = 0.05
+/** Lo que se acercan a la cámara las señales de un árbol o una mina, para que no las tape la copa. En pantalla caen en el mismo sitio. */
+const AHEAD = 3
 
 export type Tone = readonly [r: number, g: number, b: number, alpha: number]
 
-/** Señales pintadas en el suelo: aros de selección y destinos de las órdenes. */
+/** Clases de señal, por el número que va en la parte entera de su cuarto dato. */
+const RING = 0
+const GOAL = 1
+const DOT = 2
+const ACROSS = 3
+const DOWN = 4
+const TILE = 5
+
+/** Señales pintadas en el suelo: aros de selección, marcos de edificios y destinos de las órdenes. */
 export class Marks {
   readonly mesh: Mesh<InstancedBufferGeometry>
   /** Ocho números por señal: sitio, radio y clase, y después el color. */
@@ -36,7 +48,10 @@ export class Marks {
     material.positionNode = Fn(() => {
       const at = spot.xy.add(positionGeometry.xz.mul(spot.z.mul(MARGIN))).toVar()
       const uv = at.add(BORDER).mul(SUBDIV).add(0.5).mul(1 / side)
-      return vec3(at.x, max(texture(heights, uv, 0).x, 0).add(LIFT), at.y)
+      const ground = vec3(at.x, max(texture(heights, uv, 0).x, 0).add(LIFT), at.y).toVar()
+      // Los destinos y los aros con edad: del 0,25 al 2.
+      const ahead = step(0.25, spot.w).mul(step(spot.w, 2))
+      return ground.add(cameraPosition.sub(ground).normalize().mul(ahead.mul(AHEAD)))
     })()
     const p = positionGeometry.xz.mul(MARGIN)
     /** Raya circular sin dientes de sierra. `wide` es su grosor en casillas; de lejos nunca baja de `pixels`. */
@@ -61,9 +76,23 @@ export class Marks {
       // Sitio de cada unidad: un punto que aparece y se apaga.
       const post = smoothstep(1, 0.75, d).mul(smoothstep(0, 0.12, age))
       const fade = smoothstep(1, 0.55, age)
+      // Marco de un edificio: un tramo por casilla, a lo ancho o a lo largo.
+      const across = kind.equal(ACROSS)
+      const along = select(across, p.x, p.y).abs()
+      const off = select(across, p.y, p.x).abs().toVar()
+      const inside = smoothstep(1.02, 1, along)
+      const bar = line(off, float(0), 0.06, 2.2).mul(inside)
+      const rim = line(off, float(0), 0.13, 4).mul(inside)
+      // Casilla donde se quiere construir: cuadro lleno con el borde más marcado.
+      const reach2 = max(p.x.abs(), p.y.abs())
+      const tile = smoothstep(0.96, 0.92, reach2).mul(mix(float(0.55), float(1), smoothstep(0.8, 0.9, reach2)))
+
+      const framed = kind.greaterThan(2.5).and(kind.lessThan(4.5))
       const chosen = kind.lessThan(0.5)
-      const alpha = select(chosen, max(ring, edge.mul(0.5)), select(kind.lessThan(1.5), max(dash, dot), post).mul(fade))
-      const color = select(chosen, mix(vec3(0.03, 0.02, 0.015), tone.xyz, ring), tone.xyz)
+      const shape = select(chosen, max(ring, edge.mul(0.5)), select(framed, max(bar, rim.mul(0.5)), tile))
+      const alpha = select(kind.greaterThan(0.5).and(kind.lessThan(2.5)), select(kind.lessThan(1.5), max(dash, dot), post).mul(fade), shape)
+      const lit = select(chosen, ring, select(framed, bar, float(1)))
+      const color = mix(vec3(0.03, 0.02, 0.015), tone.xyz, select(chosen.or(framed), lit, float(1)))
       return vec4(color, alpha.mul(tone.w))
     })()
     this.mesh = new Mesh(geometry, material)
@@ -75,19 +104,37 @@ export class Marks {
     this.count = 0
   }
 
-  /** Aro bajo una unidad. */
-  ring(x: number, z: number, radius: number, tone: Tone): void {
-    this.add(x, z, radius, 0, 0, tone)
+  /** Aro bajo una unidad. Con `ahead` se ve por delante de lo que haya encima. */
+  ring(x: number, z: number, radius: number, tone: Tone, ahead = false): void {
+    this.add(x, z, radius, RING, ahead ? 0.5 : 0, tone)
   }
 
   /** Destino de una orden; `age` va de 0 a 1 mientras se apaga. */
   goal(x: number, z: number, radius: number, age: number, tone: Tone): void {
-    this.add(x, z, radius, 1, age, tone)
+    this.add(x, z, radius, GOAL, age, tone)
   }
 
   /** Sitio que le toca a una unidad. */
   dot(x: number, z: number, radius: number, age: number, tone: Tone): void {
-    this.add(x, z, radius, 2, age, tone)
+    this.add(x, z, radius, DOT, age, tone)
+  }
+
+  /** Marco alrededor de un edificio cuadrado con la esquina noroeste en ese punto. */
+  frame(x: number, z: number, side: number, tone: Tone): void {
+    const [x0, z0, long] = [x - FRAME, z - FRAME, side + FRAME * 2]
+    const step = long / side
+    for (let k = 0; k < side; k++) {
+      const at = step * (k + 0.5)
+      for (const edge of [0, long]) {
+        this.add(x0 + at, z0 + edge, step / 2, ACROSS, 0, tone)
+        this.add(x0 + edge, z0 + at, step / 2, DOWN, 0, tone)
+      }
+    }
+  }
+
+  /** Casilla marcada; se da su esquina noroeste. */
+  tile(x: number, z: number, tone: Tone): void {
+    this.add(x + 0.5, z + 0.5, 0.5, TILE, 0, tone)
   }
 
   /** La clase de señal va en la parte entera del cuarto dato y su edad en los decimales. */
@@ -98,7 +145,8 @@ export class Marks {
     data[o] = x
     data[o + 1] = z
     data[o + 2] = radius
-    data[o + 3] = kind + Math.max(0, Math.min(0.999, age))
+    // Nunca un entero justo: al repartirlo por el triángulo la gráfica podría redondearlo a la clase de al lado.
+    data[o + 3] = kind + Math.max(0.002, Math.min(0.998, age))
     data[o + 4] = tone[0]
     data[o + 5] = tone[1]
     data[o + 6] = tone[2]

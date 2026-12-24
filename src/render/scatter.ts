@@ -8,10 +8,12 @@ export interface Placement {
   scale: number
   /** Giro en radianes. */
   turn: number
-  /** De 0 a 1: elige el tono dentro de la gama; en los estandartes, el jugador. */
+  /** De 0 a 1: elige el tono dentro de la gama. */
   tint: number
   /** Estira solo la altura. */
   stretch: number
+  /** El recurso del mapa que representa, si es alguno: desaparece con él. */
+  node?: number
 }
 
 export interface LayerOptions {
@@ -25,6 +27,10 @@ interface Layer {
   look: InstancedBufferAttribute
   allPlace: Float32Array
   allLook: Float32Array
+  /** El tamaño de cada copia, para devolvérselo a las que se han escondido. */
+  sizes: Float32Array
+  /** Recurso de cada copia, o -1 si es solo adorno. */
+  nodes: Int32Array
   /** Dónde empieza cada celda dentro de los datos ordenados. */
   start: Uint32Array
 }
@@ -48,6 +54,10 @@ export class Scatter {
   private visibleCells: Uint8Array
   private readonly frustum = new Frustum()
   private readonly viewProjection = new Matrix4()
+  /** Las copias de cada recurso. */
+  private readonly byNode = new Map<number, { layer: Layer; slot: number }[]>()
+  /** Se ha escondido o enseñado algo. */
+  private stale = true
   /** Copias que se están dibujando ahora mismo. */
   drawn = 0
 
@@ -65,7 +75,7 @@ export class Scatter {
     }
   }
 
-  private cellOf(p: Placement): number {
+  private cellOf(p: { x: number; z: number }): number {
     const cx = Math.min(this.perSide - 1, Math.max(0, Math.floor((p.x + BORDER) / CELL)))
     const cy = Math.min(this.perSide - 1, Math.max(0, Math.floor((p.z + BORDER) / CELL)))
     return cy * this.perSide + cx
@@ -81,10 +91,14 @@ export class Scatter {
     const next = start.slice()
     const allPlace = new Float32Array(placements.length * 4)
     const allLook = new Float32Array(placements.length * 4)
+    const sizes = new Float32Array(placements.length)
+    const nodes = new Int32Array(placements.length)
     for (const p of placements) {
-      const k = next[this.cellOf(p)]!++ * 4
-      allPlace.set([p.x, p.y, p.z, p.scale], k)
-      allLook.set([Math.cos(p.turn), Math.sin(p.turn), p.tint, p.stretch], k)
+      const slot = next[this.cellOf(p)]!++
+      allPlace.set([p.x, p.y, p.z, p.scale], slot * 4)
+      allLook.set([Math.cos(p.turn), Math.sin(p.turn), p.tint, p.stretch], slot * 4)
+      sizes[slot] = p.scale
+      nodes[slot] = p.node ?? -1
     }
 
     const geometry = new InstancedBufferGeometry()
@@ -103,13 +117,54 @@ export class Scatter {
     mesh.frustumCulled = false
     mesh.matrixAutoUpdate = false
     this.group.add(mesh)
-    this.layers.push({ mesh, place, look, allPlace, allLook, start })
+    const layer: Layer = { mesh, place, look, allPlace, allLook, sizes, nodes, start }
+    this.layers.push(layer)
+    nodes.forEach((node, slot) => {
+      if (node < 0) return
+      const same = this.byNode.get(node)
+      if (same) same.push({ layer, slot })
+      else this.byNode.set(node, [{ layer, slot }])
+    })
+  }
+
+  /** Esconde un recurso. `each` recibe las copias que tenía, por si hay que despedirlas de alguna forma. */
+  hideNode(node: number, each?: (mesh: Mesh<InstancedBufferGeometry>, place: Float32Array, look: Float32Array) => void): void {
+    for (const { layer, slot } of this.byNode.get(node) ?? []) {
+      const at = slot * 4
+      each?.(layer.mesh, layer.allPlace.slice(at, at + 4), layer.allLook.slice(at, at + 4))
+      layer.allPlace[at + 3] = 0
+      this.stale = true
+    }
+  }
+
+  /** Esconde los adornos de un trozo de suelo, porque se construye encima. */
+  clear(x0: number, z0: number, x1: number, z1: number): void {
+    const [first, last] = [this.cellOf({ x: x0, z: z0 }), this.cellOf({ x: x1, z: z1 })]
+    const width = (last % this.perSide) - (first % this.perSide)
+    for (const { start, allPlace, nodes } of this.layers) {
+      for (let row = first; row <= last; row += this.perSide) {
+        for (let slot = start[row]!; slot < start[row + width + 1]!; slot++) {
+          const x = allPlace[slot * 4]!
+          const z = allPlace[slot * 4 + 2]!
+          if (nodes[slot]! >= 0 || x < x0 || x > x1 || z < z0 || z > z1) continue
+          allPlace[slot * 4 + 3] = 0
+          this.stale = true
+        }
+      }
+    }
+  }
+
+  /** Vuelve a enseñarlo todo, como al empezar. */
+  restore(): void {
+    for (const { sizes, allPlace } of this.layers) sizes.forEach((size, slot) => (allPlace[slot * 4 + 3] = size))
+    this.stale = true
   }
 
   /** Decide qué se ve. Se llama en cada fotograma y casi siempre termina sin hacer nada. */
   update(camera: PerspectiveCamera): void {
     this.frustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
-    let changed = false
+    let changed = this.stale
+    this.stale = false
     for (let c = 0; c < this.boxes.length; c++) {
       const seen = this.frustum.intersectsBox(this.boxes[c]!) ? 1 : 0
       if (this.visibleCells[c] !== seen) {
@@ -146,6 +201,7 @@ export class Scatter {
     // La forma del modelo es compartida; aquí solo se liberan las listas propias.
     for (const layer of this.layers) layer.mesh.geometry.dispose()
     this.layers = []
+    this.byNode.clear()
     this.group.clear()
   }
 }

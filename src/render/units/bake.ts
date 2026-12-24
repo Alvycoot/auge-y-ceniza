@@ -11,7 +11,7 @@ export interface Baked {
   /** Una columna por vértice y una fila por fotograma. */
   width: number
   height: number
-  /** Posición de cada vértice en medias precisiones: x, y, z y un hueco. */
+  /** Cada vértice en medias precisiones: x, y, z y la pieza de quita y pon a la que pertenece. */
   data: Uint16Array<ArrayBuffer>
   clips: Record<string, BakedClip>
 }
@@ -24,11 +24,12 @@ export interface Baked {
  * filas seguidas el último enlace con el primero.
  */
 export function bakeUnit(model: UnitModel, rig: Rig): Baked {
-  const { position, bones, weights } = model
+  const { position, bones, weights, part } = model
   const width = position.length / 3
   const clips: Record<string, BakedClip> = {}
   let height = 0
-  for (const [name, clip] of Object.entries(rig.clips)) {
+  for (const name of model.clips) {
+    const clip = rig.clips[name]!
     clips[name] = { ...clip, row: height }
     height += clip.frames + 1
   }
@@ -51,6 +52,7 @@ export function bakeUnit(model: UnitModel, rig: Rig): Baked {
         const z = position[v * 3 + 2]!
         const o = ((row + f) * width + v) * 4
         for (let axis = 0; axis < 3; axis++) data[o + axis] = DataUtils.toHalfFloat(mixed[axis * 4]! * x + mixed[axis * 4 + 1]! * y + mixed[axis * 4 + 2]! * z + mixed[axis * 4 + 3]!)
+        data[o + 3] = DataUtils.toHalfFloat(part[v]!)
       }
     }
     const first = row * width * 4

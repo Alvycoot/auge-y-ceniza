@@ -4,8 +4,7 @@ import type { PathAnswer, PathQuery, PathSource } from './service.ts'
 export const ROUTE_DELAY = 2
 
 interface Route {
-  kind: PathQuery['kind']
-  due: number
+  query: PathQuery
   answer: PathAnswer | null
   /** Unidades que la siguen. */
   users: number
@@ -15,7 +14,8 @@ interface Route {
 export class Routes {
   private readonly source: PathSource
   private readonly routes = new Map<number, Route>()
-  private waiting: number[] = []
+  /** Preguntas sin contestar: su número, la ruta a la que pertenecen y el paso en que toca recogerlas. */
+  private waiting: { request: number; route: number; due: number }[] = []
   private last = 0
 
   constructor(source: PathSource) {
@@ -23,26 +23,40 @@ export class Routes {
   }
 
   ask(query: PathQuery, tick: number): number {
-    const id = ++this.last
-    this.source.request(id, query)
-    this.routes.set(id, { kind: query.kind, due: tick + ROUTE_DELAY, answer: null, users: 0 })
-    this.waiting.push(id)
+    const id = this.last + 1
+    this.routes.set(id, { query, answer: null, users: 0 })
+    this.send(id, query, tick)
     return id
+  }
+
+  private send(route: number, query: PathQuery, tick: number): void {
+    const request = ++this.last
+    this.source.request(request, query)
+    this.waiting.push({ request, route, due: tick + ROUTE_DELAY })
+  }
+
+  /** Vuelve a pedir los mapas de flechas, porque se ha cerrado algún paso. Hasta que lleguen valen los anteriores. */
+  renewFields(tick: number): void {
+    for (const [id, { query }] of this.routes) if (query.kind === 'field') this.send(id, query, tick)
   }
 
   /** ¿Han llegado todas las respuestas que tocan en este paso? */
   ready(tick: number): boolean {
-    return this.waiting.every((id) => this.routes.get(id)!.due > tick || this.source.has(id))
+    return this.waiting.every(({ request, due }) => due > tick || this.source.has(request))
   }
 
   /** Recoge las respuestas que tocan en este paso. */
   collect(tick: number): void {
     if (this.waiting.length === 0) return
-    this.waiting = this.waiting.filter((id) => {
-      const route = this.routes.get(id)!
-      if (route.due > tick) return true
-      route.answer = this.source.take(id)
-      if (route.users === 0) this.routes.delete(id)
+    this.waiting = this.waiting.filter(({ request, route: id, due }) => {
+      if (due > tick) return true
+      const answer = this.source.take(request)
+      const route = this.routes.get(id)
+      // Una ruta que ya nadie seguía cuando se renovó puede haberse olvidado.
+      if (route) {
+        route.answer = answer
+        if (route.users === 0) this.routes.delete(id)
+      }
       return false
     })
   }
@@ -54,7 +68,7 @@ export class Routes {
 
   /** ¿Lleva a un sitio concreto, y no a la meta de todo un grupo? */
   isOwn(id: number): boolean {
-    return this.routes.get(id)?.kind === 'path'
+    return this.routes.get(id)?.query.kind === 'path'
   }
 
   follow(id: number): void {

@@ -1,18 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import tropas from '../../src/data/tropas.json' with { type: 'json' }
-import { composeArmy, Match } from '../../src/app/match.ts'
+import { composeArmy, Match, PLAYER } from '../../src/app/match.ts'
+import { START } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
+import { RESOURCES } from '../../src/sim/map/types.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
 import { worstOverlap } from '../simulacion/ayudas.ts'
 
 const map = generateMap(normalizeSettings({ semilla: 'pruebas', tipo: 'llanura', tamano: 'pequeno', jugadores: 3 }))
-const start = (army = 30) => new Match(map, (grid) => new InstantPaths(grid), army)
+/** Una partida normal, o con un ejército ya hecho si se dice de cuántos. */
+const start = (army?: number) => new Match(map, (grid) => new InstantPaths(grid), army)
 const mine = (match: Match) => match.units.all.filter(match.isMine)
 /** Deja pasar unos segundos a un ritmo de fotogramas fijo. */
 function play(match: Match, seconds: number, fps = 60): void {
   for (let k = 0; k < Math.round(seconds * fps); k++) match.advance(1 / fps)
 }
+/** El recurso de un tipo más cercano a la base. */
+function closest({ nodes, home }: Match, kind: (typeof RESOURCES)[number]): number {
+  const far = (k: number) => (nodes.x[k]! - home!.x) ** 2 + (nodes.y[k]! - home!.y) ** 2
+  return Array.from({ length: nodes.count }, (_, k) => k)
+    .filter((k) => nodes.kind[k] === RESOURCES.indexOf(kind))
+    .reduce((best, k) => (far(k) < far(best) ? k : best))
+}
+/** Un sitio donde quepa un edificio, no muy lejos de la base. */
+function room(match: Match, type: Parameters<Match['build']>[0]): [number, number] {
+  const { x, y } = match.base!
+  for (let r = 5; r < 20; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) if (match.economy.site(type, x + dx, y + dy).problem === null) return [x + dx, y + dy]
+  throw new Error('No cabe en ningún sitio')
+}
+const texts = (match: Match) => match.messages.map(({ text }) => text)
 
 /** Rutas que no llegan hasta que se abre el paso. */
 class HeldPaths extends InstantPaths {
@@ -23,45 +40,38 @@ class HeldPaths extends InstantPaths {
   }
 }
 
-describe('ejércitos', () => {
-  it('se reparten según los porcentajes y siempre suman lo pedido', () => {
-    for (const size of [0, 1, 7, 30, 100, 250, 500]) expect(composeArmy(size, tropas.ejercito.reparto)).toHaveLength(size)
-    const army = composeArmy(100, tropas.ejercito.reparto)
+describe('principio de la partida', () => {
+  it('quien juega empieza con un centro urbano y unos aldeanos; los demás, con su guarnición', () => {
+    const match = start()
+    const { Unit } = match.units.data
+    expect(match.countTypes(mine(match))).toEqual([{ type: 'aldeano', count: START.aldeanos }])
+    expect([...match.buildings.all].map(({ type, player, done }) => [type, player, done])).toEqual([0, 1, 2].map((player) => ['centro', player, true]))
+    for (const player of [1, 2]) {
+      const guard = Object.fromEntries(match.countTypes(match.units.all.filter((id) => Unit.player[id] === player)).map(({ type, count }) => [type, count]))
+      expect(guard).toEqual(tropas.guarnicion)
+    }
+    expect(worstOverlap(match.simulation)).toBeLessThan(0.02)
+    expect(match.me.stock).toEqual(Object.values(START.reserva))
+  })
+
+  it('un ejército se reparte según los pesos y siempre suma lo pedido', () => {
+    for (const size of [0, 1, 7, 30, 100, 250, 500]) expect(composeArmy(size, tropas.ejercito)).toHaveLength(size)
+    const army = composeArmy(100, tropas.ejercito)
     expect(army.filter((type) => type === 'soldado')).toHaveLength(50)
     expect(army.filter((type) => type === 'jinete')).toHaveLength(15)
   })
 
-  it('cada bando empieza con sus tropas, sin pisarse', () => {
-    const match = start(100)
-    expect(mine(match)).toHaveLength(100)
-    const players = match.units.all.map((id) => match.units.data.Unit.player[id])
-    expect(new Set(players)).toEqual(new Set([0, 1, 2]))
-    expect(worstOverlap(match.simulation)).toBeLessThan(0.02)
-  })
-
-  it('hay sitio para 500', () => {
+  it('para medir, hay sitio para 500', () => {
     const match = start(500)
     expect(mine(match)).toHaveLength(500)
     expect(worstOverlap(match.simulation)).toBeLessThan(0.02)
   })
-
-  it('al cambiar de ejército se sueltan la selección y los grupos', () => {
-    const match = start(30)
-    match.selection.set(mine(match))
-    match.saveGroup(1)
-    const others = match.units.all.length - 30
-    match.setArmy(100)
-    expect(match.armySize).toBe(100)
-    expect(match.units.all).toHaveLength(others + 100)
-    expect(match.selected).toEqual([])
-    expect(match.selection.group(1)).toEqual([])
-  })
 })
 
-describe('partida', () => {
+describe('el tiempo', () => {
   it('va igual a 30, 60 o 144 imágenes por segundo', () => {
     const hashes = [30, 60, 144].map((fps) => {
-      const match = start()
+      const match = start(30)
       match.selection.set(mine(match))
       match.move(48, 48)
       play(match, 4, fps)
@@ -73,6 +83,14 @@ describe('partida', () => {
     expect(new Set(hashes).size).toBe(1)
   })
 
+  it('se puede acelerar', () => {
+    const match = start()
+    match.speed = 4
+    play(match, 2)
+    expect(match.simulation.tick).toBeGreaterThan(157)
+    expect(match.simulation.tick).toBeLessThan(162)
+  })
+
   it('tras un parón no intenta recuperar todo el tiempo de golpe', () => {
     const match = start()
     match.advance(30)
@@ -81,7 +99,7 @@ describe('partida', () => {
 
   it('si falta una ruta espera, y sigue en cuanto llega', () => {
     let paths!: HeldPaths
-    const match = new Match(map, (grid) => (paths = new HeldPaths(grid)), 30)
+    const match = new Match(map, (grid) => (paths = new HeldPaths(grid)))
     match.selection.set(mine(match))
     match.move(map.bases[1]!.x, map.bases[1]!.y)
     play(match, 1)
@@ -92,9 +110,11 @@ describe('partida', () => {
     play(match, 1)
     expect(match.simulation.tick).toBeGreaterThan(stopped + 15)
   })
+})
 
+describe('órdenes', () => {
   it('enseña el destino y el sitio de cada unidad, y luego los borra', () => {
-    const match = start()
+    const match = start(30)
     match.selection.set(mine(match).slice(0, 10))
     match.move(48, 48)
     expect(match.goals).toHaveLength(1)
@@ -110,16 +130,143 @@ describe('partida', () => {
     match.selection.set([foe])
     expect(match.watching).toBe(true)
     match.saveGroup(1)
-    match.move(48, 48)
+    match.command(null, 48, 48)
     play(match, 0.5)
     expect(match.units.isMoving(foe)).toBe(false)
     expect(match.goals).toHaveLength(0)
     expect(match.selection.group(1)).toEqual([])
   })
 
+  it('el clic derecho hace lo que toca según lo que haya debajo', () => {
+    const match = start()
+    const ids = mine(match)
+    match.selection.set(ids)
+    match.command({ kind: 'node', id: closest(match, 'madera') }, 0, 0)
+    play(match, 0.2)
+    expect(match.workers).toEqual([0, 5, 0, 0])
+    expect(match.describeWork(ids)).toBe('5 a por madera')
+    match.selection.set(ids.slice(0, 2))
+    match.command({ kind: 'node', id: closest(match, 'comida') }, 0, 0)
+    play(match, 0.2)
+    expect(match.workers).toEqual([2, 3, 0, 0])
+    expect(match.describeWork(ids)).toBe('3 a por madera y 2 a por comida')
+    match.command(null, 48, 48)
+    play(match, 0.2)
+    expect(match.describeWork(ids)).toBe('3 a por madera y 2 de camino')
+    match.stop()
+    play(match, 1)
+    expect(match.idle).toEqual(ids.slice(0, 2))
+  })
+
+  it('a los soldados se les manda andando aunque se pulse en un árbol', () => {
+    const match = start(10)
+    const soldier = mine(match)[0]!
+    const node = closest(match, 'madera')
+    match.selection.set([soldier])
+    match.command({ kind: 'node', id: node }, match.nodes.x[node]!, match.nodes.y[node]!)
+    play(match, 0.2)
+    expect(match.workers).toEqual([0, 0, 0, 0])
+    expect(match.units.isMoving(soldier)).toBe(true)
+  })
+
   it('cuenta las tropas elegidas por tipo', () => {
     const match = start(100)
     const counts = Object.fromEntries(match.countTypes(mine(match)).map(({ type, count }) => [type, count]))
     expect(counts).toEqual({ aldeano: 10, soldado: 50, jinete: 15, arquero: 25 })
+    expect(match.army).toHaveLength(90)
+  })
+
+  it('va pasando por los aldeanos parados, uno detrás de otro', () => {
+    const match = start()
+    const ids = mine(match)
+    expect([...ids, ids[0]].map(() => match.nextIdle())).toEqual([...ids, ids[0]])
+    match.selection.set(ids)
+    match.command({ kind: 'node', id: closest(match, 'madera') }, 0, 0)
+    play(match, 0.2)
+    expect(match.nextIdle()).toBe(-1)
+  })
+})
+
+describe('edificios', () => {
+  it('los aldeanos levantan una casa, se avisa y hay sitio para más gente', () => {
+    const match = start()
+    match.selection.set(mine(match))
+    const { room: before } = match.me
+    expect(match.build('casa', ...room(match, 'casa'), false)).toBe(true)
+    play(match, 0.2)
+    expect(match.me.stock[1]).toBe(START.reserva.madera - 40)
+    expect(match.describeWork(mine(match))).toBe('5 construyendo')
+    play(match, 25)
+    expect(match.me.room).toBe(before + 6)
+    expect([...match.buildings.all].filter(({ player, done }) => player === PLAYER && done)).toHaveLength(2)
+  })
+
+  it('explica por qué no se puede construir', () => {
+    const match = start()
+    expect(match.build('casa', ...room(match, 'casa'), false), 'sin nadie elegido').toBe(false)
+    match.selection.set(mine(match))
+    expect(match.build('establo', 0, 0, false)).toBe(false)
+    expect(texts(match).at(-1)).toBe('Llega con la Edad de la Fragua')
+    expect(match.build('casa', match.base!.x, match.base!.y, false)).toBe(false)
+    expect(texts(match).at(-1)).toBe('Hay algo en medio')
+    match.me.stock[1] = 15
+    expect(match.canPlace('casa')).toBe(false)
+    expect(texts(match).at(-1)).toBe('Faltan 25 de madera')
+  })
+
+  it('el centro urbano entrena, y lo que sale va adonde se diga', () => {
+    const match = start()
+    const { building } = match.home!
+    match.selection.set(mine(match))
+    match.selection.setBuilding(building!.id)
+    expect(match.selected).toEqual([])
+    expect(match.chosen).toBe(building)
+    const tree = closest(match, 'madera')
+    match.command({ kind: 'node', id: tree }, 0, 0)
+    match.trainHere(2)
+    play(match, 0.2)
+    expect(match.rally).toEqual({ x: match.nodes.x[tree]! + 0.5, z: match.nodes.y[tree]! + 0.5, player: PLAYER })
+    expect(building!.queue).toHaveLength(2)
+    match.cancel(1)
+    play(match, 22)
+    expect(building!.queue).toHaveLength(0)
+    expect(mine(match)).toHaveLength(START.aldeanos + 1)
+    expect(match.workers[1], 'el nuevo ya va a por madera').toBe(1)
+  })
+
+  it('no entrena ni pasa de edad sin recursos, y dice lo que falta', () => {
+    const match = start()
+    match.selection.setBuilding(match.home!.building!.id)
+    match.me.stock.fill(10)
+    match.trainHere(1)
+    match.advanceAge()
+    expect(texts(match)).toHaveLength(2)
+    for (const text of texts(match)) expect(text).toMatch(/^Faltan \d+ de /)
+    play(match, 6)
+    expect(match.messages, 'los avisos se borran solos').toEqual([])
+  })
+
+  it('al derribar el edificio elegido se suelta', () => {
+    const match = start()
+    match.selection.setBuilding(match.home!.building!.id)
+    match.demolish()
+    play(match, 0.2)
+    expect(match.chosen).toBeNull()
+    expect(match.selection.building).toBe(0)
+    expect(match.home!.building).toBeNull()
+  })
+
+  it('los edificios de otro bando solo se miran', () => {
+    const match = start()
+    const other = [...match.buildings.all].find(({ player }) => player !== PLAYER)!
+    match.selection.setBuilding(other.id)
+    expect(match.watching).toBe(true)
+    match.trainHere(1)
+    match.demolish()
+    match.command(null, 40, 40)
+    play(match, 0.2)
+    expect(other.queue).toEqual([])
+    expect(other.rally).toBeNull()
+    expect(match.buildings.get(other.id)).toBe(other)
   })
 })

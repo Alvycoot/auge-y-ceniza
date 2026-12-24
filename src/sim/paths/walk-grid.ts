@@ -1,15 +1,25 @@
-import campamento from '../../data/campamento.json' with { type: 'json' }
 import { Suelo, type GameMap } from '../map/types.ts'
 
 /** Lo que hay que saber del mapa para andar por él. */
 export interface WalkGrid {
   size: number
-  /** 1 donde no se puede pisar. */
+  /** Donde no se puede pisar: `OBSTACLE` o `BUILT`. 0 si está libre. */
   blocked: Uint8Array
   /** Lo que cuesta cruzar cada casilla: `NORMAL` en campo abierto, más junto a un obstáculo o en un vado. */
   cost: Uint8Array
   /** Casillas de ancho que tiene el paso en cada punto, hasta `OPEN`; 0 en las bloqueadas. */
   width: Uint8Array
+}
+
+/** Agua, rocas, árboles, minas y ruinas. */
+export const OBSTACLE = 1
+/** Un edificio. Quien estuviera dentro al empezar la obra puede salir cruzando casillas de estas. */
+export const BUILT = 2
+
+/** Casillas que se cierran o se abren a la vez, con lo que pasan a tener. */
+export interface GridChange {
+  cells: readonly number[]
+  blocked: number
 }
 
 export const NORMAL = 10
@@ -23,44 +33,59 @@ const FORD = 17
 
 export function createWalkGrid(map: GameMap): WalkGrid {
   const { size } = map
-  const blocked = Uint8Array.from(map.blocked, (reason) => (reason ? 1 : 0))
-  for (const base of map.bases) {
-    for (const { x, y, estorba } of campamento) if (estorba) blockSquare(blocked, size, base.x + x, base.y + y, estorba)
-  }
+  const blocked = Uint8Array.from(map.blocked, (reason) => (reason ? OBSTACLE : 0))
   const cost = new Uint8Array(size * size)
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) cost[y * size + x] = costAt(map, blocked, x, y)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) cost[y * size + x] = map.ground[y * size + x] === Suelo.Vado ? FORD : costAt(size, blocked, x, y)
   return { size, blocked, cost, width: passWidths(size, blocked) }
 }
 
-/** Mide cada paso en horizontal, en vertical y en las dos diagonales, y se queda con lo más estrecho. */
-export function passWidths(size: number, blocked: Uint8Array): Uint8Array {
-  const width = new Uint8Array(size * size)
-  const free = (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && !blocked[y * size + x]
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      if (!free(x, y)) continue
-      let least = OPEN
-      for (const [dx, dy, length] of [[1, 0, 1], [0, 1, 1], [1, 1, 1.4], [1, -1, 1.4]] as const) {
-        let run = 1
-        for (let k = 1; k < OPEN && free(x + dx * k, y + dy * k); k++) run++
-        for (let k = 1; k < OPEN && free(x - dx * k, y - dy * k); k++) run++
-        least = Math.min(least, Math.floor(run * length))
-      }
-      width[y * size + x] = least
+/** Cierra o abre casillas y pone al día lo que dependía de ellas. */
+export function applyChange({ size, blocked, cost, width }: WalkGrid, change: GridChange): void {
+  if (change.cells.length === 0) return
+  let [left, top, right, bottom] = [size, size, 0, 0]
+  for (const cell of change.cells) {
+    blocked[cell] = change.blocked
+    const x = cell % size
+    const y = (cell - x) / size
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y)
+  }
+  // El ancho de un paso se mide hasta `OPEN` casillas de distancia.
+  for (let y = Math.max(0, top - OPEN); y <= Math.min(size - 1, bottom + OPEN); y++) {
+    for (let x = Math.max(0, left - OPEN); x <= Math.min(size - 1, right + OPEN); x++) {
+      const i = y * size + x
+      width[i] = widthAt(size, blocked, x, y)
+      if (cost[i] !== FORD) cost[i] = costAt(size, blocked, x, y)
     }
   }
+}
+
+export function passWidths(size: number, blocked: Uint8Array): Uint8Array {
+  const width = new Uint8Array(size * size)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) width[y * size + x] = widthAt(size, blocked, x, y)
   return width
 }
 
-/** Marca las casillas cuyo centro queda a menos de `reach` del punto, en horizontal y en vertical. */
-function blockSquare(blocked: Uint8Array, size: number, cx: number, cy: number, reach: number): void {
-  for (let y = Math.max(0, Math.ceil(cy - reach)); y <= Math.min(size - 1, cy + reach); y++) {
-    for (let x = Math.max(0, Math.ceil(cx - reach)); x <= Math.min(size - 1, cx + reach); x++) blocked[y * size + x] = 1
+const AXES = [[1, 0, 1], [0, 1, 1], [1, 1, 1.4], [1, -1, 1.4]] as const
+
+/** Mide el paso en horizontal, en vertical y en las dos diagonales, y se queda con lo más estrecho. */
+function widthAt(size: number, blocked: Uint8Array, x: number, y: number): number {
+  if (blocked[y * size + x]) return 0
+  const free = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < size && ty < size && !blocked[ty * size + tx]
+  let least = OPEN
+  for (const [dx, dy, length] of AXES) {
+    let run = 1
+    for (let k = 1; k < OPEN && free(x + dx * k, y + dy * k); k++) run++
+    for (let k = 1; k < OPEN && free(x - dx * k, y - dy * k); k++) run++
+    least = Math.min(least, Math.floor(run * length))
   }
+  return least
 }
 
-function costAt({ size, ground }: GameMap, blocked: Uint8Array, x: number, y: number): number {
-  if (ground[y * size + x] === Suelo.Vado) return FORD
+/** Fuera de los vados: algo más cara si toca un obstáculo o el borde del mapa. */
+function costAt(size: number, blocked: Uint8Array, x: number, y: number): number {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       const nx = x + dx

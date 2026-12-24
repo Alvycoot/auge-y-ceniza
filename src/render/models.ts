@@ -1,6 +1,6 @@
-import { Color, Vector3, type BufferGeometry } from 'three/webgpu'
+import { Vector3, type BufferGeometry } from 'three/webgpu'
 import { createRng } from '../sim/random.ts'
-import { even, Shape, solid, tinted, type Paint, type Shade } from './shape.ts'
+import { even, Shape, solid, tinted, type Shade } from './shape.ts'
 
 /** Modelos hechos por código, en el mismo estilo de caras planas que los de KayKit. */
 
@@ -231,62 +231,6 @@ function column(broken: boolean): BufferGeometry {
   return s.build()
 }
 
-function campfire(): BufferGeometry {
-  const rng = createRng('hoguera')
-  const s = new Shape()
-  const stone = solid('#77736d')
-  for (let k = 0; k < 9; k++) {
-    const a = (k / 9) * Math.PI * 2
-    s.blob(v(Math.cos(a) * 0.46, 0.05, Math.sin(a) * 0.46), v(0.13, 0.11, 0.13), 0, 0.2, rng, stone)
-  }
-  for (let k = 0; k < 5; k++) {
-    const a = k * 1.26 + 0.3
-    s.tube(v(Math.cos(a) * 0.34, 0.03, Math.sin(a) * 0.34), v(Math.cos(a) * 0.04, 0.4, Math.sin(a) * 0.04), 0.05, 0.035, 5, solid('#4a3222'))
-  }
-  return s.build()
-}
-
-/** La llama va aparte porque brilla con luz propia. */
-function flame(): BufferGeometry {
-  const s = new Shape()
-  const white: Paint = { color: new Color(1, 1, 1), mask: 0 }
-  for (const [x, z, h, r] of [[0, 0, 0.78, 0.17], [0.12, 0.05, 0.5, 0.1], [-0.1, 0.08, 0.56, 0.11], [0.0, -0.13, 0.46, 0.1]] as const) {
-    s.tube(v(x, 0.16, z), v(x, 0.16 + h * 0.3, z), r * 0.6, r, 5, white, even, false)
-    s.tube(v(x, 0.16 + h * 0.3, z), v(x * 0.6, 0.16 + h, z * 0.6), r, 0, 5, white, even, false)
-  }
-  return s.build()
-}
-
-/** Estandarte de base: la tela lleva el color del jugador. */
-function banner(): BufferGeometry {
-  const s = new Shape()
-  const wood = solid('#5a3d28')
-  const brass = solid('#c99a3c')
-  s.tube(v(0, -0.2, 0), v(0, 3.5, 0), 0.065, 0.05, 6, wood)
-  s.tube(v(-0.62, 3.22, 0), v(0.62, 3.22, 0), 0.042, 0.042, 6, wood)
-  s.tube(v(0, 3.48, 0), v(0, 3.6, 0), 0.075, 0.1, 6, brass)
-  s.tube(v(0, 3.6, 0), v(0, 3.86, 0), 0.1, 0, 6, brass, even, false)
-  const rows = 6
-  const at = (i: number, j: number, z: number) => {
-    const t = j / rows
-    const x = (i / 4 - 0.5) * 1.06
-    const tail = j === rows ? (Math.abs(i - 2) / 2) * 0.32 - 0.1 : 0
-    return v(x, 3.17 - 1.75 * t - tail, z + 0.07 + Math.sin(t * 4.2 + i * 0.8) * 0.045)
-  }
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < 4; i++) {
-      const trim = i === 0 || i === 3 ? 0.82 : 1.08
-      s.quad(at(i, j + 1, 0), at(i + 1, j + 1, 0), at(i + 1, j, 0), at(i, j, 0), TINT, () => trim)
-      s.quad(at(i, j, -0.02), at(i + 1, j, -0.02), at(i + 1, j + 1, -0.02), at(i, j + 1, -0.02), TINT, () => trim * 0.85)
-    }
-  }
-  // Emblema: una llama de latón cosida en el centro.
-  const e = (x: number, y: number) => v(x, 2.42 + y, 0.15)
-  s.tri(e(-0.2, -0.22), e(0.2, -0.22), e(0, 0.42), brass, () => 1.2)
-  s.tri(e(-0.2, -0.22), e(0, -0.42), e(0.2, -0.22), brass, () => 1.0)
-  return s.build()
-}
-
 /** Todos los modelos propios, por nombre. */
 export function createModels(): Map<string, BufferGeometry> {
   return new Map([
@@ -310,8 +254,5 @@ export function createModels(): Map<string, BufferGeometry> {
     ['muro_b', wall('muro-b')],
     ['columna', column(false)],
     ['columna_rota', column(true)],
-    ['hoguera', campfire()],
-    ['llama', flame()],
-    ['estandarte', banner()],
   ])
 }

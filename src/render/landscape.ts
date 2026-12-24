@@ -139,7 +139,7 @@ function paintCover(map: GameMap, total: number): { cover: DataTexture; tone: Da
     if (kind === 'madera') shade[nodes.y[k]! * size + nodes.x[k]!] = 1
     else if (kind !== 'comida') splash(x, y, 2.6, 0.95, weight[0])
   }
-  // Suelo pisado en el campamento de cada base.
+  // Suelo pisado alrededor de cada base.
   for (const b of bases) splash(b.x + 0.5, b.y + 0.5, 6.5, 0.9, weight[0])
 
   const soft = weight.map((w) => blur(w, size, 1))

@@ -2,12 +2,12 @@ AUGE Y CENIZA: CRÉDITOS Y LICENCIAS
 
 MODELOS
 - KayKit : Medieval Hexagon Pack (1.0), de Kay Lousberg. CC0 1.0. https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0
-  Coníferas, rocas, plantas de agua, tiendas y enseres de los campamentos. Se agrupan en modelos.glb con los colores guardados en cada vértice.
+  Coníferas, rocas y plantas de agua, juntas en modelos.glb. También las casas, el molino, el cuartel, la galería de tiro, la fragua, la torre, el pozo y los enseres de los edificios, juntos en edificios.bin. En los dos casos los colores van guardados en cada vértice.
 - KayKit : Adventurers Character Pack (1.0), de Kay Lousberg. CC0 1.0. https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
-  Cuerpos, tonos de piel y cuero y movimientos de aldeanos, soldados, arqueros y jinetes. Los caballos, los penachos, las lanzas, los arcos y los sombreros son propios. Van juntos en unidades.bin.
+  Cuerpos, tonos de piel y cuero y movimientos de aldeanos, soldados, arqueros y jinetes. Los caballos, la catapulta, los penachos, las lanzas, los arcos, los sombreros, las herramientas y las cargas son propios. Va todo junto en unidades.bin.
 
 TEXTURAS (Poly Haven, CC0 1.0)
-Solo se aprovechan el relieve y el brillo; los colores del juego son propios.
+Solo se aprovechan el relieve y el brillo, juntos en superficies.webp y alturas.webp; los colores del juego son propios.
 - Aerial Grass Rock, de Rob Tuytel. https://polyhaven.com/a/aerial_grass_rock
 - Dirt Floor, de eye-candy.xyz. https://polyhaven.com/a/dirt_floor
 - Aerial Beach 01, de Rob Tuytel. https://polyhaven.com/a/aerial_beach_01

@@ -5,6 +5,8 @@ import type { BakedClip } from './bake.ts'
 const FADE = 0.18
 /** Casillas por segundo por debajo de las que se da por parada. */
 const STILL = 0.12
+/** Y por debajo de las que ya se pone a trabajar. */
+const SETTLED = 0.4
 
 export interface Pose {
   /** Fila de la textura para la animación de ahora y la anterior. */
@@ -30,19 +32,21 @@ export class UnitAnimator {
   }
 
   /**
-   * `clips` va de la más lenta a la más rápida y la primera es estar parada.
-   * `speed` son las casillas por segundo que lleva de verdad.
+   * `clips` empieza por estar parada, sigue con las formas de andar, de la más lenta a la
+   * más rápida, y acaba con los trabajos. `speed` son las casillas por segundo que lleva
+   * de verdad y `work`, el trabajo que hace mientras no se mueve, o 0.
    */
-  update(id: number, clips: readonly BakedClip[], speed: number, dt: number, out: Pose): void {
+  update(id: number, clips: readonly BakedClip[], speed: number, dt: number, out: Pose, work = 0): void {
     this.speed[id]! += (speed - this.speed[id]!) * (1 - Math.exp(-9 * dt))
     const pace = this.speed[id]!
-    const best = this.choose(clips, pace, this.clip[id]!)
-    if (best !== this.clip[id]) {
-      this.oldClip[id] = this.clip[id]!
+    const before = this.clip[id]!
+    const best = work > 0 && pace < SETTLED ? work : this.choose(clips, pace, before)
+    if (best !== before) {
+      this.oldClip[id] = before
       this.oldPhase[id] = this.phase[id]!
       this.fade[id] = 1
       // Entre dos formas de andar se sigue con el mismo pie.
-      if (this.clip[id] === 0) this.phase[id] = (id * 0.618034) % 1
+      if (clips[before]!.stride === 0 || clips[best]!.stride === 0) this.phase[id] = (id * 0.618034) % 1
       this.clip[id] = best
     }
     const now = clips[this.clip[id]!]!
@@ -62,10 +66,11 @@ export class UnitAnimator {
   private choose(clips: readonly BakedClip[], pace: number, current: number): number {
     if (pace < (current === 0 ? STILL * 1.6 : STILL)) return 0
     const strain = (k: number) => {
+      if (clips[k]!.stride === 0) return Infinity
       const natural = clips[k]!.stride / clips[k]!.seconds
       return Math.max(pace / natural, natural / pace)
     }
-    let best = current === 0 ? 1 : current
+    let best = clips[current]!.stride === 0 ? 1 : current
     for (let k = 1; k < clips.length; k++) if (strain(k) < strain(best) * 0.85) best = k
     return best
   }

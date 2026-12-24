@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { DataUtils } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
+import { unpackLists } from '../../src/render/lists.ts'
 import { bakeUnit, type BakedClip } from '../../src/render/units/bake.ts'
 import { UnitAnimator, type Pose } from '../../src/render/units/unit-animator.ts'
-import { decodeUnits } from '../../src/render/units/unit-file.ts'
+import { PARTS, type UnitFile } from '../../src/render/units/unit-file.ts'
 import { UNIT_STATS, UNIT_TYPES } from '../../src/sim/units.ts'
 
 const bytes = readFileSync(new URL('../../public/assets/unidades.bin', import.meta.url))
-const file = decodeUnits(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
+const file = unpackLists(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer) as UnitFile
 
 const clip = (frames: number, seconds: number, stride: number, row: number): BakedClip => ({ from: 0, frames, seconds, stride, row })
 /** Quieta, andando a 1 casilla por segundo y corriendo a 4. */
@@ -32,6 +33,21 @@ describe('archivo de unidades', () => {
       expect(sizes[2]!, `${type} de lejos`).toBeLessThan(800)
       expect(Math.max(...index)).toBeLessThan(position.length / 3)
     }
+  })
+
+  it('el aldeano trae todas las herramientas y las cargas, en todos los niveles de detalle', () => {
+    const { part, index, levels } = file.models.aldeano!
+    for (const { start, count } of levels) {
+      const seen = new Set<number>()
+      for (let k = start; k < start + count; k += 3) {
+        const [a, b, c] = [part[index[k]!], part[index[k + 1]!], part[index[k + 2]!]]
+        // Un triángulo a medias entre dos piezas se estiraría hasta el suelo al esconder una.
+        expect(a === b && b === c).toBe(true)
+        seen.add(a!)
+      }
+      expect([...seen].sort((a, b) => a - b)).toEqual(PARTS.map((_, k) => k))
+    }
+    for (const type of UNIT_TYPES) if (type !== 'aldeano') expect(Math.max(...file.models[type]!.part), type).toBe(0)
   })
 
   it('en todas las posturas los pies quedan en el suelo y nadie se sale de su tamaño', () => {
@@ -66,8 +82,8 @@ describe('archivo de unidades', () => {
 
   it('hay una forma de andar que encaja con la velocidad de cada tipo', () => {
     UNIT_TYPES.forEach((type, k) => {
-      const { clips } = file.rigs[file.models[type]!.rig]!
-      const natural = Object.values(clips).map(({ stride, seconds }) => stride / seconds)
+      const model = file.models[type]!
+      const natural = model.clips.map((name) => file.rigs[model.rig]!.clips[name]!).map(({ stride, seconds }) => stride / seconds)
       expect(Math.max(...natural), type).toBeGreaterThan(UNIT_STATS[k]!.velocidad * 0.65)
     })
   })
@@ -103,6 +119,22 @@ describe('elección de la animación', () => {
     const start = walk(animator, 1, 1, 4).row
     // En un segundo exacto a una casilla por segundo se da un ciclo entero.
     expect(walk(animator, 1, 1, 1).row).toBeCloseTo(start, 1)
+  })
+
+  it('trabaja mientras no se mueve, y deja de trabajar al echar a andar', () => {
+    const animator = new UnitAnimator()
+    const clips = [...CLIPS, clip(20, 1, 0, 53)]
+    const pose: Pose = { row: 0, before: 0, mix: 0 }
+    const live = (speed: number, work: number) => {
+      for (let k = 0; k < 60; k++) animator.update(3, clips, speed, 1 / 60, pose, work)
+      return clips.findIndex((candidate) => inside(pose.row, candidate))
+    }
+    animator.reset(3)
+    expect(live(0, 3)).toBe(3)
+    expect(live(1, 0)).toBe(1)
+    expect(live(1, 3), 'aún va de camino').toBe(1)
+    expect(live(0, 3)).toBe(3)
+    expect(live(0, 0)).toBe(0)
   })
 
   it('no hereda la animación de otra unidad que tuvo el mismo número', () => {

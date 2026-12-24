@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { ACTION_NAMES, assignKey, canAssign, defaultKeys, keyLabel, SECTIONS, SLOTS, type Action, type KeyMap } from '../app/keys.ts'
 import { useLayoutMap } from './Key.tsx'
 
-const SECTION_NAMES: Record<(typeof SECTIONS)[number]['id'], string> = { camara: 'Cámara', unidades: 'Tropas' }
+const SECTION_NAMES: Record<(typeof SECTIONS)[number]['id'], string> = { camara: 'Cámara', elegir: 'Aldeanos y tropas', construir: 'Construir, con aldeanos elegidos', edificios: 'En el edificio elegido' }
 const MOUSE: [how: string, what: string][] = [
-  ['Clic o recuadro', 'Elegir tropas'],
+  ['Clic o recuadro', 'Elegir unidades; un clic, también un edificio'],
   ['Doble clic', 'Elegir a todas las de ese tipo que se vean'],
-  ['Mayús + clic', 'Añadir o quitar'],
-  ['Clic derecho', 'Mandarlas a ese punto, también en el minimapa'],
+  ['Mayús + clic', 'Añadir o quitar; al construir, poner varios; al entrenar, cinco de una vez'],
+  ['Clic derecho', 'Mandar a ese punto, recoger, construir o llevar la carga. También en el minimapa'],
   ['Rueda', 'Acercar y alejar'],
   ['Ctrl + 1 a 9', 'Guardar lo elegido como grupo'],
   ['1 a 9', 'Elegir ese grupo; dos veces, además, ir a él'],

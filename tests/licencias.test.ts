@@ -12,7 +12,9 @@ describe('licencias', () => {
   })
 
   it('no hay recursos publicados sin explicar de dónde salen', () => {
-    const known = ['alturas.webp', 'modelos.glb', 'superficies.webp', 'unidades.bin']
-    expect(readdirSync(new URL('../public/assets', import.meta.url)).sort()).toEqual(known)
+    const credits = read('docs/LICENCIAS.md')
+    const files = readdirSync(new URL('../public/assets', import.meta.url))
+    expect(files).toContain('modelos.glb')
+    expect(files.filter((file) => !credits.includes(file))).toEqual([])
   })
 })

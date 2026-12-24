@@ -24,17 +24,20 @@ import { ssao } from 'three/addons/tsl/display/SSAONode.js'
 import camara from '../data/camara.json' with { type: 'json' }
 import ambientes from '../data/ambientes.json'
 import { SHADOW_PRESETS, type Quality } from './quality.ts'
+import { BUILDINGS } from '../sim/economy/rules.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import type { Units } from '../sim/units.ts'
 import type { Assets } from './assets.ts'
+import { BuildingView, type BuildingLook, type Ghost } from './buildings/building-view.ts'
 import { CameraRig } from './camera-rig.ts'
 import { BORDER, createLandscape, type Landscape } from './landscape.ts'
+import { CUT_LAYER, SHADOW_LAYER, WHOLE } from './layers.ts'
 import { createProps, type Props } from './props.ts'
 import { createTerrain, type Ambience } from './terrain.ts'
 import { createWater } from './water.ts'
 import { rgb } from './tsl.ts'
 import { Marks, type Tone } from './units/marks.ts'
-import { SHADOW_LAYER, UnitView } from './units/unit-view.ts'
+import { UnitView } from './units/unit-view.ts'
 
 /** Pasa un punto del mundo a píxeles de la página. Devuelve `false` si queda detrás de la cámara. */
 export type Projector = (x: number, y: number, z: number, out: { x: number; y: number; depth: number }) => boolean
@@ -42,6 +45,8 @@ export type Projector = (x: number, y: number, z: number, out: { x: number; y: n
 /** Lo que hay que enseñar de la partida en un fotograma. */
 export interface Stage {
   units: Units
+  /** Árboles, matas y minas: qué recurso da cada uno, por su número en `RESOURCES`. */
+  nodes: { readonly kind: ArrayLike<number> }
   /** Momento entre los dos últimos pasos de simulación, de 0 a 1. */
   between: number
   stepsPerSecond: number
@@ -50,12 +55,28 @@ export interface Stage {
   watching: boolean
   /** Destinos de la última orden; `age` va de 0 a 1. Los pequeños son el sitio de cada unidad. */
   goals: readonly { x: number; z: number; radius: number; age: number; small?: boolean }[]
+  /** `version` cambia cuando aparece, desaparece o se termina algún edificio. */
+  buildings: { readonly version: number; readonly all: Iterable<BuildingLook> }
+  /** Veces que va el tiempo más rápido de lo normal. */
+  speed: number
+  /** Lo que hay bajo el cursor, si se puede mandar algo ahí. */
+  hover: { x: number; z: number; radius: number } | null
+  /** Recursos agotados, por orden. */
+  gone: readonly number[]
+  /** El edificio elegido y adónde irán las unidades que salgan de él. */
+  chosen: BuildingLook | null
+  rally: { x: number; z: number; player: number } | null
+  /** El edificio que se está colocando y las casillas que ocupa, buenas y malas. */
+  ghost: (Ghost & { cells: readonly { x: number; y: number; allowed: boolean }[] }) | null
 }
 
 const SELECTED: Tone = [1, 0.86, 0.52, 1]
 const WATCHED: Tone = [1, 0.14, 0.08, 1]
 const GOAL: Tone = [1, 0.5, 0.12, 0.95]
 const POST: Tone = [1, 0.72, 0.4, 0.6]
+const HOVER: Tone = [1, 0.95, 0.8, 0.75]
+const FREE: Tone = [0.32, 0.85, 0.2, 0.42]
+const TAKEN: Tone = [1, 0.12, 0.05, 0.6]
 
 /** El sol viene de la izquierda y un poco por detrás de la cámara: lo que mira al jugador queda iluminado. */
 const SUN = new Vector3(-0.74, 0.92, 0.34).normalize()
@@ -66,6 +87,8 @@ interface World {
   scene: Scene
   props: Props
   marks: Marks
+  /** Lo que ya se ha apartado del paisaje: recursos agotados y suelo de los edificios. */
+  cleared: { version: number; gone: number; buildings: Set<number> }
   csm: CSMShadowNode | null
   pipeline: RenderPipeline
   dispose(): void
@@ -76,9 +99,12 @@ export class View {
   readonly renderer: WebGPURenderer
   readonly camera = new PerspectiveCamera(camara.campoVision, 1, 1, 400)
   rig: CameraRig | null = null
-  /** La partida que se dibuja, o `null` para ver solo el mapa. */
-  stage: Stage | null = null
   readonly units: UnitView
+  readonly buildings: BuildingView
+  private shown: Stage | null = null
+  /** Los centros urbanos que se enseñan cuando no hay ninguna partida. */
+  private founded: Stage['buildings'] = { version: 0, all: [] }
+  private seconds = 0
   private world: World | null = null
   private quality: Quality
   private readonly assets: Assets
@@ -95,6 +121,8 @@ export class View {
     this.assets = assets
     this.quality = quality
     this.units = new UnitView(assets.units)
+    this.buildings = new BuildingView(assets.buildings)
+    this.camera.layers.enable(CUT_LAYER)
     // Con «?webgl» en la dirección se fuerza el modo de compatibilidad, para poder probarlo.
     const forceWebGL = new URLSearchParams(location.search).has('webgl')
     this.renderer = new WebGPURenderer({ canvas, powerPreference: 'high-performance', alpha: false, forceWebGL })
@@ -117,8 +145,33 @@ export class View {
     return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true
   }
 
+  /** La partida que se dibuja, o `null` para ver solo el mapa. */
+  get stage(): Stage | null {
+    return this.shown
+  }
+
+  set stage(stage: Stage | null) {
+    this.shown = stage
+    this.units.forget()
+    this.resetScenery()
+  }
+
+  /** Deja el paisaje como al empezar: lo que falte se vuelve a quitar en el siguiente fotograma. */
+  private resetScenery(): void {
+    this.buildings.forget()
+    const { world } = this
+    if (!world) return
+    world.props.falling.clear()
+    world.props.scatter.restore()
+    world.cleared = { version: -1, gone: 0, buildings: new Set() }
+  }
+
   setMap(map: GameMap): void {
     const land = createLandscape(map)
+    const { lado: side } = BUILDINGS.centro
+    const corner = (at: number) => at - (side - 1) / 2
+    this.founded = { version: 0, all: map.bases.map(({ x, y, jugador }) => ({ id: jugador + 1, type: 'centro', player: jugador, x: corner(x), y: corner(y), side, work: 1, effort: 1, done: true, solid: true })) }
+    this.buildings.forget()
     const previous = this.world?.land
     this.rig = new CameraRig({ size: map.size, maxHeight: land.maxHeight, heightAt: land.heightAt })
     this.build(land)
@@ -154,7 +207,7 @@ export class View {
     const water = createWater(land, assets, ambience)
     const props = createProps(land, assets, ambience, { relief: quality.relieve, detail: quality.detalle })
     const marks = new Marks(land.depth, land.side)
-    scene.add(terrain, props.scatter.group, this.units.group, marks.mesh)
+    scene.add(terrain, props.scatter.group, props.falling.group, this.buildings.group, this.units.group, marks.mesh)
     if (water) scene.add(water)
 
     const { pipeline, dispose: disposePipeline } = this.setupPipeline(scene, quality)
@@ -163,6 +216,7 @@ export class View {
       scene,
       props,
       marks,
+      cleared: { version: -1, gone: 0, buildings: new Set() },
       csm,
       pipeline,
       dispose() {
@@ -191,6 +245,7 @@ export class View {
     sun.shadow.camera.near = 0.5
     sun.shadow.camera.far = 320
     sun.shadow.camera.layers.enable(SHADOW_LAYER)
+    sun.shadow.camera.layers.enable(CUT_LAYER)
     sun.shadow.bias = -0.00025
     sun.shadow.radius = 2.2
     const csm = new CSMShadowNode(sun, { cascades: cascadas, maxFar: 1000, mode: 'practical', lightMargin: 60 })
@@ -208,6 +263,7 @@ export class View {
       // Primer pase barato, solo con profundidad y orientación, para saber dónde hay rincones.
       const before = pass(scene, this.camera, { type: UnsignedByteType })
       before.transparent = false
+      before.setLayers(WHOLE)
       const flat = new MeshBasicNodeMaterial()
       flat.name = 'Orientación'
       before.overrideMaterial = flat
@@ -268,9 +324,34 @@ export class View {
       world.csm?.updateFrustums()
     }
     if (world.csm) adjustShadowBias(world.csm)
+    this.seconds += dt
+    this.clearScenery(world)
+    world.props.falling.update(dt)
     world.props.scatter.update(camera)
+    this.placeBuildings(world)
     this.placeUnits(world, dt)
     world.pipeline.render()
+  }
+
+  /** Quita del paisaje los recursos agotados y los adornos que quedan debajo de un edificio. */
+  private clearScenery({ props, cleared }: World): void {
+    const { stage } = this
+    const buildings = stage?.buildings ?? this.founded
+    // La primera vez se quita todo de golpe: no tiene que verse caer lo que ya no estaba.
+    const first = cleared.version < 0
+    if (stage) for (; cleared.gone < stage.gone.length; cleared.gone++) props.remove(stage.gone[cleared.gone]!, !first)
+    if (cleared.version === buildings.version) return
+    cleared.version = buildings.version
+    for (const { id, x, y, side } of buildings.all) {
+      if (cleared.buildings.has(id)) continue
+      cleared.buildings.add(id)
+      props.scatter.clear(x - 0.15, y - 0.15, x + side + 0.15, y + side + 0.15)
+    }
+  }
+
+  private placeBuildings({ land }: World): void {
+    const { stage } = this
+    this.buildings.update({ buildings: (stage?.buildings ?? this.founded).all, ghost: stage?.ghost ?? null, rally: stage?.rally ?? null, seconds: this.seconds }, this.camera, this.renderer.domElement.height, land.heightAt)
   }
 
   private placeUnits({ land, marks }: World, dt: number): void {
@@ -278,7 +359,7 @@ export class View {
     units.group.visible = stage !== null
     marks.begin()
     if (stage) {
-      units.update(stage.units, stage.between, stage.stepsPerSecond, dt, this.camera, this.renderer.domElement.height, land.heightAt)
+      units.update(stage.units, stage.nodes.kind, stage.between, stage.stepsPerSecond, dt * stage.speed, this.camera, this.renderer.domElement.height, land.heightAt)
       const { radius } = stage.units.data.Unit
       const tone = stage.watching ? WATCHED : SELECTED
       for (const id of stage.selected) marks.ring(units.shown.x[id]!, units.shown.z[id]!, radius[id]! * 1.22, tone)
@@ -286,9 +367,15 @@ export class View {
         if (small) marks.dot(x, z, size, age, POST)
         else marks.goal(x, z, size, age, GOAL)
       }
+      if (stage.hover) marks.ring(stage.hover.x, stage.hover.z, stage.hover.radius, HOVER, true)
+      if (stage.chosen) marks.frame(stage.chosen.x, stage.chosen.y, stage.chosen.side, tone)
+      for (const { x, y, allowed } of stage.ghost?.cells ?? []) marks.tile(x, y, allowed ? FREE : TAKEN)
     }
     marks.end()
   }
+
+  /** Altura a la que se apoya un edificio. */
+  floorOf = (building: BuildingLook): number => (this.world ? this.buildings.floorOf(building, this.world.land.heightAt) : 0)
 
   /** Punto del terreno que se ve en una posición de la pantalla (de 0 a 1), contando montes y laderas. */
   terrainAt(u: number, v: number): { x: number; y: number; z: number } | null {
@@ -349,6 +436,7 @@ export class View {
     this.world?.land.dispose()
     this.world = null
     this.units.dispose()
+    this.buildings.dispose()
     this.renderer.dispose()
   }
 }

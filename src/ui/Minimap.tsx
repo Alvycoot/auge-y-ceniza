@@ -1,13 +1,24 @@
 import { useEffect, useRef, type PointerEvent } from 'react'
 import type { Engine } from '../app/engine.ts'
 import type { Match } from '../app/match.ts'
+import { isWalkable } from '../sim/economy/rules.ts'
+import type { GameMap } from '../sim/map/types.ts'
 import { paintMap } from './map-image.ts'
 import { PLAYER_COLORS } from './players.ts'
 
 /** Milisegundos entre dos repintados: con 30 por segundo se ve fluido y no cuesta nada. */
 const EVERY = 33
 
-/** Mapa pequeño con las tropas y el trozo que se ve. Clic izquierdo: ir allí. Clic derecho: mandar allí. */
+/** Imagen del terreno, a tantos píxeles por casilla. */
+function groundOf(map: GameMap, scale: number, bare: boolean): HTMLCanvasElement {
+  const { width, data } = paintMap(map, scale, [], bare)
+  const ground = document.createElement('canvas')
+  ground.width = ground.height = width
+  ground.getContext('2d')!.putImageData(new ImageData(data, width, width), 0, 0)
+  return ground
+}
+
+/** Mapa pequeño con las tropas, los edificios y el trozo que se ve. Clic izquierdo: ir allí. Clic derecho: mandar allí. */
 export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const { map } = match.simulation
@@ -15,11 +26,12 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
   useEffect(() => {
     const target = canvas.current!
     const pen = target.getContext('2d')!
-    const ground = document.createElement('canvas')
     const scale = Math.max(2, Math.ceil(400 / map.size))
-    const { width, data } = paintMap(map, scale, PLAYER_COLORS.map((p) => p.rgb))
-    ground.width = ground.height = width
-    ground.getContext('2d')!.putImageData(new ImageData(data, width, width), 0, 0)
+    const ground = groundOf(map, scale, false)
+    const brush = ground.getContext('2d')!
+    // Debajo de cada árbol y cada mina: es lo que se ve cuando se acaban.
+    const bare = groundOf(map, scale, true)
+    let erased = 0
 
     let request = 0
     let last = 0
@@ -31,8 +43,14 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
       if (side === 0) return
       if (target.width !== side) target.width = target.height = side
       const tile = side / map.size
+      for (; erased < match.gone.length; erased++) {
+        const node = match.gone[erased]!
+        const at = [map.nodes.x[node]! * scale, map.nodes.y[node]! * scale, scale, scale] as const
+        brush.drawImage(bare, ...at, ...at)
+      }
       pen.imageSmoothingQuality = 'high'
       pen.drawImage(ground, 0, 0, side, side)
+      drawBuildings(pen, match, tile)
       drawUnits(pen, match, tile)
       drawView(pen, engine.outline, tile)
     }
@@ -54,7 +72,7 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         const { x, y } = spotOf(e)
-        if (e.button === 2) return match.move(x, y)
+        if (e.button === 2) return match.command(null, x, y)
         if (e.button !== 0) return
         e.currentTarget.setPointerCapture(e.pointerId)
         engine.lookAt(x, y)
@@ -66,6 +84,20 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
       }}
     />
   )
+}
+
+function drawBuildings(pen: CanvasRenderingContext2D, match: Match, tile: number): void {
+  const edge = Math.max(1, devicePixelRatio)
+  for (const { type, player, x, y, side, done } of match.buildings.all) {
+    const at = [x * tile, y * tile, side * tile] as const
+    pen.fillStyle = 'rgb(20 16 12 / 0.8)'
+    if (!isWalkable(type)) pen.fillRect(at[0] - edge, at[1] - edge, at[2] + edge * 2, at[2] + edge * 2)
+    // Las obras y los cultivos, más apagados: lo que importa son los edificios.
+    pen.globalAlpha = done && !isWalkable(type) ? 1 : 0.55
+    pen.fillStyle = PLAYER_COLORS[player]!.hex
+    pen.fillRect(at[0], at[1], at[2], at[2])
+    pen.globalAlpha = 1
+  }
 }
 
 function drawUnits(pen: CanvasRenderingContext2D, match: Match, tile: number): void {

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import type { MapType } from '../sim/map/types.ts'
+import type { BuildingType } from '../sim/economy/rules.ts'
+import type { MapType, ResourceId } from '../sim/map/types.ts'
 import type { UnitType } from '../sim/units.ts'
 
 /** Símbolos de mapa antiguo para cada tipo de terreno, dibujados a línea. */
@@ -69,12 +70,117 @@ const UNITS: Record<UnitType, ReactNode> = {
       <path d="M4 14h20M20.500 10.500 24 14l-3.500 3.500M3.500 11.500 6 14l-2.500 2.500" />
     </>
   ),
+  catapulta: (
+    <>
+      <circle cx="7" cy="21.500" r="3.500" />
+      <circle cx="21" cy="21.500" r="3.500" />
+      <path d="M3 17.500h22M9 17.500 19.500 7M12.500 17.500l3-7 4.500 7" />
+      <path d="M17.500 5.500c.5-2.500 4.500-3 5.500-.5s-1.500 4.500-3.500 3.500z" />
+    </>
+  ),
 }
 
-export function UnitIcon({ type }: { type: UnitType }) {
+const RESOURCE_DRAWINGS: Record<ResourceId, ReactNode> = {
+  comida: (
+    <>
+      <path d="M14 9c-4.500-3-10 0-10 6 0 5.500 4 10 7 10 1.300 0 2-.7 3-.7s1.700.7 3 .7c3 0 7-4.500 7-10 0-6-5.500-9-10-6z" />
+      <path d="M14 9c0-3 1.200-5 4-6" />
+    </>
+  ),
+  madera: (
+    <>
+      <circle cx="8" cy="20" r="4.500" />
+      <circle cx="20" cy="20" r="4.500" />
+      <circle cx="14" cy="10" r="4.500" />
+      <path d="M8 20h.01M20 20h.01M14 10h.01" />
+    </>
+  ),
+  oro: (
+    <>
+      <path d="M3 22 7.500 9h13L25 22z" />
+      <path d="M7.500 9 10 14h8l2.500-5M10 14l-1.500 8M18 14l1.500 8" />
+    </>
+  ),
+  piedra: (
+    <>
+      <path d="m4 20 2.500-8L13 6l8 3 4 9-3.500 5H7z" />
+      <path d="m13 6-.5 8 7.500 3 5 1M12.500 14 7 23" />
+    </>
+  ),
+}
+
+const BUILDING_DRAWINGS: Record<BuildingType, ReactNode> = {
+  casa: <path d="M3 14.500 14 5l11 9.500M6.500 12v11.500h15V12M12 23.500V17h4v6.500" />,
+  almacen: (
+    <>
+      <path d="M3 12 14 5l11 7M5.500 11v12.500M22.500 11v12.500" />
+      <path d="M9 23.500V18h5v5.500zM14 23.500V14h5v9.500z" />
+    </>
+  ),
+  molino: (
+    <>
+      <path d="m10 25 1.500-12h5L18 25z" />
+      <path d="m14 11-8-7M14 11l8-7M14 11l-7 7M14 11l7 7" />
+      <circle cx="14" cy="11" r="1.500" />
+    </>
+  ),
+  cultivo: (
+    <>
+      <path d="M3 24h22M3 20h22" />
+      <path d="M7 20V9m0 6-3-2.500M7 15l3-2.500M14 20V7m0 7-3-2.500m3 2.500 3-2.500M21 20V9m0 6-3-2.500m3 2.500 3-2.500" />
+    </>
+  ),
+  cuartel: (
+    <>
+      <path d="M5 4l3.500.5L20 16l-2.500 2.500L6 7zM23 4l-3.500.5L16 8M12 12l-4 4 2.500 2.500 4-4" />
+      <path d="m15.500 21 7-7M12.500 21l-7-7M20 18l4 5M8 18l-4 5" />
+    </>
+  ),
+  galeria: (
+    <>
+      <circle cx="12.500" cy="15.500" r="9" />
+      <circle cx="12.500" cy="15.500" r="4.500" />
+      <path d="M12.500 15.500 24 4M20 4v4h4" />
+    </>
+  ),
+  establo: (
+    <>
+      <path d="M7 24.500h3.500C6.500 15 8 7.500 14 7.500s7.500 7.500 3.500 17H21C27 13 23 3.500 14 3.500S1 13 7 24.500z" />
+      <path d="M6 13h.01M22 13h.01M8.500 7.500h.01M19.500 7.500h.01" />
+    </>
+  ),
+  taller: (
+    <>
+      <circle cx="14" cy="14" r="7" />
+      <circle cx="14" cy="14" r="2.500" />
+      <path d="M14 3v4M14 21v4M3 14h4M21 14h4M6.200 6.200 9 9M19 19l2.800 2.800M21.800 6.200 19 9M9 19l-2.800 2.800" />
+    </>
+  ),
+  centro: (
+    <>
+      <path d="M3 24.500V14l11-7 11 7v10.500zM11 24.500V18h6v6.500" />
+      <path d="M14 7V2l5 1.700L14 5.500" />
+    </>
+  ),
+}
+
+/** Lo que no es ni tropa ni edificio. */
+const SIGNS = {
+  gente: <path d="M14 13a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM5 24.500c0-6 4-8.500 9-8.500s9 2.500 9 8.500" />,
+  edad: <path d="M14.500 3c1 5 7 7 7 13.500a7.500 7.500 0 0 1-15 0c0-3 2-4.500 2.500-7.500 2 1 3 2.500 3 4.500 1.700-2 3-6 2.500-10.500z" />,
+  completa: <path d="M5 10.500V5h5.500M23 10.500V5h-5.500M5 17.500V23h5.500M23 17.500V23h-5.500" />,
+}
+
+function Drawing({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {UNITS[type]}
+    <svg className={className} viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
     </svg>
   )
 }
+
+export const UnitIcon = ({ type }: { type: UnitType }) => <Drawing>{UNITS[type]}</Drawing>
+export const BuildingIcon = ({ type }: { type: BuildingType }) => <Drawing>{BUILDING_DRAWINGS[type]}</Drawing>
+/** Cada recurso lleva su color, para encontrarlo sin leer. */
+export const ResourceIcon = ({ id }: { id: ResourceId }) => <Drawing className={`recurso ${id}`}>{RESOURCE_DRAWINGS[id]}</Drawing>
+export const Sign = ({ name }: { name: keyof typeof SIGNS }) => <Drawing>{SIGNS[name]}</Drawing>

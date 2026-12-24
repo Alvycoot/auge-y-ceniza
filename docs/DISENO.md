@@ -13,12 +13,32 @@ Juego de estrategia en tiempo real para navegador de PC. Se inspira en el géner
 - **Colores:** principal y secundario, de una paleta o a elección libre, con vista previa en 3D. Tiñen ropa, escudos, banderas, edificios y minimapa. Dos bandos no pueden llevar colores casi iguales.
 - **Campaña:** seis misiones, del tutorial al asedio final, con defensa, escolta y conquista. Objetivos principales y secundarios, diálogos y eventos definidos en JSON. El progreso se guarda.
 
+## Economía
+
+Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los costes, tiempos y ritmos están en `src/data`: `edificios.json`, `unidades.json`, `edades.json`, `recursos.json` y `partida.json`.
+
+| Edad | Edificios nuevos | Unidades nuevas |
+| --- | --- | --- |
+| Lumbre | Casa, almacén, molino, cultivo y cuartel | Aldeano y soldado |
+| Fragua | Galería de tiro y establo | Arquero y jinete |
+| Auge | Taller de asedio y más centros urbanos | Catapulta |
+
+- **Recolectar.** Cada aldeano carga hasta diez y lo lleva al edificio más cercano que lo guarde: el centro urbano acepta de todo; el almacén, madera, oro y piedra; el molino, comida. Por eso conviene levantarlos junto a los recursos. Al agotarse uno, busca otro igual cerca.
+- **Agotamiento.** Árboles, matas y minas se acaban y dejan el paso libre. Los cultivos no se agotan, pero en cada uno trabaja un solo aldeano.
+- **Construir.** Se paga al colocar la obra. Varios aldeanos la acaban antes, aunque cada uno que se suma rinde algo menos. Al terminar vuelven a lo que hacían, o empiezan a usar lo que han levantado.
+- **Dónde.** No se puede construir encima de nada, pegado a otro edificio, en cuesta ni cerrando un paso.
+- **Población.** Casas y centros urbanos dan sitio, hasta 200 habitantes. La catapulta ocupa tres plazas.
+- **Entrenar.** Hasta diez en cola por edificio, y se paga al pedir. Cancelar lo devuelve todo; derribar una obra devuelve lo que no se había gastado. Cada edificio tiene un punto de reunión, y si está sobre un recurso, los aldeanos nuevos van directos a él.
+- **Edades.** Se pasa desde el centro urbano, pagando comida y oro.
+
 ## Controles
 
 - Selección con clic y recuadro; doble clic elige a todas las de ese tipo que se vean y mayúsculas añade o quita. Órdenes con clic derecho, también en el minimapa.
+- El clic derecho hace lo que toque según lo que haya debajo: recoger, seguir una obra, cultivar, dejar la carga o andar. Con un edificio elegido, marca su punto de reunión.
+- Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
 - Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar.
-- Un grupo anda al paso del más lento y forma al llegar: infantería delante, caballería, arqueros y, detrás, aldeanos.
+- Un grupo anda al paso del más lento y forma al llegar: infantería delante, caballería, arqueros, asedio y, detrás, aldeanos.
 - Ctrl+W cierra la pestaña en cualquier navegador. En pantalla completa, Chrome y Edge permiten evitarlo; por eso el juego la propone. Además habrá guardado automático y aviso antes de salir.
 
 ## Pantallas

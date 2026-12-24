@@ -2,7 +2,7 @@
 
 Juego de estrategia en tiempo real para el navegador: recolectar, levantar una base, entrenar ejércitos y combatir con romanos, vikingos o egipcios.
 
-Está en construcción y se publica por fases jugables. Ahora mismo se puede crear un mapa, compartirlo con un enlace y mover por él hasta 500 aldeanos, soldados, arqueros y jinetes. Todavía no se recolecta ni se combate.
+Está en construcción y se publica por fases jugables. Ahora mismo se puede crear un mapa, compartirlo con un enlace y levantar en él una base: recolectar, construir, entrenar un ejército y pasar por tres edades. Todavía no se combate.
 
 **[Jugar](https://alvycoot.github.io/auge-y-ceniza/)** · Chrome o Edge actualizados, en un PC con tarjeta gráfica.
 
@@ -10,7 +10,7 @@ Está en construcción y se publica por fases jugables. Ahora mismo se puede cre
 
 1. **Terreno y cámara**: hecha.
 2. **Unidades y movimiento**: hecha.
-3. Economía.
+3. **Economía**: hecha.
 4. Combate e IA.
 5. Civilizaciones y colores.
 6. Menús.

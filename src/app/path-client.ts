@@ -1,5 +1,5 @@
 import { InstantPaths, type PathAnswer, type PathQuery, type PathSource } from '../sim/paths/service.ts'
-import type { WalkGrid } from '../sim/paths/walk-grid.ts'
+import type { GridChange, WalkGrid } from '../sim/paths/walk-grid.ts'
 import type { PathRequest, PathResponse } from '../worker/path-worker.ts'
 
 /** Resuelve las rutas en un hilo aparte, para que una orden a 500 unidades no dé un tirón. */
@@ -31,6 +31,11 @@ export class PathClient implements PathSource {
     if (this.spare) return this.spare.request(id, query)
     this.waiting.set(id, query)
     this.send({ id, query })
+  }
+
+  /** El hilo tiene su propia copia de la rejilla. */
+  change(change: GridChange): void {
+    if (!this.spare) this.send({ change })
   }
 
   has(id: number): boolean {

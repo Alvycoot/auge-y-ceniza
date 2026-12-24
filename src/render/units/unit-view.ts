@@ -1,64 +1,57 @@
-import {
-  BufferAttribute,
-  ClampToEdgeWrapping,
-  DataTexture,
-  DynamicDrawUsage,
-  Frustum,
-  Group,
-  HalfFloatType,
-  InstancedBufferGeometry,
-  InstancedInterleavedBuffer,
-  InterleavedBufferAttribute,
-  LinearFilter,
-  Matrix4,
-  Mesh,
-  RGBAFormat,
-  Sphere,
-  Vector3,
-  type PerspectiveCamera,
-} from 'three/webgpu'
-import { MAX_UNITS, UNIT_TYPES, type Units } from '../../sim/units.ts'
+import { BufferAttribute, ClampToEdgeWrapping, DataTexture, Frustum, Group, HalfFloatType, LinearFilter, Matrix4, RGBAFormat, Sphere, Vector3, type PerspectiveCamera } from 'three/webgpu'
+import { RESOURCES } from '../../sim/map/types.ts'
+import { MAX_UNITS, Task, UNIT_TYPES, type Units } from '../../sim/units.ts'
+import { Copies } from '../copies.ts'
+import { SHADOW_LAYER } from '../layers.ts'
 import { bakeUnit, type BakedClip } from './bake.ts'
 import { UnitAnimator, type Pose } from './unit-animator.ts'
-import type { UnitFile } from './unit-file.ts'
-import { createUnitMaterial } from './unit-material.ts'
+import { FIRST_LOAD, PARTS, type UnitFile } from './unit-file.ts'
+import { createUnitMaterial, packWorn } from './unit-material.ts'
 
-/** Las animaciones de andar, de la más lenta a la más rápida; cada modelo usa las que tenga. */
-const PACES = ['quieto', 'andar', 'trotar', 'correr']
+/** Las animaciones de andar, de la más lenta a la más rápida, y después los trabajos; cada modelo usa las que tenga. */
+const CLIPS = ['quieto', 'andar', 'trotar', 'correr', 'talar', 'picar', 'martillar', 'recoger']
+/** Qué hace un aldeano en cada oficio y con qué herramienta. */
+const TRADES = {
+  comida: ['recoger', ''],
+  madera: ['talar', 'hacha'],
+  oro: ['picar', 'pico'],
+  piedra: ['picar', 'pico'],
+  cultivo: ['picar', 'azada'],
+  obra: ['martillar', 'martillo'],
+} as const
+type Trade = keyof typeof TRADES
+/** Unidades de recurso a partir de las que se ve la carga. */
+const VISIBLE_LOAD = 3
 /** Píxeles de alto en pantalla por debajo de los que se pasa al modelo más sencillo. */
 const LEVEL_PIXELS = [190, 78]
 /** Quien está fuera de la pantalla también puede dar sombra dentro. */
 const REACH = 2.6
 const HEIGHT = 1.3
 
-/** Lo que está en esta capa solo lo ven las cámaras de las sombras. */
-export const SHADOW_LAYER = 1
-
-/** Los datos de cada copia van seguidos, de cuatro en cuatro, en una sola lista: así se mandan a la gráfica de una vez. */
 const CHANNELS = ['place', 'pose', 'face']
-const STRIDE = CHANNELS.length * 4
-interface Level {
-  mesh: Mesh<InstancedBufferGeometry>
-  buffer: InstancedInterleavedBuffer
-  data: Float32Array
-  count: number
-}
 interface Kind {
   clips: BakedClip[]
+  /** Qué animación de `clips` toca en cada oficio, o 0 si este tipo no trabaja. */
+  trades: Record<Trade, number>
   /** De más a menos detalle. */
-  levels: Level[]
+  levels: Copies[]
   /** Todas las unidades otra vez, con el modelo más sencillo, solo para dar sombra. */
-  shadow: Level
+  shadow: Copies
   frames: DataTexture
   /** Los caballos se inclinan con el terreno. */
   leans: boolean
+}
+
+function tradeOf(task: number, source: number): Trade | null {
+  if (task === Task.Gather) return RESOURCES[source]!
+  return task === Task.Farm ? 'cultivo' : task === Task.Build ? 'obra' : null
 }
 
 /** Dibuja todas las unidades: un dibujo por tipo y nivel de detalle, tengan las copias que tengan. */
 export class UnitView {
   readonly group = new Group()
   private readonly kinds: Kind[]
-  private readonly drawn: Level[]
+  private readonly drawn: Copies[]
   private readonly animator = new UnitAnimator()
   private readonly known = new Uint8Array(MAX_UNITS)
   private readonly frustum = new Frustum()
@@ -75,7 +68,8 @@ export class UnitView {
       const model = file.models[type]
       if (!model) throw new Error(`Falta el modelo de ${type}`)
       const rig = file.rigs[model.rig]!
-      const { width, height, data, clips } = bakeUnit(model, rig)
+      const { width, height, data, clips: baked } = bakeUnit(model, rig)
+      const names = CLIPS.filter((name) => baked[name])
       const frames = new DataTexture(data, width, height, RGBAFormat, HalfFloatType)
       frames.magFilter = frames.minFilter = LinearFilter
       frames.wrapS = frames.wrapT = ClampToEdgeWrapping
@@ -83,28 +77,18 @@ export class UnitView {
       const material = createUnitMaterial(type, frames)
       const position = new BufferAttribute(model.position, 3)
       const paint = new BufferAttribute(model.paint, 4, true)
-      const createLevel = ({ start, count }: { start: number; count: number }, name: string): Level => {
-        const geometry = new InstancedBufferGeometry()
-        geometry.setIndex(new BufferAttribute(model.index.slice(start, start + count), 1))
-        geometry.setAttribute('position', position)
-        geometry.setAttribute('paint', paint)
-        const data = new Float32Array(MAX_UNITS * STRIDE)
-        const buffer = new InstancedInterleavedBuffer(data, STRIDE)
-        buffer.setUsage(DynamicDrawUsage)
-        CHANNELS.forEach((channel, k) => geometry.setAttribute(channel, new InterleavedBufferAttribute(buffer, 4, k * 4)))
-        geometry.instanceCount = 0
-        const mesh = new Mesh(geometry, material)
-        mesh.name = `${type} ${name}`
-        mesh.receiveShadow = true
-        mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false
-        this.group.add(mesh)
-        return { mesh, buffer, data, count: 0 }
+      const createLevel = ({ start, count }: { start: number; count: number }, name: string) => {
+        const index = new BufferAttribute(model.index.slice(start, start + count), 1)
+        const copies = new Copies(`${type} ${name}`, { index, attributes: { position, paint } }, material, CHANNELS, MAX_UNITS)
+        this.group.add(copies.mesh)
+        return copies
       }
       const levels = model.levels.map((range, n) => createLevel(range, String(n)))
       const shadow = createLevel(model.levels.at(-1)!, 'sombra')
       shadow.mesh.castShadow = true
       shadow.mesh.layers.set(SHADOW_LAYER)
-      return { clips: PACES.flatMap((name) => clips[name] ?? []), levels, shadow, frames, leans: model.rig === 'jinete' }
+      const trades = Object.fromEntries(Object.entries(TRADES).map(([trade, [clip]]) => [trade, Math.max(0, names.indexOf(clip))])) as Record<Trade, number>
+      return { clips: names.map((name) => baked[name]!), trades, levels, shadow, frames, leans: model.rig !== 'persona' }
     })
     this.drawn = this.kinds.flatMap(({ levels, shadow }) => [...levels, shadow])
   }
@@ -112,11 +96,12 @@ export class UnitView {
   /**
    * `between` va de 0 (el paso de simulación anterior) a 1 (el último): el dibujo se
    * queda en medio para que todo se mueva suave aunque la simulación vaya a 20 pasos.
+   * `sources` dice qué recurso da cada árbol, mata o mina.
    */
-  update(units: Units, between: number, stepsPerSecond: number, dt: number, camera: PerspectiveCamera, pixels: number, heightAt: (x: number, z: number) => number): void {
-    const { Unit, Position, Heading, Previous } = units.data
+  update(units: Units, sources: ArrayLike<number>, between: number, stepsPerSecond: number, dt: number, camera: PerspectiveCamera, pixels: number, heightAt: (x: number, z: number) => number): void {
+    const { Unit, Position, Heading, Previous, Job } = units.data
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
-    for (const level of this.drawn) level.count = 0
+    for (const level of this.drawn) level.begin()
     /** Alto en píxeles de una unidad que está a una casilla de la cámara. */
     const tall = (HEIGHT * pixels) / (2 * Math.tan((camera.fov * Math.PI) / 360))
 
@@ -131,7 +116,9 @@ export class UnitView {
       const x = (this.shown.x[id] = Previous.x[id]! + dx * between)
       const z = (this.shown.z[id] = Previous.y[id]! + dz * between)
       const y = (this.shown.y[id] = heightAt(x, z))
-      this.animator.update(id, kind.clips, Math.sqrt(dx * dx + dz * dz) * stepsPerSecond, dt, this.pose)
+      const trade = Job.task[id] ? tradeOf(Job.task[id]!, sources[Job.target[id]!]!) : null
+      const working = trade && Job.busy[id] && !Job.home[id] ? kind.trades[trade] : 0
+      this.animator.update(id, kind.clips, Math.sqrt(dx * dx + dz * dz) * stepsPerSecond, dt, this.pose, working)
 
       this.ball.center.set(x, y + 0.6, z)
       if (!this.frustum.intersectsSphere(this.ball)) continue
@@ -145,7 +132,7 @@ export class UnitView {
       const seed = (id * 0.754877) % 1
       const level = kind.levels[size > LEVEL_PIXELS[0]! ? 0 : size > LEVEL_PIXELS[1]! ? 1 : 2]!
       const { data } = level
-      const o = level.count++ * STRIDE
+      const o = level.next()
       data[o] = x
       data[o + 1] = y
       data[o + 2] = z
@@ -153,23 +140,15 @@ export class UnitView {
       data[o + 4] = this.pose.row
       data[o + 5] = this.pose.before
       data[o + 6] = this.pose.mix
-      data[o + 7] = Unit.player[id]!
+      data[o + 7] = packWorn(Unit.player[id]!, trade ? PARTS.indexOf(TRADES[trade][1]) : 0, Job.load[id]! >= VISIBLE_LOAD ? FIRST_LOAD + Job.kind[id]! : 0)
       data[o + 8] = hx
       data[o + 9] = hz
       data[o + 10] = 0.96 + seed * 0.08
       data[o + 11] = seed
-      const copy = kind.shadow.count++ * STRIDE
-      for (let k = 0; k < STRIDE; k++) kind.shadow.data[copy + k] = data[o + k]!
+      const copy = kind.shadow.next()
+      for (let k = 0; k < level.stride; k++) kind.shadow.data[copy + k] = data[o + k]!
     }
-
-    for (const { mesh, buffer, count } of this.drawn) {
-      mesh.geometry.instanceCount = count
-      mesh.visible = count > 0
-      if (count === 0) continue
-      buffer.clearUpdateRanges()
-      buffer.addUpdateRange(0, count * STRIDE)
-      buffer.needsUpdate = true
-    }
+    for (const level of this.drawn) level.end()
   }
 
   /** Olvida cómo se estaba moviendo cada una: hay que llamarlo si cambian las unidades de golpe. */
@@ -180,15 +159,15 @@ export class UnitView {
   /** Triángulos que se dibujan ahora mismo, sin contar sombras. */
   get triangles(): number {
     let total = 0
-    for (const { levels } of this.kinds) for (const { mesh, count } of levels) total += (mesh.geometry.index!.count / 3) * count
+    for (const { levels } of this.kinds) for (const level of levels) total += level.triangles
     return total
   }
 
   dispose(): void {
     for (const { frames } of this.kinds) frames.dispose()
-    for (const { mesh } of this.drawn) {
-      mesh.geometry.dispose()
-      ;(mesh.material as { dispose(): void }).dispose()
+    for (const level of this.drawn) {
+      ;(level.mesh.material as { dispose(): void }).dispose()
+      level.dispose()
     }
     this.group.clear()
   }

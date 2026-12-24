@@ -1,12 +1,12 @@
+import { fits } from './formation.ts'
 import { UNREACHED } from './grid.ts'
 import { clamp, cosTurn, sinTurn } from './maths.ts'
 import { NO_STEP, STEP_X, STEP_Y } from './paths/finder.ts'
 import type { Routes } from './paths/routes.ts'
-import { clearLine, NARROW, NORMAL, type WalkGrid } from './paths/walk-grid.ts'
+import { BUILT, clearLine, NARROW, NORMAL, OBSTACLE, type WalkGrid } from './paths/walk-grid.ts'
+import { TICKS } from './ticks.ts'
 import { MAX_UNITS, UNIT_STATS, type Units } from './units.ts'
 
-/** Pasos de simulación por segundo. */
-export const TICKS = 20
 const DT = 1 / TICKS
 
 /** Cada cuántos pasos vuelve a mirar cada unidad por dónde seguir. Se turnan. */
@@ -36,14 +36,21 @@ const CHECK_EVERY = TICKS
 const PROGRESS = 0.15
 /** Segundos atascada a partir de los que se cuela entre sus compañeras. */
 const SQUEEZE = 3
-/** Una quieta a esta distancia de su sitio vuelve andando; más cerca, deslizándose. */
+/** Una quieta a esta distancia de su sitio vuelve andando; más cerca, deslizándose, y por menos de `CLOSE` no se molesta. */
 const STRAY = 0.45
+const CLOSE = 0.06
+/** Una suelta a la que una riada de gente se ha llevado más lejos que esto vuelve cuando pasa. */
+const SWEPT = 4
 /** Pasos sin empujones que espera antes de volver. Cada intento fallido dobla la espera, para que no se estorben unas a otras. */
 const CALM = 6
 /** Intentos de volver a su sitio antes de darlo por perdido. */
 const TRIES = 3
 /** Pasos de calma con los que se olvidan los intentos fallidos. */
 const RESTED = 200
+/** Pasos seguidos apretujada a los que deja de esperar y sale, abriéndose paso: hacia su sitio o, si anda suelta, a un hueco libre. */
+const PRESSED = 100
+/** Casillas que mira como mucho para encontrar ese hueco. */
+const SEARCH = 600
 /** Segundos sin avanzar que aguanta de camino, por si hay cola en un paso estrecho: más cuantas más van. */
 const QUEUE = { least: 30, each: 2.5, most: 240 }
 /** Lo mismo cuando ya está junto al destino. */
@@ -129,7 +136,7 @@ export class Movement {
     Post.faceX[id] = faceX
     Post.faceY[id] = faceY
     Post.group[id] = group
-    Post.calm[id] = 0
+    Post.calm[id] = Post.pressed[id] = 0
     Post.tries[id] = tries
     Post.loose[id] = loose
     Moving.lane[id] = lane
@@ -162,8 +169,8 @@ export class Movement {
   private stayHere(id: number): void {
     const { Position, Post } = this.units.data
     this.arrive(id)
-    Post.x[id] = Position.x[id]!
-    Post.y[id] = Position.y[id]!
+    Post.x[id] = Post.restX[id] = Position.x[id]!
+    Post.y[id] = Post.restY[id] = Position.y[id]!
     Post.loose[id] = 1
   }
 
@@ -267,7 +274,7 @@ export class Movement {
       }
       if (square(a, a) + square(b, b) < square(a, b) + square(b, a) + 0.25) continue
       if (!this.seesPost(a, b) || !this.seesPost(b, a)) continue
-      for (const part of [Post.x, Post.y, Post.loose, Post.tries]) {
+      for (const part of [Post.x, Post.y, Post.loose, Post.restX, Post.restY, Post.tries]) {
         const given = part[a]!
         part[a] = part[b]!
         part[b] = given
@@ -326,6 +333,7 @@ export class Movement {
     const x = Position.x[id]!
     const y = Position.y[id]!
     const reach = Unit.radius[id]! * SLIM
+    if (grid.blocked[this.cellAt(x, y)]) return this.leaveSite(id)
     if (this.seesPost(id, id)) {
       Moving.direct[id] = 1
       Moving.aimX[id] = Post.x[id]!
@@ -376,6 +384,53 @@ export class Movement {
       // Más cerca no se puede: el final de la ruta pasa a ser su sitio.
       Post.x[id] = Moving.aimX[id]!
       Post.y[id] = Moving.aimY[id]!
+    }
+  }
+
+  /** Se ha empezado una obra con ella dentro: sale por el camino más corto. */
+  private leaveSite(id: number): void {
+    const { size, blocked } = this.grid
+    const { Moving, Position } = this.units.data
+    const start = this.cellAt(Position.x[id]!, Position.y[id]!)
+    const came = new Map([[start, start]])
+    for (const cell of came.keys()) {
+      if (!blocked[cell]) {
+        // Se vuelve sobre los pasos hasta la primera casilla del camino.
+        let step = cell
+        while (came.get(step) !== start) step = came.get(step)!
+        this.aimAt(id, step)
+        break
+      }
+      const x = cell % size
+      for (const [next, exists] of [[cell - 1, x > 0], [cell + 1, x < size - 1], [cell - size, cell >= size], [cell + size, cell < size * (size - 1)]] as const) {
+        if (exists && (!blocked[next] || blocked[next] === BUILT) && !came.has(next)) came.set(next, cell)
+      }
+    }
+    Moving.direct[id] = 0
+    Moving.mark[id] = -1
+  }
+
+  /**
+   * Se ha cerrado una parte del suelo. Quien siguiera un camino propio que ahora está
+   * cortado pide otro; los mapas de flechas se renuevan solos.
+   */
+  rethink(tick: number): void {
+    const { Moving, Position, Unit } = this.units.data
+    for (const id of this.units.all) {
+      if (!this.units.isMoving(id)) continue
+      Moving.direct[id] = 0
+      const route = Moving.route[id]!
+      if (!route || !this.routes.isOwn(route)) continue
+      const answer = this.routes.answer(route)
+      const reach = Unit.radius[id]! * SLIM
+      let good = answer?.kind === 'path' && this.sees(Position.x[id]!, Position.y[id]!, answer.corners[Moving.corner[id]!]!, reach)
+      if (good && answer?.kind === 'path') {
+        for (let k = Moving.corner[id]!; k + 1 < answer.corners.length && good; k++) {
+          const at = answer.corners[k]!
+          good = this.sees((at % this.grid.size) + 0.5, Math.floor(at / this.grid.size) + 0.5, answer.corners[k + 1]!, reach)
+        }
+      }
+      if (!good) this.askPath(id, tick)
     }
   }
 
@@ -485,7 +540,7 @@ export class Movement {
       const dx = Post.x[id]! - x
       const dy = Post.y[id]! - y
       const far = Math.sqrt(dx * dx + dy * dy)
-      const back = far > 0.02 && far < STRAY && Post.calm[id]! > waitOf(Post.tries[id]!) ? Math.min(far, 0.5 * DT) / far : 0
+      const back = far > CLOSE && far < STRAY && Post.calm[id]! > waitOf(Post.tries[id]!) ? Math.min(far, 0.5 * DT) / far : 0
       this.nextX[id] = x + dx * back
       this.nextY[id] = y + dy * back
       return
@@ -540,12 +595,15 @@ export class Movement {
 
   /**
    * ¿Se dejan pasar una a otra? Solo entre compañeras y si no hay otra forma: quien anda
-   * cruza entre las quietas y entre las que le vienen de frente.
+   * cruza entre las quietas y entre las que le vienen de frente. Los aldeanos con trabajo
+   * se atraviesan siempre: si no, se taponarían yendo y viniendo de la misma mina.
    */
   private slips(a: number, b: number): boolean {
-    const { Unit, Heading } = this.units.data
+    const { Unit, Heading, Job } = this.units.data
     const { moving, cramped } = this
-    if ((!cramped[a] && !cramped[b]) || Unit.player[a] !== Unit.player[b]) return false
+    const work = Job.task[a] !== 0 && Job.task[b] !== 0
+    if ((!cramped[a] && !cramped[b] && !work) || Unit.player[a] !== Unit.player[b]) return false
+    if (work) return true
     if (moving[a] !== moving[b]) return true
     return moving[a] === 1 && Heading.x[a]! * Heading.x[b]! + Heading.y[a]! * Heading.y[b]! < -0.5
   }
@@ -615,6 +673,8 @@ export class Movement {
     const fromY = Math.floor(y0)
     const toX = Math.floor(x1)
     const toY = Math.floor(y1)
+    // Quien se quedó dentro de una obra sí puede cruzarla, pero solo para salir.
+    if (blocked[fromY * size + fromX]) return blocked[toY * size + toX] !== OBSTACLE
     if (blocked[toY * size + toX]) return false
     return fromX === toX || fromY === toY || !blocked[fromY * size + toX] || !blocked[toY * size + fromX]
   }
@@ -634,6 +694,11 @@ export class Movement {
     }
     const cx = Math.floor(x)
     const cy = Math.floor(y)
+    if (blocked[cy * size + cx]) {
+      this.nextX[id] = x
+      this.nextY[id] = y
+      return
+    }
     // Primero los lados y luego las esquinas: así se resbala por una pared sin tropezar.
     for (let k = 0; k < 8; k++) {
       const tx = cx + STEP_X[k]!
@@ -684,20 +749,86 @@ export class Movement {
     const far = Math.sqrt(dx * dx + dy * dy)
     const wait = waitOf(Post.tries[id]!)
     if (this.pushed[id]) {
-      if (Post.calm[id]! > wait && far > 0.05) Post.tries[id]!++
+      if (Post.calm[id]! > wait && far > CLOSE * 0.9) Post.tries[id]!++
       Post.calm[id] = 0
-    } else if (Post.calm[id]! < RESTED) Post.calm[id]!++
-    else Post.tries[id] = 0
+      if (Post.pressed[id]! < PRESSED) Post.pressed[id]!++
+    } else {
+      Post.pressed[id] = 0
+      if (Post.calm[id]! < RESTED) Post.calm[id]!++
+      else Post.tries[id] = 0
+    }
 
     // Tanto intentarlo significa que ahí ya no cabe: su sitio pasa a ser donde la dejen.
-    if (Post.tries[id]! >= TRIES) Post.loose[id] = 1
+    if (Post.tries[id]! >= TRIES && !Post.loose[id]) {
+      Post.loose[id] = 1
+      Post.restX[id] = Position.x[id]!
+      Post.restY[id] = Position.y[id]!
+    }
     if (Post.loose[id]) {
       Post.x[id] = Position.x[id]!
       Post.y[id] = Position.y[id]!
-    } else if (Post.calm[id]! === wait && far >= STRAY) {
+      if (Post.pressed[id]! === PRESSED) return this.findRoom(id)
+      if (Post.calm[id]! !== waitOf(TRIES)) return
+      const sx = Post.restX[id]! - Position.x[id]!
+      const sy = Post.restY[id]! - Position.y[id]!
+      const swept = Math.sqrt(sx * sx + sy * sy)
+      if (swept > SWEPT) this.goBack(id, { x: Post.restX[id]!, y: Post.restY[id]! }, swept)
+    } else if ((Post.calm[id]! === wait || Post.pressed[id]! === PRESSED) && far >= STRAY) {
       Post.tries[id]!++
-      this.send(id, { ...this.postOf(id), pace: 1.5, lane: 0.5, span: 0, near: 2 * far + 2, crowd: 1 })
+      this.goBack(id, {}, far)
     }
+  }
+
+  /** Donde está no caben todas: va al hueco libre más cercano. */
+  private findRoom(id: number): void {
+    const { Position, Post, Unit } = this.units.data
+    const { size, blocked } = this.grid
+    const cells = [this.cellAt(Position.x[id]!, Position.y[id]!)]
+    const seen = new Set(cells)
+    Post.pressed[id] = 0
+    for (let k = 0; k < cells.length && k < SEARCH; k++) {
+      const cx = cells[k]! % size
+      const cy = Math.floor(cells[k]! / size)
+      if (fits(this.grid, cx + 0.5, cy + 0.5, Unit.radius[id]!) && this.isEmpty(id, cx + 0.5, cy + 0.5)) {
+        Post.restX[id] = cx + 0.5
+        Post.restY[id] = cy + 0.5
+        return this.goBack(id, { x: cx + 0.5, y: cy + 0.5 }, Math.sqrt(k))
+      }
+      for (let s = 0; s < 4; s++) {
+        const nx = cx + STEP_X[s]!
+        const ny = cy + STEP_Y[s]!
+        const next = ny * size + nx
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size || blocked[next] || seen.has(next)) continue
+        seen.add(next)
+        cells.push(next)
+      }
+    }
+  }
+
+  /** ¿Cabe aquí sin pisar a ninguna otra? */
+  private isEmpty(id: number, x: number, y: number): boolean {
+    const { Position, Unit } = this.units.data
+    const { perSide, cellStart, sorted } = this
+    const cx = Math.floor(x / CELL)
+    const cy = Math.floor(y / CELL)
+    for (let ny = Math.max(0, cy - 1); ny <= Math.min(perSide - 1, cy + 1); ny++) {
+      const from = ny * perSide + Math.max(0, cx - 1)
+      const to = ny * perSide + Math.min(perSide - 1, cx + 1) + 2
+      const end = to < cellStart.length ? cellStart[to]! : this.units.all.length
+      for (let k = cellStart[from + 1]!; k < end; k++) {
+        const other = sorted[k]!
+        const dx = Position.x[other]! - x
+        const dy = Position.y[other]! - y
+        const room = Unit.radius[id]! + Unit.radius[other]!
+        if (other !== id && dx * dx + dy * dy < room * room) return false
+      }
+    }
+    return true
+  }
+
+  /** Vuelve andando, sin prisa y por su cuenta. */
+  private goBack(id: number, to: { x?: number; y?: number }, far: number): void {
+    this.send(id, { ...this.postOf(id), ...to, pace: 1.5, lane: 0.5, span: 0, near: 2 * far + 2, crowd: 1 })
   }
 
   /** Llega: se queda en su sitio y se gira hacia donde le toca. */
