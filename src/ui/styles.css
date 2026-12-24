@@ -387,6 +387,19 @@ small {
 
 /* ---------- El telón entre dos pantallas ---------- */
 
+/* Tapa solo el terreno: los paneles se quedan a la vista. */
+.velo {
+  position: fixed;
+  inset: 0;
+  background: var(--ceniza-1);
+  opacity: 0;
+  transition: opacity 300ms ease-in-out;
+}
+
+.velo[data-echado] {
+  opacity: 1;
+}
+
 .cortina {
   position: fixed;
   z-index: 10;
@@ -428,6 +441,7 @@ small {
 /* ---------- Antes de la partida ---------- */
 
 .taller {
+  position: relative;
   display: grid;
   grid-template-columns: clamp(320px, 23vw, 500px) 1fr clamp(310px, 21vw, 460px);
   height: 100%;
@@ -788,6 +802,10 @@ input[type='range']::-moz-range-thumb {
   background: var(--ceniza-1);
 }
 
+.acciones .principal:last-child {
+  grid-column: 1 / -1;
+}
+
 /* La dificultad va junto al botón de empezar: siempre a la vista, sin bajar por el panel. */
 .rivales {
   grid-column: 1 / -1;
@@ -879,6 +897,160 @@ input[type='range']::-moz-range-thumb {
 .escucha button svg {
   width: 1.35rem;
   height: auto;
+}
+
+/* ---------- Campaña ---------- */
+
+.campana {
+  grid-template-columns: clamp(330px, 24vw, 520px) 1fr clamp(330px, 25vw, 540px);
+}
+
+.camino {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0 -0.7rem;
+  padding: 0;
+  list-style: none;
+}
+
+.camino li {
+  position: relative;
+}
+
+/* El camino que une una misión con la siguiente. */
+.camino li:not(:last-child)::before {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% + 1.15rem);
+  left: calc(1.8rem - 1px);
+  width: 2px;
+  height: calc(100% - 2.15rem);
+  background: var(--ceniza-4);
+  content: '';
+}
+
+.camino li[data-estado='ganada']:not(:last-child)::before {
+  background: var(--laton);
+}
+
+.camino button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.35rem 0.7rem;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.camino button:hover:not(:disabled) {
+  background: var(--ceniza-3);
+}
+
+.camino button[aria-pressed='true'] {
+  border-color: var(--brasa);
+  background: rgb(226 105 44 / 0.16);
+}
+
+.camino button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.camino strong {
+  display: block;
+  font-size: 1.12rem;
+}
+
+.hito {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 2px solid var(--humo);
+  border-radius: 50%;
+  background: var(--ceniza-1);
+  font-family: 'Alegreya SC', Georgia, serif;
+  font-size: 1.15rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.hito svg {
+  width: 1.25rem;
+  height: auto;
+}
+
+li[data-estado='ganada'] .hito {
+  border-color: var(--laton);
+  background: var(--laton);
+  color: var(--ceniza-1);
+}
+
+li[data-estado='cerrada'] .hito {
+  border-color: var(--ceniza-4);
+  color: var(--humo);
+}
+
+.mision > p + p {
+  margin-top: 0.6rem;
+}
+
+.mision h2 {
+  font-size: 2.05rem;
+}
+
+.mision h3 {
+  margin: 0 0 0.35rem;
+  color: var(--laton);
+  font-size: 1rem;
+}
+
+.mision .lema {
+  margin: 0.25rem 0 0.9rem;
+  color: var(--laton);
+  font-size: 1.1rem;
+}
+
+.mision .marco-mapa {
+  aspect-ratio: 1;
+  max-width: 17rem;
+  margin: 1.1rem auto 0;
+  border-radius: var(--radio);
+  background: var(--ceniza-2);
+}
+
+.mision fieldset {
+  margin-top: 1rem;
+}
+
+.secundarios {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.secundarios li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.55rem;
+}
+
+.secundarios svg {
+  width: 1.15rem;
+  height: auto;
+  margin-top: 0.12rem;
+  color: var(--humo);
+}
+
+.secundarios li[data-estado='hecho'] svg {
+  color: var(--laton);
 }
 
 /* ---------- Ficha del mapa ---------- */
@@ -977,6 +1149,7 @@ tfoot td {
 /* ---------- Partida ---------- */
 
 .partida {
+  --minimapa: 12.5rem;
   height: 100%;
   user-select: none;
 }
@@ -1214,6 +1387,197 @@ button kbd {
   box-shadow: 0 0 0 1px rgb(27 26 25 / 0.55);
 }
 
+/* Los objetivos y quien habla, en columna entre las reservas y el minimapa. Si no caben, se desplaza la lista. */
+.guion {
+  --alto: calc(var(--botones, 4.35rem) + 0.75rem);
+  position: absolute;
+  top: var(--alto);
+  left: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: min(22.5rem, 100vw - 2rem);
+  max-height: calc(100% - var(--alto) - var(--minimapa) - 2.3rem);
+}
+
+/* Sin reservas que enseñar, la columna sube a su sitio. */
+@media (min-width: 1001px) {
+  .cabecera:not(:has(.reservas)) ~ .guion {
+    --alto: 1rem;
+  }
+}
+
+.objetivos {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 0.55rem 0.65rem 0.9rem;
+  border-radius: var(--radio);
+}
+
+.objetivos:has(ul) {
+  min-height: 5rem;
+}
+
+.objetivos header {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.objetivos h2 {
+  flex: 1;
+}
+
+.objetivos h3 {
+  margin: 0.5rem 0 0;
+  color: var(--humo);
+  font-size: 0.88rem;
+}
+
+.objetivos .icono {
+  min-height: 0;
+  height: 2rem;
+  border-color: transparent;
+  background: none;
+  color: var(--humo);
+}
+
+.objetivos .icono:hover:not(:disabled) {
+  background: var(--ceniza-4);
+  color: var(--hueso);
+}
+
+.objetivos .icono:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.objetivos [aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+
+.objetivos ul {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.objetivos li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 0.55rem;
+  min-height: 2rem;
+  padding-top: 0.28rem;
+  line-height: 1.25;
+}
+
+.objetivos li > svg {
+  width: 1.1rem;
+  height: auto;
+  margin-top: 0.1rem;
+  color: var(--laton);
+}
+
+.objetivos li strong {
+  margin-left: 0.12em;
+  color: var(--laton);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.objetivos li span > button {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.objetivos li span > button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.objetivos li small {
+  display: block;
+  margin: 0.15rem 0 0.2rem;
+}
+
+.objetivos li .icono {
+  margin-top: -0.28rem;
+}
+
+.objetivos h3 + ul li > svg {
+  color: var(--humo);
+}
+
+.objetivos li[data-estado='hecho'],
+.objetivos li[data-estado='fallado'] {
+  color: var(--humo);
+}
+
+.objetivos li[data-estado='hecho'] > svg {
+  color: var(--laton);
+}
+
+.objetivos li[data-estado='fallado'] > svg {
+  color: var(--brasa-viva);
+}
+
+.retrato {
+  display: block;
+  width: 5.4rem;
+  height: auto;
+  border-radius: var(--radio);
+}
+
+.dialogo {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto 1fr;
+  gap: 0.85rem;
+  padding: 0.65rem;
+  border-radius: var(--radio);
+  animation: hablar 260ms ease-out;
+}
+
+@keyframes hablar {
+  from {
+    opacity: 0;
+    translate: -0.8rem 0;
+  }
+}
+
+.dialogo h2 {
+  font-size: 1.2rem;
+}
+
+.dialogo h2 small {
+  margin-left: 0.3rem;
+  font-family: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  font-weight: 400;
+}
+
+.dialogo p {
+  margin: 0.15rem 0 0.5rem;
+  line-height: 1.32;
+}
+
+.dialogo button {
+  min-height: 0;
+  padding: 0.15rem 0.6rem 0.2rem;
+}
+
+.frase kbd {
+  margin: 0;
+  padding: 0 0.2rem;
+}
+
 /* Junto al cursor: qué se señala o por qué no se puede construir. */
 .letrero {
   position: absolute;
@@ -1305,8 +1669,8 @@ button kbd {
 
 .minimapa {
   display: block;
-  width: 12.5rem;
-  height: 12.5rem;
+  width: var(--minimapa);
+  height: var(--minimapa);
   border-radius: 2px;
   cursor: crosshair;
 }
@@ -1692,6 +2056,53 @@ button kbd {
   font-weight: 700;
 }
 
+.mision-acabada {
+  width: min(48rem, 100vw - 2rem);
+}
+
+.mision-acabada header {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+}
+
+.mision-acabada .retrato {
+  flex: none;
+  width: 8.5rem;
+}
+
+.mision-acabada header p {
+  margin-top: 0.35rem;
+}
+
+.cumplidos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 0.3rem 1.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cumplidos li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.55rem;
+  line-height: 1.3;
+}
+
+.cumplidos svg {
+  width: 1.2rem;
+  height: auto;
+  margin-top: 0.12rem;
+  color: var(--laton);
+}
+
+.cumplidos li[data-estado='fallado'],
+.cumplidos li[data-estado='fallado'] svg {
+  color: var(--humo);
+}
+
 .historia header {
   display: flex;
   align-items: center;
@@ -1979,7 +2390,7 @@ button kbd {
   }
 
   /* El mapa ya se ve entero detrás. La ficha de la civilización pasa abajo, en dos columnas. */
-  .ficha:not(:has(.civilizacion, .aviso)) {
+  .ficha:not(:has(.civilizacion, .aviso, .mision)) {
     display: none;
   }
 
@@ -2004,9 +2415,8 @@ button kbd {
     break-after: avoid;
   }
 
-  .minimapa {
-    width: 10.5rem;
-    height: 10.5rem;
+  .partida {
+    --minimapa: 10.5rem;
   }
 }
 

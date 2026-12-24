@@ -35,6 +35,8 @@ export interface UnitStats {
 }
 
 export const UNIT_STATS = UNIT_TYPES.map((type) => unidades[type] as UnitStats)
+/** Por tipo, si es de los que no salen a pelear: los aldeanos y las carretas. */
+export const CIVIL: readonly boolean[] = UNIT_STATS.map(({ clase }) => clase === 'civil')
 
 /** Lo que está haciendo un aldeano. */
 export const Task = { None: 0, Gather: 1, Farm: 2, Build: 3, Deliver: 4 } as const

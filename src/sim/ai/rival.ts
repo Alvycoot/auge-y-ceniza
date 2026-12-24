@@ -79,10 +79,11 @@ export class Rival {
     const foes: number[] = []
     for (const id of units.all) {
       const isVillager = Unit.type[id] === VILLAGER
-      if (Unit.player[id] === player) (isVillager ? villagers : soldiers).push(id)
-      else if (!isVillager && sight.seesAt(player, Position.x[id]!, Position.y[id]!)) foes.push(id)
+      if (Unit.player[id] === player) {
+        if (!this.board.isLed(id)) (isVillager ? villagers : soldiers).push(id)
+      } else if (!isVillager && sight.seesAt(player, Position.x[id]!, Position.y[id]!)) foes.push(id)
     }
-    const buildings = [...economy.buildings.all].filter((building) => building.player === player)
+    const buildings = [...economy.buildings.all].filter((building) => building.player === player && !this.board.isLed(-building.id))
     const intruders = foes.filter((id) => {
       const x = Position.x[id]!
       const y = Position.y[id]!

@@ -1,0 +1,11 @@
+{
+  "nombre": "La Hueste Gris",
+  "lema": "Un ejército recorre el río quemando lo que no puede gobernar. Seis misiones para echarlo del valle.",
+  "personajes": {
+    "marcia": { "nombre": "Marcia", "cargo": "Veterana de la legión" },
+    "haldor": { "nombre": "Haldor", "cargo": "Capitán vikingo" },
+    "nebet": { "nombre": "Nebet", "cargo": "Maestra de obras" },
+    "tizon": { "nombre": "El Tizón", "cargo": "Señor de la Hueste Gris" }
+  },
+  "hueste": { "primary": "#6b6560", "secondary": "#e2692c" }
+}

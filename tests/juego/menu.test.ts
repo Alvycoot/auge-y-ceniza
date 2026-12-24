@@ -11,7 +11,7 @@ import { CIV_IDS } from '../../src/sim/civs.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
-import { clockText, percentText, progressText, sidesText, timeText, whenText } from '../../src/ui/texts.ts'
+import { clockText, percentText, progressText, sidesText, timeText, titleText, whenText } from '../../src/ui/texts.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -125,12 +125,19 @@ describe('textos de los menús', () => {
     expect(whenText(new Date(2026, 2, 28, 0, 10).getTime(), new Date(2026, 2, 29, 0, 5).getTime())).toBe('Ayer a las 0:10')
   })
 
+  it('de una misión guardada dicen cuál es', () => {
+    const mission = { id: 'vado', version: 1 } as const
+    expect(titleText({ settings: SCENE_MAP, mission })).toBe('El vado')
+    expect(sidesText({ sides: [...SCENE_SIDES], difficulty: 'facil', mission })).toBe('Campaña, misión 2 de 6, dificultad fácil')
+  })
+
   it('dicen el tiempo de partida y contra quién es', () => {
     expect([5, 247, 3600, 3847].map(clockText)).toEqual(['0:05', '4:07', '1:00:00', '1:04:07'])
     expect([0, 1, 60, 61, 125].map(timeText)).toEqual(['0 segundos', '1 segundo', '1 minuto', '1 minuto y 1 segundo', '2 minutos y 5 segundos'])
     expect(sidesText({ sides: [...SCENE_SIDES], difficulty: 'dificil' })).toBe('Romanos contra 2 rivales, dificultad difícil')
     expect(sidesText({ sides: SCENE_SIDES.slice(1), difficulty: 'facil' })).toBe('Vikingos contra un rival, dificultad fácil')
     expect(progressText({ seconds: 501, age: 1 })).toBe('8:21 de partida, Edad de la Fragua')
+    expect(titleText({ settings: SCENE_MAP })).toContain(SCENE_MAP.semilla)
     expect(percentText('Construyen un 25 % más deprisa')).toBe('Construyen un 25\u00a0% más deprisa')
   })
 })

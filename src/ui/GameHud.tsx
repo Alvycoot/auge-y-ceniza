@@ -3,10 +3,13 @@ import type { Engine } from '../app/engine.ts'
 import type { KeyMap } from '../app/keys.ts'
 import { SPEEDS, type Match } from '../app/match.ts'
 import type { Card } from '../app/saves.ts'
+import type { MissionId } from '../sim/missions/mission.ts'
 import { FullscreenButton } from './FullscreenButton.tsx'
 import { Sign } from './icons.tsx'
 import { Key } from './Key.tsx'
 import { Minimap } from './Minimap.tsx'
+import { MissionHud } from './MissionHud.tsx'
+import { MissionResult } from './MissionResult.tsx'
 import { PauseMenu } from './PauseMenu.tsx'
 import { ResourceBar } from './ResourceBar.tsx'
 import { ResultPanel } from './ResultPanel.tsx'
@@ -21,9 +24,10 @@ interface Props {
   /** Lo que haya fallado al abrir una partida guardada. */
   error: string | null
   onOpen(card: Card): void
-  /** Ir al menú principal, o a preparar otra partida. */
+  /** Ir al menú principal, a preparar otra partida o a una misión de la campaña. */
   onMenu(): void
   onPrepare(): void
+  onCampaign(id: MissionId): void
 }
 
 /**
@@ -34,7 +38,7 @@ function returnKeyboard({ target }: FocusEvent<HTMLElement>): void {
   if (!target.matches(':focus-visible') && !(target instanceof HTMLSelectElement)) target.blur()
 }
 
-export function GameHud({ engine, preferences, error, onOpen, onMenu, onPrepare }: Props) {
+export function GameHud({ engine, preferences, error, onOpen, onMenu, onPrepare, onCampaign }: Props) {
   const match = useMatch(engine)
   const { keys } = preferences
   /** Los ajustes se abren a un lado, sin parar la partida. */
@@ -76,13 +80,23 @@ export function GameHud({ engine, preferences, error, onOpen, onMenu, onPrepare 
   }, [engine])
 
   if (!match) return null
+  const ending = {
+    match,
+    onRestart: () => engine.restart(),
+    onMenu,
+    onLook() {
+      match.reveal()
+      setLooking(true)
+    },
+  }
   return (
     <>
       <div className="partida" onFocus={returnKeyboard}>
         <SelectionBox engine={engine} />
         <CursorHint engine={engine} />
         <div className="cabecera" ref={header}>
-          <ResourceBar engine={engine} match={match} keys={keys} />
+          {/* En alguna misión solo se lleva tropa: no hay pueblo del que dar cuentas. */}
+          {match.me.seated && <ResourceBar engine={engine} match={match} keys={keys} />}
           <div className="barra derecha" data-panel>
             <Clock engine={engine} match={match} />
             <Speed engine={engine} match={match} />
@@ -97,6 +111,7 @@ export function GameHud({ engine, preferences, error, onOpen, onMenu, onPrepare 
           </div>
           <Messages engine={engine} match={match} keys={keys} />
         </div>
+        <MissionHud engine={engine} match={match} keys={keys} />
         {settings && (
           <section className="panel lateral" data-panel aria-label="Ajustes">
             <SettingsPanel {...preferences} />
@@ -108,18 +123,7 @@ export function GameHud({ engine, preferences, error, onOpen, onMenu, onPrepare 
           </div>
           <SelectionPanel engine={engine} match={match} keys={keys} />
         </div>
-        {!looking && (
-          <ResultPanel
-            match={match}
-            onRestart={() => engine.restart()}
-            onPrepare={onPrepare}
-            onMenu={onMenu}
-            onLook={() => {
-              match.reveal()
-              setLooking(true)
-            }}
-          />
-        )}
+        {match.outcome && !looking && (match.mission ? <MissionResult {...ending} onCampaign={onCampaign} /> : <ResultPanel {...ending} onPrepare={onPrepare} />)}
       </div>
       {paused && (
         <PauseMenu
@@ -133,8 +137,9 @@ export function GameHud({ engine, preferences, error, onOpen, onMenu, onPrepare 
             setLooking(false)
           }}
           onOpen={onOpen}
-          onRestart={() => engine.restart()}
+          onRestart={ending.onRestart}
           onLeave={onMenu}
+          onCampaign={onCampaign}
         />
       )}
     </>

@@ -1,11 +1,14 @@
 import { Color } from 'three/webgpu'
 import type { CivId } from '../sim/civs.ts'
+import type { UnitType } from '../sim/units.ts'
 
 /** Cómo viste un bando: el estilo de su civilización y sus dos colores. */
 export interface Livery {
   readonly civ: CivId
   readonly primary: string
   readonly secondary: string
+  /** Tropas que puede llevar además de las que sabe entrenar: las que da una misión. */
+  readonly gifts?: readonly UnitType[]
 }
 
 /** Bandos que caben en una partida. */

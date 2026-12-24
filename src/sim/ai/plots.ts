@@ -3,7 +3,7 @@ import type { Board, Point } from './camp.ts'
 
 const WIDEST = 26
 /** Casillas alrededor de un punto, de la más cercana a la más lejana. */
-const SPIRAL = Array.from({ length: (2 * WIDEST + 1) * (2 * WIDEST + 1) }, (_, k) => {
+export const SPIRAL = Array.from({ length: (2 * WIDEST + 1) * (2 * WIDEST + 1) }, (_, k) => {
   const x = (k % (2 * WIDEST + 1)) - WIDEST
   const y = Math.floor(k / (2 * WIDEST + 1)) - WIDEST
   return { x, y, far: Math.sqrt(x * x + y * y) }

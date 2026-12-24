@@ -1,0 +1,168 @@
+{
+  "nombre": "La ciudad de ceniza",
+  "lema": "El asedio final: con quien quieras y como quieras.",
+  "resumen": [
+    "La ciudad del Tizón está al otro lado de la montaña. Se llega por el paso del sur, que está bien vigilado. El del norte lleva años cerrado por el bosque.",
+    "Esta vez no vienes con cinco aldeanos. Marcia, Haldor y Nebet están contigo, y tú eliges con qué pueblo se levanta el campamento. Derriba su centro urbano y la Hueste Gris se acabará."
+  ],
+  "final": {
+    "dice": "marcia",
+    "texto": "El Tizón cayó con su torre, y la Hueste se deshizo esa misma noche. La mitad volvió a su casa. A la otra mitad Nebet le dio una pala. Dicen que donde hubo ceniza la tierra da el doble de trigo. Habrá que comprobarlo, comandante."
+  },
+  "minutos": 35,
+  "mapa": { "semilla": "cenizas", "tipo": "paso", "tamano": "mediano", "jugadores": 2, "agua": 25, "bosques": 30, "riqueza": 65 },
+  "huella": "A21D-355A",
+  "version": 1,
+  "eligeCiv": true,
+  "bandos": [
+    { "civ": "romanos", "edad": 1, "reserva": { "comida": 700, "madera": 700, "oro": 400, "piedra": 300 } },
+    { "civ": "egipcios", "edad": [1, 1, 2], "reserva": { "comida": [300, 500, 600], "madera": [300, 500, 600], "oro": [200, 300, 300], "piedra": [100, 200, 200] }, "rival": ["facil", "facil", "normal"] }
+  ],
+  "sitios": {
+    "norte": [66, 36],
+    "sur": [70, 75],
+    "mina": [61, 37],
+    "hilera": [46, 38],
+    "llegada": [11, 61],
+    "sendero": [14, 89]
+  },
+  "inicio": [
+    { "pon": "centro", "en": "base0" },
+    { "pon": "molino", "en": ["base0", -8, -4] },
+    { "pon": "almacen", "en": ["base0", 11, 4] },
+    { "pon": "casa", "en": ["base0", 7, -6] },
+    { "pon": "casa", "en": ["base0", 11, -6] },
+    { "pon": "casa", "en": ["base0", -8, 6] },
+    { "pon": "casa", "en": ["base0", -4, 8] },
+    { "pon": "cuartel", "en": ["base0", 2, 9] },
+    { "pon": "galeria", "en": ["base0", 7, 9] },
+    { "pon": "establo", "en": ["base0", 0, -9] },
+    { "pon": "cultivo", "en": ["base0", -5, -1] },
+    { "pon": "cultivo", "en": ["base0", -5, 3] },
+    { "pon": "cultivo", "en": ["base0", 5, -2] },
+    { "salen": { "aldeano": 14 }, "en": ["base0", 1, 4] },
+    { "salen": { "soldado": 8, "arquero": 6, "jinete": 3 }, "en": ["base0", 14, -1], "hacia": "sur" },
+
+    { "pon": "centro", "bando": 1, "en": "base1" },
+    { "pon": "torre", "bando": 1, "en": ["base1", -10, 2] },
+    { "pon": "torre", "cuantos": [0, 1, 1], "bando": 1, "en": ["base1", -9, -7] },
+    { "pon": "molino", "bando": 1, "en": ["base1", -1, -8] },
+    { "pon": "almacen", "bando": 1, "en": ["base1", 3, 9] },
+    { "pon": "casa", "bando": 1, "en": ["base1", 7, -5] },
+    { "pon": "casa", "bando": 1, "en": ["base1", 7, -1] },
+    { "pon": "casa", "bando": 1, "en": ["base1", 7, 3] },
+    { "pon": "casa", "bando": 1, "en": ["base1", 11, 1] },
+    { "pon": "casa", "bando": 1, "en": ["base1", 3, 5] },
+    { "pon": "cuartel", "bando": 1, "en": ["base1", -7, 8] },
+    { "pon": "galeria", "bando": 1, "en": ["base1", -2, 9] },
+    { "pon": "taller", "bando": 1, "en": ["base1", 4, -10] },
+    { "pon": "cultivo", "bando": 1, "en": ["base1", -5, -3] },
+    { "pon": "cultivo", "bando": 1, "en": ["base1", -5, 1] },
+    { "salen": { "aldeano": [10, 13, 14] }, "bando": 1, "en": ["base1", 0, 4] },
+    { "salen": { "soldado": [4, 6, 7], "arquero": [2, 4, 5], "carro": [0, 2, 2] }, "bando": 1, "grupo": "guardia-ciudad", "en": ["base1", -11, -3], "hacia": "sur" },
+
+    { "pon": "torre", "bando": 1, "grupo": "puerta-norte", "en": ["norte", 0, -2] },
+    { "pon": "torre", "cuantos": [0, 1, 1], "bando": 1, "grupo": "puerta-norte", "en": ["norte", 3, 2] },
+    { "salen": { "soldado": [3, 4, 5], "arquero": [2, 4, 5] }, "bando": 1, "grupo": "guardia-norte", "en": ["norte", 5, 0], "hacia": "base0" },
+    { "pon": "torre", "bando": 1, "grupo": "puerta-sur", "en": ["sur", 0, -2] },
+    { "pon": "torre", "cuantos": [0, 1, 1], "bando": 1, "grupo": "puerta-sur", "en": ["sur", 2, 2] },
+    { "salen": { "soldado": [3, 4, 5], "arquero": [2, 4, 5] }, "bando": 1, "grupo": "guardia-sur", "en": ["sur", 4, 0], "hacia": "base0" },
+    { "pon": "almacen", "bando": 1, "grupo": "carcel", "en": "mina" },
+    { "salen": { "soldado": [2, 3, 4] }, "bando": 1, "grupo": "carceleros", "en": ["mina", -7, 0], "hacia": "base0" },
+
+    { "dice": "marcia", "texto": "Ahí está, comandante. Al otro lado de la montaña: la ciudad del Tizón." },
+    { "dice": "nebet", "texto": "El paso del sur está bien guardado. Con la Edad del Auge traeré catapultas: contra una torre no hay nada mejor.", "mira": "sur" },
+    { "dice": "haldor", "texto": "Y mientras tanto, aquí estarán mis hachas. En cuanto lleguen. Que ya casi llegan." }
+  ],
+  "objetivos": [
+    {
+      "id": "auge",
+      "texto": "Llega a la Edad del Auge",
+      "ayuda": "Se pasa de edad en el centro urbano: 800 de comida y 400 de oro. Nebet vendrá con catapultas.",
+      "hecho": { "edad": 2 },
+      "marca": "base0"
+    },
+    {
+      "id": "paso",
+      "texto": "Ábrete paso hacia la ciudad",
+      "ayuda": "Derriba lo que vigila el paso del sur. Las catapultas llegan más lejos que las torres: pon soldados delante para que nadie se les acerque. También vale el paso del norte.",
+      "hecho": { "alguna": [{ "acabado": "puerta-norte" }, { "acabado": "puerta-sur" }] },
+      "marca": "sur"
+    },
+    {
+      "id": "ciudad",
+      "texto": "Derriba el centro urbano del Tizón",
+      "ayuda": "Cuando caiga, la Hueste se deshará.",
+      "tras": "paso",
+      "hecho": { "caido": 1 },
+      "marca": "base1"
+    },
+    {
+      "id": "presos",
+      "secundario": true,
+      "oculto": true,
+      "texto": "Libera a los presos de la mina",
+      "ayuda": "Una hilera de árboles cierra el paso del norte: manda aldeanos a talarla y la tropa podrá entrar. Después, derriba el almacén donde están encerrados.",
+      "hecho": { "acabado": "carcel" },
+      "marca": "mina"
+    },
+    {
+      "id": "pasos",
+      "secundario": true,
+      "texto": "Abre también el otro paso",
+      "ayuda": "Sin torres en ninguno de los dos, la ciudad queda rodeada.",
+      "tras": "paso",
+      "hecho": { "acabado": ["puerta-norte", "puerta-sur"] }
+    }
+  ],
+  "sucesos": [
+    {
+      "id": "presos-aviso",
+      "cuando": { "segundos": 90 },
+      "hacer": [
+        { "objetivo": "presos" },
+        { "descubre": "mina", "radio": 5 },
+        { "descubre": "hilera", "radio": 6 },
+        { "dice": "marcia", "texto": "En la mina del norte tienen presos: los que aún se atreven a decir que no. Nos vendrían bien.", "mira": "mina" },
+        { "dice": "haldor", "texto": "¿Y ese paso está cerrado por cuatro árboles? Para eso están las hachas. Que vayan unos aldeanos a por leña.", "mira": "hilera" }
+      ]
+    },
+    {
+      "id": "haldor",
+      "cuando": { "segundos": [240, 300, 360] },
+      "hacer": [
+        { "salen": { "berserker": [9, 7, 6], "jinete": [4, 3, 2] }, "en": "llegada", "grupo": "haldor", "orden": { "va": ["base0", 10, 0] } },
+        { "dice": "haldor", "texto": "¡Ya estamos aquí! Mis hachas son tuyas, comandante. Devuélvemelas afiladas.", "mira": "llegada" }
+      ]
+    },
+    {
+      "id": "nebet",
+      "cuando": { "hecho": "auge" },
+      "hacer": [
+        { "salen": { "catapulta": [3, 3, 2], "arquero": [6, 5, 4] }, "en": "sendero", "grupo": "nebet", "orden": { "va": ["base0", 10, 8] } },
+        { "dice": "nebet", "texto": "Catapultas, como prometí. Mantenlas detrás de los tuyos y apúntalas a las torres.", "mira": "sendero" }
+      ]
+    },
+    {
+      "id": "libres",
+      "cuando": { "hecho": "presos" },
+      "hacer": [
+        { "salen": { "legionario": [6, 5, 4], "aldeano": 4 }, "en": "mina", "grupo": "libres" },
+        { "dice": "marcia", "texto": "Conozco a varios: serví con ellos. Y saben usar una espada mejor que un pico.", "mira": "mina" }
+      ]
+    },
+    {
+      "id": "abierto",
+      "cuando": { "hecho": "paso" },
+      "hacer": [
+        { "dice": "marcia", "texto": "¡El paso es nuestro! Ya se ven sus tejados. A por el centro urbano, comandante.", "mira": "base1" },
+        { "dice": "tizon", "texto": "Habéis roto una puerta. Yo he quemado cien ciudades. Pasad, pasad: aquí dentro hace calor." }
+      ]
+    },
+    {
+      "id": "plaza",
+      "cuando": { "llega": { "a": "base1", "radio": 16, "cuantos": 6 } },
+      "hacer": [{ "dice": "tizon", "texto": "¡Vosotros, a las murallas! ¿Por qué nadie se mueve? ¡A las murallas he dicho!" }]
+    }
+  ]
+}

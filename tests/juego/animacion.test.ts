@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { DataUtils } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
+import { missionSides } from '../../src/app/campaign.ts'
 import { unpackLists } from '../../src/render/lists.ts'
 import { bakeUnit, type BakedClip } from '../../src/render/units/bake.ts'
 import { UnitAnimator, type Pose } from '../../src/render/units/unit-animator.ts'
 import { styled } from '../../src/render/liveries.ts'
 import { FIRST_LOAD, PARTS, type UnitFile } from '../../src/render/units/unit-file.ts'
 import { CIV_IDS, traitsOf } from '../../src/sim/civs.ts'
+import { MISSION_IDS } from '../../src/sim/missions/mission.ts'
 import { UNIT_STATS, UNIT_TYPES, type UnitType } from '../../src/sim/units.ts'
 
 const bytes = readFileSync(new URL('../../public/assets/unidades.bin', import.meta.url))
@@ -15,6 +17,7 @@ const file = unpackLists(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset +
 const MODELS = Object.entries(file.models)
 /** De qué tipo de tropa es un modelo: `arquero_romanos` es de arquero. */
 const typeOf = (name: string) => name.split('_')[0] as UnitType
+const statsOf = (name: string) => UNIT_STATS[UNIT_TYPES.indexOf(typeOf(name))]!
 
 const clip = (frames: number, seconds: number, stride: number, row: number): BakedClip => ({ from: 0, frames, seconds, stride, row })
 /** Quieta, andando a 1 casilla por segundo y corriendo a 4. */
@@ -29,18 +32,21 @@ function walk(animator: UnitAnimator, id: number, speed: number, seconds: number
 const inside = (row: number, { row: first, frames }: BakedClip) => row >= first && row < first + frames
 
 describe('archivo de unidades', () => {
-  it('trae el modelo de todo lo que entrena cada civilización, y ninguno de más', () => {
-    const needed = CIV_IDS.flatMap((civ) => Object.values(traitsOf(civ).trains).flat().map((k) => styled(file.models, UNIT_TYPES[k]!, civ)))
-    expect(Object.keys(file.models).toSorted()).toEqual([...new Set(needed)].toSorted())
+  it('trae el modelo de todo lo que entrena cada civilización y de lo que sale en la campaña, y ninguno de más', () => {
+    const trained = CIV_IDS.flatMap((civ) => Object.values(traitsOf(civ).trains).flat().map((k) => styled(file.models, UNIT_TYPES[k]!, civ)))
+    const guests = MISSION_IDS.flatMap((id) => missionSides(id).flatMap(({ civ, gifts = [] }) => gifts.map((type) => styled(file.models, type, civ))))
+    expect(guests).toContain('carreta')
+    expect(Object.keys(file.models).toSorted()).toEqual([...new Set([...trained, ...guests])].toSorted())
   })
 
   it('cada modelo tiene tres niveles de detalle, cada vez más sencillos', () => {
-    for (const [name, { levels, position, index }] of MODELS) {
+    for (const [name, model] of MODELS) {
+      const { levels, position, index } = model
       const sizes = levels.map(({ count }) => count / 3)
       expect(sizes, name).toHaveLength(3)
       expect(sizes[0]!).toBeGreaterThan(sizes[1]!)
       expect(sizes[1]!).toBeGreaterThan(sizes[2]!)
-      expect(sizes[2]!, `${name} de lejos`).toBeLessThan(name === 'carro' ? 1000 : 800)
+      expect(sizes[2]!, `${name} de lejos`).toBeLessThan(model.rig === 'carro' ? 1000 : 800)
       expect(Math.max(...index)).toBeLessThan(position.length / 3)
     }
   })
@@ -109,10 +115,10 @@ describe('archivo de unidades', () => {
     expect(clips.caer?.once).toBe(true)
   })
 
-  it('todos saben pelear, y el golpe llega antes de que acabe el movimiento', () => {
+  it('todos los que pelean saben hacerlo, y el golpe llega antes de que acabe el movimiento', () => {
     for (const [name, model] of MODELS) {
       const blows = model.clips.map((move) => file.rigs[model.rig]!.clips[move]!).filter(({ hit }) => hit !== undefined)
-      expect(blows.length, name).toBeGreaterThan(0)
+      expect(blows.length > 0, name).toBe(statsOf(name).arma.dano > 0)
       for (const { hit } of blows) {
         expect(hit, name).toBeGreaterThan(0)
         expect(hit, name).toBeLessThan(1)
@@ -123,7 +129,7 @@ describe('archivo de unidades', () => {
   it('hay una forma de andar que encaja con la velocidad de cada tipo', () => {
     for (const [name, model] of MODELS) {
       const natural = model.clips.map((move) => file.rigs[model.rig]!.clips[move]!).map(({ stride, seconds }) => stride / seconds)
-      expect(Math.max(...natural), name).toBeGreaterThan(UNIT_STATS[UNIT_TYPES.indexOf(typeOf(name))]!.velocidad * 0.62)
+      expect(Math.max(...natural), name).toBeGreaterThan(statsOf(name).velocidad * 0.62)
     }
   })
 })

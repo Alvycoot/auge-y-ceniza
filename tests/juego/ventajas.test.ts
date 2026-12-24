@@ -9,6 +9,8 @@ const against = (type: UnitType) => matchupOf(type, UNIT_TYPES)
 const SIZE = 72
 const BUDGET = 1400
 const priceOf = (type: UnitType) => Object.values(UNIT_STATS[UNIT_TYPES.indexOf(type)]!.coste).reduce((a, b) => a + b, 0)
+/** Las que se entrenan: las carretas solo salen en la campaña. */
+const TRAINED = UNIT_TYPES.filter((type) => priceOf(type) > 0)
 
 /** Dos ejércitos que cuestan lo mismo se lanzan uno contra otro. ¿Gana el primero? */
 function wins(a: UnitType, b: UnitType, gap: number): boolean {
@@ -37,12 +39,17 @@ describe('ventajas que se enseñan', () => {
   })
 
   it('lo que promete la ficha se cumple con ejércitos del mismo precio', { timeout: 60_000 }, () => {
-    for (const a of UNIT_TYPES) {
-      for (const b of against(a).strong) {
+    for (const a of TRAINED) {
+      for (const b of against(a).strong.filter((type) => TRAINED.includes(type))) {
         const won = [14, -14, 18, -18, 22, -22].filter((gap) => wins(a, b, gap))
         expect(won.length, `${a} contra ${b}`).toBeGreaterThanOrEqual(5)
       }
     }
+  })
+
+  it('quien no lleva armas no es fuerte contra nadie', () => {
+    expect(against('carreta').strong).toEqual([])
+    expect(against('carreta').breaker).toBe(false)
   })
 
   it('una coraza que para el golpe quita la ventaja', () => {

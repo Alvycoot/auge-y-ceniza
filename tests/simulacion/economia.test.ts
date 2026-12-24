@@ -71,6 +71,30 @@ describe('recolectar', () => {
     expect(new Set(units.map((id) => Job.target[id]))).toEqual(new Set([0, 1]))
   })
 
+  it('nadie cruza medio mapa para talar por detrás un árbol que hace de muro', () => {
+    // Un muro con tres árboles en medio, y un hueco muy lejos por el que se pasa al otro lado.
+    const walls = [[40, 0, 40, 19], [40, 23, 40, 74]] as [number, number, number, number][]
+    const map = () => flatMap(80, walls, [20, 21, 22].map((y) => ['madera', 40, y, 40]), BASE)
+    // Vienen de al lado, de lejos por este lado y de lejos por el otro.
+    for (const [x, y, side] of [[33, 21, -1], [8, 60, -1], [60, 70, 1]] as const) {
+      const { sim } = settle(0, map())
+      sim.found('almacen', 0, 40 + side * 6, 28)
+      const units = sim.spawn(0, squad(9, 'aldeano'), x, y)
+      sim.order({ kind: 'gather', player: 0, units, node: 1 })
+      run(sim, 1)
+      const { Job } = sim.units.data
+      const working = units.filter((id) => Job.task[id] === Task.Gather)
+      expect(working.length).toBeGreaterThan(2)
+      for (const id of working) expect(Math.sign(Job.x[id]! - 40.5), `desde ${x}, ${y}`).toBe(side)
+      // Los que no caben esperan al lado, en vez de dar toda la vuelta.
+      run(sim, 45)
+      for (const id of units) expect(Math.sign(position(sim, id).x - 40.5)).toBe(side)
+      // Al talar el muro queda un solo lado.
+      run(sim, 120)
+      expect(sim.economy.nodes.gone.length).toBeGreaterThan(0)
+    }
+  })
+
   it('parar o mover a un aldeano lo saca del trabajo, y la carga no se pierde', () => {
     const { sim, units, center } = settle(1, flatMap(48, [], [['madera', 20, 30, 100]], BASE))
     sim.order({ kind: 'gather', player: 0, units, node: 0 })

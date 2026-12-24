@@ -10,6 +10,27 @@ Abre el juego con `?medir` al final de la dirección, cierra lo demás que use l
 
 Para comparar dos versiones hay que medirlas una detrás de otra: con el equipo ocupado, los resultados pueden bajar a la mitad.
 
+## Fase 7: la campaña (24 de diciembre de 2026)
+
+Se añaden las seis misiones: sus guiones, los objetivos con su aro en el suelo, los diálogos y un modelo nuevo, la carreta.
+
+Como en la fase 6, la ventana no estaba en primer plano y todo fue más o menos a la mitad de velocidad. Las dos versiones se midieron por turnos, dos veces cada una.
+
+**Antes y después, en un bosque mediano con calidad media y 500 unidades elegidas:**
+
+| Versión | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Fase 6 | 273 y 266 | 259 y 260 | 261 y 261 |
+| **Fase 7** | **262 y 267** | **257 y 260** | **259 y 261** |
+| Fase 6, batalla de 250 contra 250 | 212 y 207 | 206 y 201 | 203 y 190 |
+| **Fase 7, batalla de 250 contra 250** | **211 y 214** | **205 y 202** | **193 y 198** |
+| Fase 6, con una base entera | 216 y 217 | 199 y 205 | 209 y 212 |
+| **Fase 7, con una base entera** | **210 y 209** | **196 y 196** | **207 y 212** |
+
+No hay una diferencia que se pueda medir. En calidad baja, entre 491 y 542; en alta, entre 219 y 239.
+
+**Los guiones.** El de una misión gasta entre 0,002 y 0,006 ms de media en cada paso de la partida, con algún pico de 1,5 ms cuando hace aparecer tropas. En las partidas normales no hay guion, y cada paso cuesta lo mismo que en la fase 6.
+
 ## Fase 6: menús y partidas guardadas (24 de diciembre de 2026)
 
 Se añaden el menú principal con su escena 3D, la pausa, las pantallas de final y las partidas guardadas.

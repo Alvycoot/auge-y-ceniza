@@ -1,7 +1,7 @@
 {
   "name": "auge-y-ceniza",
   "private": true,
-  "version": "0.6.1",
+  "version": "0.7.0",
   "type": "module",
   "description": "Juego de estrategia en tiempo real para navegador",
   "engines": {
@@ -17,6 +17,7 @@
     "unidades": "node tools/build-units.ts",
     "edificios": "node tools/build-buildings.ts",
     "musica": "node tools/build-music.ts",
+    "retratos": "node tools/build-portraits.ts",
     "licencias": "node tools/build-licences.ts"
   },
   "dependencies": {

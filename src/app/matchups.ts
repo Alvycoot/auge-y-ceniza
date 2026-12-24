@@ -19,7 +19,7 @@ export function matchupOf(type: UnitType, foes: readonly UnitType[]): Matchup {
   const hurts = (one: UnitType, other: UnitType) => {
     const { arma } = statsOf(one)
     const { clase, defensa } = statsOf(other)
-    return damageOf(arma, clase, defensa) >= arma.dano * NOTABLE
+    return arma.dano > 0 && damageOf(arma, clase, defensa) >= arma.dano * NOTABLE
   }
   // Si los dos se hacen más daño del normal, ninguno le gana al otro.
   const beats = (one: UnitType, other: UnitType) => hurts(one, other) && !hurts(other, one)

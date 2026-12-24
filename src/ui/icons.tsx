@@ -99,6 +99,13 @@ const UNITS: Record<UnitType, ReactNode> = {
       <path d="M17.500 5.500c.5-2.500 4.500-3 5.500-.5s-1.500 4.500-3.500 3.500z" />
     </>
   ),
+  carreta: (
+    <>
+      <circle cx="10" cy="20.500" r="4.500" />
+      <path d="M10 16v9M5.500 20.500h9M2.500 16h16.500M19 16l6.500 2.500" />
+      <path d="M3.500 16C2 9.500 5 5 10.500 5s8.500 4.500 7.500 11M8 5.500C6.500 8.500 6.500 12.500 7.500 16M13 5.500c1.500 3 1.500 7 .5 10.500" />
+    </>
+  ),
 }
 
 const RESOURCE_DRAWINGS: Record<ResourceId, ReactNode> = {
@@ -233,6 +240,18 @@ const SIGNS = {
   sonido: <path d="M4 11v6h4.500l6 5V6l-6 5zM18 10.500c1.600 1.800 1.600 5.200 0 7M21 7.500c3.400 3.600 3.400 9.400 0 13" />,
   callado: <path d="M4 11v6h4.500l6 5V6l-6 5zM18.500 11l6 6M24.500 11l-6 6" />,
   parar: <path d="M8 8h12v12H8z" />,
+  hecho: <path d="M5.500 14.500 11.500 20.500 22.500 8" strokeWidth="2.600" />,
+  fallado: <path d="M8 8l12 12M20 8 8 20" strokeWidth="2.600" />,
+  pendiente: <circle cx="14" cy="14" r="7.500" />,
+  cerrado: <path d="M7 13h14v11H7zM10 13V9a4 4 0 0 1 8 0v4" />,
+  sitio: (
+    <>
+      <path d="M14 25c-5-6-7.500-9.500-7.500-13a7.500 7.500 0 0 1 15 0c0 3.500-2.500 7-7.500 13z" />
+      <circle cx="14" cy="12" r="2.500" />
+    </>
+  ),
+  charla: <path d="M4.500 6h19v12.500H13L8 23v-4.500H4.500zM9 10.500h10M9 14h6" />,
+  plegar: <path d="m7 11 7 7 7-7" />,
   volver: <path d="M17.5 5.500 9 14l8.500 8.500" />,
   borrar: <path d="M5 8h18M11 8V4.500h6V8M7.500 8l1 15.500h11l1-15.500M12 12v7.500M16 12v7.500" />,
   ajustes: (

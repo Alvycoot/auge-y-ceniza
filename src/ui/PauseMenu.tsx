@@ -3,6 +3,7 @@ import { askToKeep } from '../app/disk.ts'
 import type { Engine } from '../app/engine.ts'
 import type { Match } from '../app/match.ts'
 import type { Card } from '../app/saves.ts'
+import { MISSIONS, type MissionId } from '../sim/missions/mission.ts'
 import { Sign } from './icons.tsx'
 import { SavesPanel, useTrouble } from './SavesPanel.tsx'
 import { SettingsPanel, type Preferences } from './SettingsPanel.tsx'
@@ -22,10 +23,11 @@ interface Props {
   onOpen(card: Card): void
   onRestart(): void
   onLeave(): void
+  onCampaign(id: MissionId): void
 }
 
 /** El menú de pausa. Mientras está abierto no pasa el tiempo, ni el teclado llega al juego. */
-export function PauseMenu({ engine, match, preferences, error, onClose, onResult, onOpen, onRestart, onLeave }: Props) {
+export function PauseMenu({ engine, match, preferences, error, onClose, onResult, onOpen, onRestart, onLeave, onCampaign }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState<Page>('pausa')
   const [saving, setSaving] = useState<'no' | 'guardando' | 'guardada'>('no')
@@ -33,6 +35,7 @@ export function PauseMenu({ engine, match, preferences, error, onClose, onResult
   const [doubt, setDoubt] = useState<(() => void) | null>(null)
   const trouble = useTrouble(engine.saves)
   const over = match.outcome !== null
+  const { mission } = match
 
   useLayoutEffect(() => {
     engine.setHeld(true)
@@ -95,7 +98,7 @@ export function PauseMenu({ engine, match, preferences, error, onClose, onResult
         <h2 id="titulo-pausa">{TITLES[page]}</h2>
         {page === 'pausa' && (
           <p className="nota">
-            {mapText(match.simulation.map.settings)}, {clockText(match.seconds)}
+            {mission ? MISSIONS[mission.id].nombre : mapText(match.simulation.map.settings)}, {clockText(match.seconds)}
           </p>
         )}
       </header>
@@ -142,6 +145,11 @@ export function PauseMenu({ engine, match, preferences, error, onClose, onResult
           <button type="button" onClick={() => leave(onRestart)}>
             Volver a empezar
           </button>
+          {mission && (
+            <button type="button" onClick={() => leave(() => onCampaign(mission.id))}>
+              Volver a la campaña
+            </button>
+          )}
           <button type="button" onClick={() => leave(onLeave)}>
             Salir al menú principal
           </button>

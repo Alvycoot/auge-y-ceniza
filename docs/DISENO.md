@@ -81,6 +81,26 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 | Normal | Ataca desde el minuto 10 más o menos. Elige tropas según las del contrario, se retira si va perdiendo y contraataca. |
 | Difícil | Decide más a menudo, crece más, manda refuerzos y levanta un segundo centro urbano. |
 
+## Campaña
+
+«La Hueste Gris» es un ejército que recorre el río quemando lo que no puede gobernar. Lo manda el Tizón. Contra él se juntan los tres pueblos, cada uno con quien da consejo: Marcia, veterana de la legión; Haldor, capitán vikingo, y Nebet, maestra de obras.
+
+| Misión | Pueblo | De qué va |
+| --- | --- | --- |
+| 1. La primera lumbre | Romanos | Aprender a mover la vista, recoger, construir, entrenar y defenderse. |
+| 2. El vado | Romanos | Aguantar doce minutos los ataques a un pueblo, hasta que lleguen los vikingos. |
+| 3. El paso del lobo | Vikingos | Reunir tres carretas y escoltarlas al otro lado de la sierra, sin pueblo y con la tropa contada. |
+| 4. Los tres pozos | Egipcios | Liberar tres pueblos del desierto, que se unen con su gente y sus edificios, y conservarlos. |
+| 5. Martillos en la niebla | Vikingos | Encontrar y derribar tres talleres antes de que terminen sus catapultas. |
+| 6. La ciudad de ceniza | El que se quiera | Abrirse paso por la montaña y derribar la ciudad del Tizón. |
+
+- **Objetivos.** Con los principales se gana. Los secundarios dan ayuda o quedan apuntados. Algunos aparecen a mitad de la misión. Un aro y el minimapa señalan dónde es cada uno, y al pulsarlo explica cómo se hace.
+- **Diálogos.** No paran la partida: se pasan solos, con un clic o con Intro, y se puede repetir el último.
+- **Dificultad.** Las tres de siempre. Cambian cuántos enemigos vienen, lo que se tiene al empezar, los plazos y lo bien que juega la Hueste donde tiene ciudad propia.
+- **Progreso.** Cada misión se abre al ganar la anterior y las ganadas se pueden repetir. De cada una se recuerda la dificultad más alta, los secundarios y el mejor tiempo. Vive en el navegador, como las partidas, y una misión a medias se guarda igual que cualquier otra.
+- **Cómo están hechas.** Cada una es un JSON de `src/data/misiones`: el mapa con su semilla, lo que hay al empezar, los objetivos, lo que va pasando y lo que dice cada cual. Qué se puede escribir en ellos está explicado en `src/sim/missions/mission.ts`.
+- **Cómo se ajustan.** `tools/try-missions.ts` las juega solas de principio a fin con tres clases de jugador: quien empieza, en fácil; quien ya conoce el juego, en normal, y quien juega bien, en difícil. La fácil y la normal se tienen que ganar casi siempre; la difícil, más de la mitad de las veces.
+
 ## Controles
 
 - Selección con clic y recuadro; doble clic elige a todas las de ese tipo que se vean y mayúsculas añade o quita. Órdenes con clic derecho, también en el minimapa.
@@ -100,12 +120,11 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 | --- | --- |
 | Menú principal | De fondo, la cámara vuela por tres pueblos, uno de cada civilización. Continuar la última partida, partida rápida, campaña, cargar partida y ajustes. |
 | Partida rápida | Dos pestañas: el mapa, con su vista previa, y los bandos, con civilización y colores sobre un pueblo de verdad. Abajo, la dificultad. Un enlace compartido abre aquí su mapa. |
-| Partida | Reservas, reloj y velocidad, minimapa y lo que haya elegido. Los ajustes se pueden abrir a un lado sin parar la partida. |
+| Campaña | La lista de misiones con lo conseguido en cada una, la dificultad y, sobre el sitio donde empieza, qué ha pasado y qué hay que hacer. |
+| Partida | Reservas, reloj y velocidad, minimapa y lo que haya elegido. En una misión, también los objetivos y quien habla. Los ajustes se pueden abrir a un lado sin parar la partida. |
 | Pausa | Seguir, guardar, cargar, ajustes, volver a empezar y salir. |
-| Final | Victoria o derrota, las cuentas de cada bando y una gráfica con el ejército y los recursos de todos, minuto a minuto. |
+| Final | Victoria o derrota, las cuentas de cada bando y una gráfica con el ejército y los recursos de todos, minuto a minuto. En una misión, además, los objetivos y el paso a la siguiente. |
 | Ajustes | Gráficos, sonido y controles. Son los mismos en el menú, en la pausa y durante la partida. |
-
-La campaña llega en la fase 7; hasta entonces, en el menú solo se anuncia.
 
 ## Partidas guardadas
 

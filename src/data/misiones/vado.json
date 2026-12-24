@@ -1,0 +1,142 @@
+{
+  "nombre": "El vado",
+  "lema": "Resiste doce minutos hasta que llegue la ayuda.",
+  "resumen": [
+    "La noticia ha corrido río abajo: en la Espiga vuelve a haber gente. El Tizón manda a los suyos a apagarla, y el único sitio por el que se cruza el río es el vado de Remanso.",
+    "Haldor, un capitán vikingo que debe a Marcia más de un favor, viene de camino con su gente. Tardará. Hasta entonces, el vado es cosa tuya."
+  ],
+  "final": {
+    "dice": "haldor",
+    "texto": "¡Doce minutos! Yo no aguanto doce minutos ni sentado a comer. El Tizón se ha quedado sin vanguardia y nosotros sin cerveza: hay que ir a ver a Nebet, al otro lado de la sierra. Ella tiene un plan. Y, espero, un barril."
+  },
+  "minutos": 15,
+  "mapa": { "semilla": "remanso", "tipo": "llanura", "tamano": "mediano", "jugadores": 2, "agua": 100, "bosques": 55, "riqueza": 55 },
+  "huella": "4857-27CF",
+  "version": 1,
+  "bandos": [
+    { "civ": "romanos", "reserva": { "comida": 350, "madera": 350, "oro": 150, "piedra": 150 } },
+    { "civ": "vikingos" }
+  ],
+  "sitios": {
+    "vado": [76, 47],
+    "orilla": [71, 63],
+    "sur": [46, 98],
+    "este": [98, 71],
+    "recodo": [107, 44],
+    "norte": [97, 7]
+  },
+  "inicio": [
+    { "pon": "centro", "en": "base0" },
+    { "pon": "molino", "en": ["base0", -5, -9] },
+    { "pon": "casa", "en": ["base0", 8, -7] },
+    { "pon": "casa", "en": ["base0", 8, -3] },
+    { "pon": "cuartel", "en": ["base0", 6, 7] },
+    { "pon": "cultivo", "en": ["base0", -5, -2] },
+    { "pon": "cultivo", "en": ["base0", -5, 2] },
+    { "pon": "torre", "en": ["vado", 2, -5] },
+    { "salen": { "aldeano": 8 }, "en": ["base0", 0, 4] },
+    { "salen": { "soldado": 5 }, "en": ["vado", 0, -8], "hacia": "vado" },
+    { "descubre": "vado", "radio": 14 },
+    { "dice": "marcia", "texto": "El río baja con poca agua y el vado se cruza a pie. Por ahí vendrán, comandante.", "mira": "vado" },
+    { "dice": "marcia", "texto": "Tenemos una torre vieja y cinco soldados. Haldor llega en doce minutos. Que encuentre un pueblo, y no una hoguera." }
+  ],
+  "objetivos": [
+    {
+      "id": "aguanta",
+      "texto": "Aguanta hasta que llegue Haldor",
+      "ayuda": "La Hueste cruza el río en oleadas, cada vez con más gente. Si cae tu centro urbano, se acabó.",
+      "aguanta": 720,
+      "marca": "vado"
+    },
+    {
+      "id": "remata",
+      "texto": "Acaba con la última oleada",
+      "ayuda": "Los de Haldor ya son tuyos: elige a todo el ejército con {ejercito} y a por ellos.",
+      "tras": "aguanta",
+      "hecho": { "acabado": "final" },
+      "marca": "vado"
+    },
+    {
+      "id": "fragua",
+      "secundario": true,
+      "texto": "Llega a la Edad de la Fragua",
+      "ayuda": "Se pasa de edad en el centro urbano. Cuesta 400 de comida y 150 de oro, y trae torres, arqueros y jinetes.",
+      "hecho": { "edad": 1 }
+    },
+    {
+      "id": "torres",
+      "secundario": true,
+      "texto": "Levanta dos torres",
+      "ayuda": "Cada una cuesta 50 de madera y 125 de piedra. Junto al vado paran a quien cruza.",
+      "tras": "fragua",
+      "hecho": { "hace": { "torre": 2 } }
+    },
+    {
+      "id": "gente",
+      "secundario": true,
+      "texto": "No pierdas más de cinco aldeanos",
+      "falla": { "pierde": { "aldeano": 6 } },
+      "alFinal": true
+    }
+  ],
+  "sucesos": [
+    {
+      "id": "ola1",
+      "cuando": { "segundos": 150 },
+      "hacer": [
+        { "salen": { "soldado": [3, 4, 5] }, "bando": 1, "grupo": "ola1", "en": "sur", "orden": { "ataca": "base0", "por": ["orilla", "vado"] } },
+        { "dice": "marcia", "texto": "Se acercan por el sur. Son pocos: están midiendo nuestras fuerzas.", "mira": "orilla" }
+      ]
+    },
+    {
+      "id": "ola2",
+      "cuando": { "segundos": 280 },
+      "hacer": [
+        { "salen": { "soldado": [4, 6, 8], "arquero": [1, 2, 3] }, "bando": 1, "grupo": "ola2", "en": "sur", "orden": { "ataca": "base0", "por": ["orilla", "vado"] } }
+      ]
+    },
+    {
+      "id": "consejo",
+      "cuando": { "segundos": 300 },
+      "hacer": [{ "dice": "marcia", "texto": "Esta vez traen arqueros. Con la Edad de la Fragua tendríamos los nuestros, y torres nuevas junto al vado." }]
+    },
+    {
+      "id": "ola3",
+      "cuando": { "segundos": 410 },
+      "hacer": [
+        { "salen": { "soldado": [4, 6, 8], "arquero": [2, 3, 5], "berserker": [0, 2, 4] }, "bando": 1, "grupo": "ola3", "en": "sur", "orden": { "ataca": "base0", "por": ["orilla", "vado"] } },
+        { "dice": "tizon", "texto": "Soy el Tizón. Abrid el paso y os dejaré las mulas. Cerradlo y os dejaré la ceniza." }
+      ]
+    },
+    {
+      "id": "ola4",
+      "cuando": { "segundos": 530 },
+      "hacer": [
+        { "salen": { "jinete": [3, 4, 7] }, "bando": 1, "grupo": "ola4", "en": "este", "orden": { "ataca": ["base0", 9, 3], "por": ["recodo"] } },
+        { "dice": "marcia", "texto": "¡Caballería por el este! Van a por los aldeanos de la mina de oro.", "mira": "recodo" }
+      ]
+    },
+    {
+      "id": "ola5",
+      "cuando": { "segundos": 620 },
+      "hacer": [
+        { "salen": { "soldado": [5, 8, 11], "arquero": [3, 5, 7], "berserker": [2, 3, 5] }, "bando": 1, "grupo": "ola5", "en": "sur", "orden": { "ataca": "base0", "por": ["orilla", "vado"] } }
+      ]
+    },
+    {
+      "id": "cuernos",
+      "cuando": { "segundos": 670 },
+      "hacer": [{ "dice": "marcia", "texto": "¿Oyes los cuernos? Vienen del norte. ¡Un poco más, comandante!" }]
+    },
+    {
+      "id": "llegada",
+      "cuando": { "hecho": "aguanta" },
+      "hacer": [
+        { "salen": { "berserker": [9, 8, 8], "jinete": [5, 4, 4] }, "en": "norte", "grupo": "haldor", "orden": { "va": ["base0", 0, 9] } },
+        { "salen": { "soldado": [8, 12, 16], "arquero": [4, 6, 8], "berserker": [2, 4, 6], "catapulta": [0, 1, 1] }, "bando": 1, "grupo": "final", "en": "sur", "orden": { "ataca": "base0", "por": ["orilla", "vado"] } },
+        { "dice": "haldor", "texto": "¡Perdón por el retraso! Había un barril que no quería viajar solo. ¿Dónde están esos grises?", "mira": "norte" },
+        { "dice": "marcia", "texto": "Cruzando el vado, todos a la vez. Es su último empujón. Los de Haldor ya obedecen tus órdenes.", "mira": "orilla" }
+      ]
+    }
+  ]
+}

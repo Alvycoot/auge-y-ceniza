@@ -1,0 +1,211 @@
+{
+  "nombre": "Los tres pozos",
+  "lema": "Libera los pueblos del desierto y quédate con ellos.",
+  "resumen": [
+    "Los pueblos del desierto dan de beber a media ribera, y la Hueste vive de ellos: quien no trabaja para el Tizón no se acerca al pozo.",
+    "Nebet propone quitárselos uno a uno. Echa a los guardias de un pueblo y su gente se unirá a ti, con sus casas y sus torres. En qué orden, lo decides tú. Eso sí: el Tizón querrá recuperarlos."
+  ],
+  "final": {
+    "dice": "nebet",
+    "texto": "Agua para tres pueblos y ninguna orden en gris. He visto pirámides que daban menos alegría. Pero ahora sabemos por qué el Tizón tenía tanta prisa: necesitaba madera y oro para construir algo muy grande."
+  },
+  "minutos": 15,
+  "mapa": { "semilla": "pozo", "tipo": "desierto", "tamano": "mediano", "jugadores": 4, "agua": 40, "bosques": 45, "riqueza": 60 },
+  "huella": "873D-5A04",
+  "version": 1,
+  "bandos": [
+    { "civ": "egipcios", "edad": 1, "reserva": { "comida": 400, "madera": 400, "oro": 250, "piedra": 150 } },
+    { "civ": "egipcios" }
+  ],
+  "sitios": {
+    "poniente": [19, 63],
+    "hondo": [69, 18],
+    "levante": [111, 65],
+    "ruinas": [77, 67],
+    "centro": [58, 62],
+    "norte": [84, 9]
+  },
+  "inicio": [
+    { "pon": "centro", "en": "base0" },
+    { "pon": "molino", "en": ["base0", -11, -3] },
+    { "pon": "casa", "en": ["base0", 7, -5] },
+    { "pon": "casa", "en": ["base0", 7, -1] },
+    { "pon": "casa", "en": ["base0", 7, 3] },
+    { "pon": "cuartel", "en": ["base0", -8, 7] },
+    { "pon": "galeria", "en": ["base0", 8, 9] },
+    { "pon": "cultivo", "en": ["base0", -5, -1] },
+    { "pon": "cultivo", "en": ["base0", -5, 3] },
+    { "salen": { "aldeano": 9 }, "en": ["base0", 0, 4] },
+    { "salen": { "soldado": 6, "arquero": 4 }, "en": ["base0", 0, -7], "hacia": "centro" },
+
+    { "pon": "molino", "bando": 1, "grupo": "poniente", "en": "poniente" },
+    { "pon": "casa", "bando": 1, "grupo": "poniente", "en": ["poniente", -6, -4] },
+    { "pon": "casa", "bando": 1, "grupo": "poniente", "en": ["poniente", 6, -4] },
+    { "pon": "cultivo", "bando": 1, "grupo": "poniente", "en": ["poniente", -4, 4] },
+    { "pon": "cultivo", "bando": 1, "grupo": "poniente", "en": ["poniente", 0, 4] },
+    { "salen": { "aldeano": 4 }, "bando": 1, "grupo": "poniente", "en": ["poniente", 0, -5], "orden": { "recoge": "comida" } },
+    { "salen": { "soldado": [5, 6, 7], "arquero": [2, 3, 4] }, "bando": 1, "grupo": "guardia-poniente", "en": ["poniente", 8, 5], "hacia": "base0" },
+
+    { "pon": "almacen", "bando": 1, "grupo": "levante", "en": "levante" },
+    { "pon": "casa", "bando": 1, "grupo": "levante", "en": ["levante", -5, -5] },
+    { "pon": "casa", "bando": 1, "grupo": "levante", "en": ["levante", 6, -3] },
+    { "pon": "establo", "bando": 1, "grupo": "levante", "en": ["levante", 6, 4] },
+    { "pon": "torre", "cuantos": [0, 1, 1], "bando": 1, "grupo": "levante", "en": ["levante", -5, 4] },
+    { "salen": { "aldeano": 4 }, "bando": 1, "grupo": "levante", "en": ["levante", 0, -5], "orden": { "recoge": "oro" } },
+    { "salen": { "soldado": [6, 8, 8], "arquero": [4, 5, 6], "jinete": [2, 3, 3] }, "bando": 1, "grupo": "guardia-levante", "en": ["levante", -7, 8], "hacia": "ruinas" },
+
+    { "pon": "almacen", "bando": 1, "grupo": "hondo", "en": "hondo" },
+    { "pon": "casa", "bando": 1, "grupo": "hondo", "en": ["hondo", -6, -4] },
+    { "pon": "casa", "bando": 1, "grupo": "hondo", "en": ["hondo", 6, -4] },
+    { "pon": "cuartel", "bando": 1, "grupo": "hondo", "en": ["hondo", -7, 3] },
+    { "pon": "torre", "bando": 1, "grupo": "hondo", "en": ["hondo", -3, 8] },
+    { "pon": "torre", "cuantos": [0, 1, 1], "bando": 1, "grupo": "hondo", "en": ["hondo", 5, 7] },
+    { "salen": { "aldeano": 4 }, "bando": 1, "grupo": "hondo", "en": ["hondo", 0, -5], "orden": { "recoge": "oro" } },
+    { "salen": { "soldado": [9, 11, 12], "arquero": [6, 7, 8], "carro": [3, 4, 4] }, "bando": 1, "grupo": "guardia-hondo", "en": ["hondo", 1, 12], "hacia": "centro" },
+
+    { "descubre": "poniente", "radio": 6 },
+    { "descubre": "levante", "radio": 6 },
+    { "descubre": "hondo", "radio": 6 },
+    { "dice": "nebet", "texto": "Tres pueblos y tres pozos. Quien los tenga manda en el desierto, comandante." },
+    { "dice": "nebet", "texto": "No hace falta derribar nada. Acaba con los guardias de un pueblo y su gente se unirá a ti." },
+    { "dice": "nebet", "texto": "El de poniente es el menos vigilado. El del norte, Pozo Hondo, el que más. Yo empezaría por el fácil, pero tú mandas.", "mira": "poniente" }
+  ],
+  "objetivos": [
+    {
+      "id": "poniente",
+      "texto": "Libera el pozo de poniente",
+      "ayuda": "Acaba con los guardias. Los edificios y los aldeanos pasarán a ser tuyos.",
+      "hecho": { "acabado": "guardia-poniente" },
+      "marca": "poniente"
+    },
+    {
+      "id": "levante",
+      "texto": "Libera el pozo de levante",
+      "ayuda": "No entres en el pueblo: haz que los guardias salgan a buscarte.",
+      "hecho": { "acabado": "guardia-levante" },
+      "marca": "levante"
+    },
+    {
+      "id": "hondo",
+      "texto": "Libera Pozo Hondo",
+      "ayuda": "Es el más defendido. Ve con un ejército mezclado y deja a alguien cuidando los otros dos.",
+      "hecho": { "acabado": "guardia-hondo" },
+      "marca": "hondo"
+    },
+    {
+      "id": "final",
+      "oculto": true,
+      "texto": "Rechaza el ataque del Tizón",
+      "ayuda": "Pasará primero por Pozo Hondo y después irá a por tu centro urbano.",
+      "hecho": { "acabado": "final" },
+      "marca": "hondo"
+    },
+    {
+      "id": "caravana",
+      "secundario": true,
+      "oculto": true,
+      "texto": "Encuentra la caravana perdida",
+      "ayuda": "Se la vio por última vez junto a las ruinas del centro del mapa.",
+      "hecho": { "llega": { "a": "ruinas", "radio": 7 } },
+      "marca": "ruinas"
+    },
+    {
+      "id": "deprisa",
+      "secundario": true,
+      "texto": "Libera los tres pueblos antes de que venza el plazo",
+      "antes": [1200, 1080, 960],
+      "hecho": { "hecho": ["poniente", "levante", "hondo"] }
+    }
+  ],
+  "sucesos": [
+    {
+      "id": "caravana-aviso",
+      "cuando": { "segundos": 70 },
+      "hacer": [
+        { "objetivo": "caravana" },
+        { "dice": "nebet", "texto": "Mandé una caravana con carros de guerra hace diez días. La última señal vino de las ruinas del centro.", "mira": "ruinas" }
+      ]
+    },
+    {
+      "id": "caravana-hallada",
+      "cuando": { "hecho": "caravana" },
+      "hacer": [
+        { "salen": { "carro": [4, 3, 3], "soldado": [2, 2, 2] }, "en": "ruinas", "grupo": "caravana" },
+        { "dice": "nebet", "texto": "¡Están vivos! Sin agua y de mal humor, pero vivos. Los carros son tuyos: que beban en el primer pozo.", "mira": "ruinas" }
+      ]
+    },
+    {
+      "id": "merodeadores",
+      "cuando": { "segundos": 260 },
+      "hacer": [
+        { "salen": { "soldado": [2, 3, 5], "arquero": [0, 1, 2] }, "bando": 1, "grupo": "merodeadores", "en": "centro", "orden": { "ataca": "base0" } }
+      ]
+    },
+    {
+      "id": "poniente-libre",
+      "cuando": { "hecho": "poniente" },
+      "hacer": [
+        { "entrega": "poniente", "a": 0 },
+        { "da": { "comida": 250 } },
+        { "descubre": "poniente", "radio": 14 },
+        { "dice": "nebet", "texto": "Poniente es libre. Tenían el molino lleno: 250 de comida para nosotros.", "mira": "poniente" }
+      ]
+    },
+    {
+      "id": "levante-libre",
+      "cuando": { "hecho": "levante" },
+      "hacer": [
+        { "entrega": "levante", "a": 0 },
+        { "da": { "oro": 200, "piedra": 100 } },
+        { "descubre": "levante", "radio": 14 },
+        { "dice": "nebet", "texto": "Levante es libre, y el establo sirve. En el almacén había 200 de oro y 100 de piedra.", "mira": "levante" }
+      ]
+    },
+    {
+      "id": "hondo-libre",
+      "cuando": { "hecho": "hondo" },
+      "hacer": [
+        { "entrega": "hondo", "a": 0 },
+        { "da": { "madera": 200, "oro": 150 } },
+        { "descubre": "hondo", "radio": 14 },
+        { "dice": "nebet", "texto": "¡Pozo Hondo! Con un sitio así de nuestro lado dormiré mejor.", "mira": "hondo" }
+      ]
+    },
+    {
+      "id": "vuelta-poniente",
+      "cuando": { "tras": ["poniente", 90], "no": { "hecho": "hondo" } },
+      "hacer": [
+        { "salen": { "soldado": [2, 4, 6], "arquero": [1, 2, 3] }, "bando": 1, "grupo": "vuelta-poniente", "en": ["hondo", -14, 10], "orden": { "ataca": "poniente" } },
+        { "dice": "nebet", "texto": "Sale gente de Pozo Hondo hacia poniente. Quieren recuperar su molino.", "mira": "poniente" }
+      ]
+    },
+    {
+      "id": "vuelta-levante",
+      "cuando": { "tras": ["levante", 90], "no": { "hecho": "hondo" } },
+      "hacer": [
+        { "salen": { "soldado": [2, 4, 6], "jinete": [1, 2, 3] }, "bando": 1, "grupo": "vuelta-levante", "en": ["hondo", 14, 10], "orden": { "ataca": "levante" } },
+        { "dice": "nebet", "texto": "Vienen a por levante desde el norte. ¿Queda alguien defendiéndolo?", "mira": "levante" }
+      ]
+    },
+    {
+      "id": "tizon",
+      "cuando": { "alguna": [{ "hecho": ["poniente", "levante"] }, { "hecho": "hondo" }] },
+      "hacer": [{ "dice": "tizon", "texto": "Quedaos con los pozos. Cuando no quede nadie que beba, volverán a ser míos." }]
+    },
+    {
+      "id": "aviso-final",
+      "cuando": { "hecho": ["poniente", "levante", "hondo"] },
+      "hacer": [
+        { "dice": "nebet", "texto": "Los tres pueblos son nuestros, y el Tizón manda al norte todo lo que le queda. Llegan en un minuto: prepáralo todo en Pozo Hondo.", "mira": "norte" }
+      ]
+    },
+    {
+      "id": "sale-final",
+      "cuando": { "tras": ["aviso-final", 60] },
+      "hacer": [
+        { "salen": { "soldado": [9, 13, 15], "arquero": [5, 8, 9], "carro": [3, 4, 5], "catapulta": [1, 1, 2] }, "bando": 1, "grupo": "final", "en": "norte", "orden": { "ataca": "base0", "por": ["hondo", "centro"] } },
+        { "objetivo": "final" }
+      ]
+    }
+  ]
+}

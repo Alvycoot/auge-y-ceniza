@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { addFeat, missionSides, nextMission, type Plan } from '../app/campaign.ts'
 import type { Engine } from '../app/engine.ts'
 import type { KeyMap } from '../app/keys.ts'
 import { MapClient, type GeneratedMap } from '../app/map-client.ts'
@@ -6,12 +7,15 @@ import type { Sound } from '../app/music.ts'
 import type { Card } from '../app/saves.ts'
 import { SCENE_MAP } from '../app/scene.ts'
 import { randomSeed } from '../app/seeds.ts'
-import { resolveSides, type Choice } from '../app/sides.ts'
-import { loadDifficulty, loadMap, saveChoices, saveDifficulty, saveKeys, saveMap, saveQuality, saveSound } from '../app/storage.ts'
+import { PLAYER, resolveSides, type Choice } from '../app/sides.ts'
+import { loadDifficulty, loadMap, loadProgress, saveChoices, saveDifficulty, saveKeys, saveMap, saveProgress, saveQuality, saveSound } from '../app/storage.ts'
 import type { Quality } from '../render/quality.ts'
 import type { Difficulty } from '../sim/ai/levels.ts'
+import type { CivId } from '../sim/civs.ts'
 import { settingsFromQuery, settingsToQuery } from '../sim/map/settings.ts'
-import type { MapSettings } from '../sim/map/types.ts'
+import type { GameMap, MapSettings } from '../sim/map/types.ts'
+import { MISSION_IDS, MISSIONS, type MissionId } from '../sim/missions/mission.ts'
+import { Campaign } from './Campaign.tsx'
 import { GameHud } from './GameHud.tsx'
 import { MainMenu } from './MainMenu.tsx'
 import { Notice } from './Notice.tsx'
@@ -24,7 +28,7 @@ const REBUILD_DELAY = 220
 const CURTAIN = 300
 
 /** `null` hasta que se enseña la primera. */
-type Screen = 'menu' | 'preparar' | 'jugar' | null
+type Screen = 'menu' | 'preparar' | 'campana' | 'jugar' | null
 
 interface Props {
   engine: Engine
@@ -66,6 +70,15 @@ export function App({ engine, initialQuality, initialKeys, initialChoices, initi
   /** Los últimos ajustes con los que se ha pedido un mapa. */
   const asked = useRef<MapSettings | null>(null)
   const moving = useRef(false)
+  // La campaña: lo ganado, la misión elegida y la civilización de quien juega, si la misión la deja escoger.
+  const [progress, setProgress] = useState(loadProgress)
+  const [mission, setMission] = useState<MissionId>(MISSION_IDS[0]!)
+  const [civ, setCiv] = useState<CivId>()
+  /** El mapa que se enseña y de qué misión es: mientras se prepara otro, no es el de la elegida. */
+  const [land, setLand] = useState<{ id: MissionId; map: GameMap } | null>(null)
+  const [veil, setVeil] = useState(false)
+  /** Cuántas veces se ha cambiado de misión: solo cuenta la última. */
+  const turn = useRef(0)
 
   // --- De una pantalla a otra ---
 
@@ -73,10 +86,12 @@ export function App({ engine, initialQuality, initialKeys, initialChoices, initi
   const travel = useCallback(async (change: () => Promise<void>) => {
     if (moving.current) return
     moving.current = true
+    turn.current++
     setCurtain(true)
     setError(null)
     try {
       await wait(CURTAIN)
+      setVeil(false)
       await change()
       await settle()
     } finally {
@@ -129,6 +144,23 @@ export function App({ engine, initialQuality, initialKeys, initialChoices, initi
         setScreen('preparar')
       }),
     [engine, draw, result, tab, travel],
+  )
+
+  const planOf = useCallback((id: MissionId): Plan => ({ mission: { id, difficulty }, sides: missionSides(id, choices[PLAYER], civ) }), [difficulty, choices, civ])
+
+  /** Abre la campaña en una misión o, si no se dice cuál, en la primera que quede por ganar. */
+  const openCampaign = useCallback(
+    (id: MissionId = nextMission(loadProgress()) ?? MISSION_IDS.at(-1)!) =>
+      travel(async () => {
+        const made = await maps.generate(MISSIONS[id].mapa)
+        if (!made) return
+        engine.show('campana', made.map, planOf(id))
+        engine.start()
+        setMission(id)
+        setLand({ id, map: made.map })
+        setScreen('campana')
+      }),
+    [engine, maps, planOf, travel],
   )
 
   const openSaved = useCallback(
@@ -196,6 +228,42 @@ export function App({ engine, initialQuality, initialKeys, initialChoices, initi
     setScreen('jugar')
   }
 
+  // --- La campaña ---
+
+  const plan = useMemo(() => planOf(mission), [planOf, mission])
+  useEffect(() => {
+    if (screen === 'campana' && land?.id === mission) engine.show('campana', land.map, plan)
+  }, [engine, screen, land, mission, plan])
+
+  useEffect(() => {
+    engine.onVictory = (id, feat) => {
+      // Se lee otra vez por si se ha ganado algo en otra pestaña.
+      const next = addFeat(loadProgress(), id, feat)
+      saveProgress(next)
+      setProgress(next)
+    }
+  }, [engine])
+
+  /** Cambia de misión sin salir de la campaña: mientras se prepara su terreno, ya se puede leer. */
+  const chooseMission = async (id: MissionId) => {
+    if (id === mission) return
+    const mine = ++turn.current
+    setMission(id)
+    setVeil(true)
+    const [made] = await Promise.all([maps.generate(MISSIONS[id].mapa), wait(CURTAIN)])
+    if (!made || mine !== turn.current) return
+    engine.show('campana', made.map, planOf(id))
+    setLand({ id, map: made.map })
+    await settle()
+    if (mine === turn.current) setVeil(false)
+  }
+
+  const playMission = () => {
+    if (land?.id !== mission) return
+    engine.show('jugar', land.map, plan)
+    setScreen('jugar')
+  }
+
   // --- Ajustes ---
 
   const preferences: Preferences = {
@@ -234,8 +302,25 @@ export function App({ engine, initialQuality, initialKeys, initialChoices, initi
   }
 
   return (
-    <div className="interfaz" data-tipo={settings.tipo}>
-      {screen === 'menu' && <MainMenu engine={engine} preferences={preferences} error={error} onOpen={openSaved} onQuick={() => openWorkshop(settings)} />}
+    <div className="interfaz">
+      <div className="velo" data-echado={veil || undefined} />
+      {screen === 'menu' && (
+        <MainMenu engine={engine} preferences={preferences} progress={progress} error={error} onOpen={openSaved} onQuick={() => openWorkshop(settings)} onCampaign={() => openCampaign()} />
+      )}
+      {screen === 'campana' && (
+        <Campaign
+          engine={engine}
+          progress={progress}
+          plan={plan}
+          map={land?.id === mission ? land.map : null}
+          onMission={chooseMission}
+          onCiv={setCiv}
+          onDifficulty={changeDifficulty}
+          onEnter={playMission}
+          onOpen={openSaved}
+          onMenu={openMenu}
+        />
+      )}
       {screen === 'preparar' && (
         <Workshop
           engine={engine}
@@ -264,6 +349,7 @@ export function App({ engine, initialQuality, initialKeys, initialChoices, initi
           error={error}
           onOpen={openSaved}
           onMenu={openMenu}
+          onCampaign={openCampaign}
           // La partida puede ser una guardada, de otro mapa que el último que se preparó.
           onPrepare={() => openWorkshop(engine.match?.simulation.map.settings ?? settings)}
         />

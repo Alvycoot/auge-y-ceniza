@@ -4,7 +4,7 @@ MODELOS
 - KayKit : Medieval Hexagon Pack (1.0), de Kay Lousberg. CC0 1.0. https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0
   Coníferas, rocas y plantas de agua, juntas en modelos.glb. También barriles, sacos, cajas, troncos, piedras y cubos de flechas en los patios de los edificios, que van en edificios.bin. En los dos casos los colores van guardados en cada vértice.
 - KayKit : Adventurers Character Pack (1.0), de Kay Lousberg. CC0 1.0. https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
-  Cuerpos y movimientos de todas las personas, con otros colores, y además la espada, las hachas, las capas, la capucha y el gorro de piel. Los caballos, la catapulta, el carro de guerra y el resto de la ropa, las armas, los escudos y las herramientas son propios. Va todo junto en unidades.bin.
+  Cuerpos y movimientos de todas las personas, con otros colores, y además la espada, las hachas, las capas, la capucha y el gorro de piel. Los caballos, la catapulta, el carro de guerra, la carreta y el resto de la ropa, las armas, los escudos y las herramientas son propios. Va todo junto en unidades.bin. Con las mismas piezas están hechos los retratos de la campaña.
 
 TEXTURAS (Poly Haven, CC0 1.0)
 Solo se aprovechan el relieve y el brillo, juntos en superficies.webp y alturas.webp; los colores del juego son propios.

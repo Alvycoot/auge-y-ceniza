@@ -13,6 +13,7 @@ import { mask } from './paint.ts'
 import { galea, parma, pauldron, plates, plume, pointed, scutum, skirt } from './romans.ts'
 import { createSiege, SIEGE_BONES, stone } from './siege.ts'
 import { roundel, spangenhelm, woolCap } from './vikings.ts'
+import { pennant, wagon } from './wagon.ts'
 
 /**
  * Con qué se monta cada tropa de cada civilización: piezas de KayKit con otros materiales y el
@@ -55,9 +56,9 @@ function soupOf(shape: Shape | ReturnType<Shape['build']>, weigh: (p: Vector3) =
   })
 }
 /** Rígido, en un solo hueso. */
-const wear = (shape: Shape, bone: number) => soupOf(shape, () => [[bone, 1]])
+export const wear = (shape: Shape, bone: number) => soupOf(shape, () => [[bone, 1]])
 /** Ropa que sigue al cuerpo: cada punto se mueve como el del cuerpo que tiene más cerca. */
-const drape = (shape: Shape, onto: readonly Vertex[]) => soupOf(shape, (p) => onto.reduce((best, vertex) => (vertex.p.distanceToSquared(p) < best.p.distanceToSquared(p) ? vertex : best)).w)
+export const drape = (shape: Shape, onto: readonly Vertex[]) => soupOf(shape, (p) => onto.reduce((best, vertex) => (vertex.p.distanceToSquared(p) < best.p.distanceToSquared(p) ? vertex : best)).w)
 
 const HEAD = human('head')
 const CHEST = human('chest')
@@ -75,6 +76,9 @@ const NILE = '#9c653f'
 const LEATHER = '#75492d'
 const WOOL = '#b79c72'
 
+/** Cabeza para llevar algo encima: sin coronilla y, si lo tapa todo, sin más pelo que las cejas. */
+export const covered = (who: Character, name: string, bald = false) => cut(pick(who, [name]), ({ x, y, z }, cell) => y < 1.88 && (!bald || cell !== ROGUE.hair || (z > 0.42 && y < 1.8 && Math.abs(x) < 0.36)))
+
 export function recipes({ knight, rogue, hooded, barbarian }: Cast): Record<string, Recipe> {
   const rightHand = knight.joints[RIGHT]!
   const leftHand = knight.joints[LEFT]!
@@ -90,9 +94,6 @@ export function recipes({ knight, rogue, hooded, barbarian }: Cast): Record<stri
   const shielded = (shield: Shape, soup: Vertex[]): Recipe => ({ rig: 'guardia', clips: [...WALKS, 'martillar', 'cortar', ...FALLS], levels: LEVELS.guarded, parts: [], soup, shield: wear(shield, GUARD) })
   const archer = (soup: Vertex[]): Recipe => ({ rig: 'persona', clips: [...WALKS, 'tirar', ...FALLS], levels: LEVELS.person, parts: extra('flecha', arrow(rightHand), RIGHT), soup: [...soup, ...wear(bow(leftHand), LEFT), ...wear(quiver(), CHEST)] })
   const rider = (shield: Shape, soup: Vertex[], horse: Vertex[] = []): Recipe => ({ rig: 'jinete', clips: RIDES, levels: LEVELS.rider, parts: [], soup: [...soup, ...wear(lance(rightHand), RIGHT), ...horseSoup(HUMAN_BONES.length), ...horse], shield: wear(shield, RIDER_GUARD) })
-
-  /** Cabeza para llevar algo encima: sin coronilla y, si lo tapa todo, sin más pelo que las cejas. */
-  const covered = (who: Character, name: string, bald = false) => cut(pick(who, [name]), ({ x, y, z }, cell) => y < 1.88 && (!bald || cell !== ROGUE.hair || (z > 0.42 && y < 1.8 && Math.abs(x) < 0.36)))
 
   // --- Romanos: túnica corta, brazos y piernas al aire, bronce y hierro. ---
   const roman: Outfit = { [ROGUE.skin]: ROMAN, [ROGUE.gloves]: ROMAN, [ROGUE.shorts]: ROMAN, [ROGUE.boots]: LEATHER, [ROGUE.strap]: LEATHER, [ROGUE.belt]: LEATHER, [ROGUE.tunic]: 'primary', [ROGUE.scarf]: 'secondary', [ROGUE.earring]: 'metal' }
@@ -116,6 +117,12 @@ export function recipes({ knight, rogue, hooded, barbarian }: Cast): Record<stri
   const torso = dress(pick(rogue, ['Rogue_Body']), nile)
   const clothes = [...drape(kilt(), torso), ...drape(collar(), torso)]
   const pony = HUMAN_BONES.length
+  /** Los dos caballos de un tiro. */
+  const team = (dressing: Shape | null = null) =>
+    APART.flatMap((away, k) => {
+      const from = pony + k * HORSE_BONES.length
+      return [...horseSoup(from, false), ...(dressing ? wear(dressing, from + HORSE_BONES.indexOf('cabeza')) : [])].map((vertex) => ({ ...vertex, p: vertex.p.clone().add(away) }))
+    })
 
   return {
     aldeano_romanos: villager([...dress(pick(rogue, [...body('Rogue'), 'Rogue_Head']), { ...roman, [ROGUE.tunic]: '#dccfb2', [ROGUE.scarf]: 'primary', [ROGUE.hair]: '#5a3825' }), ...wear(strawHat(), HEAD)]),
@@ -150,8 +157,24 @@ export function recipes({ knight, rogue, hooded, barbarian }: Cast): Record<stri
         ...clothes,
         ...wear(khepresh(), HEAD),
         ...wear(bow(leftHand), LEFT),
-        ...APART.flatMap((away, k) => [...horseSoup(pony + k * HORSE_BONES.length, false), ...wear(horsePlume(), pony + k * HORSE_BONES.length + HORSE_BONES.indexOf('cabeza'))].map((vertex) => ({ ...vertex, p: vertex.p.clone().add(away) }))),
+        ...team(horsePlume()),
         ...wear(cart(), pony + TEAM_BONES),
+        ...wear(wheels(), pony + TEAM_BONES + 1),
+      ],
+    },
+
+    // Solo sale en la campaña, y la lleva un vikingo.
+    carreta: {
+      rig: 'carro',
+      clips: ['quieto', 'andar', 'trotar', 'caer'],
+      levels: LEVELS.cart,
+      parts: [],
+      soup: [
+        ...norseman({ [BARBARIAN.tunic]: WOOL, [BARBARIAN.sleeves]: WOOL }),
+        ...wear(woolCap(), HEAD),
+        ...wear(pennant(leftHand), LEFT),
+        ...team(),
+        ...wear(wagon(), pony + TEAM_BONES),
         ...wear(wheels(), pony + TEAM_BONES + 1),
       ],
     },

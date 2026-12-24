@@ -43,6 +43,7 @@ export function UnitFacts({ engine, match, ids }: { engine: Engine; match: Match
 function Skills({ match, player, index }: { match: Match; player: number; index: number }) {
   // Con las ventajas de su civilización ya puestas.
   const { arma } = match.economy.players[player]!.traits.units[index]!
+  if (!arma.dano) return <p className="nota">{unidades[UNIT_TYPES[index]!].descripcion}</p>
   const type = UNIT_TYPES[index]!
   const foes = match.foesOf(player)
   const { weak } = matchupOf(type, foes)

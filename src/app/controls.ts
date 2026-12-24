@@ -4,6 +4,10 @@ import { type Action, defaultKeys, type KeyMap } from './keys.ts'
 
 const DIRECTIONS = ['arriba', 'abajo', 'izquierda', 'derecha'] as const satisfies Action[]
 
+/** Segundos moviendo la vista a partir de los que se da por hecho que quien juega sabe cómo, y los que cuenta un toque de rueda. */
+const ROAM = 0.8
+const NOTCH = 0.3
+
 const NOT_TEXT = new Set(['radio', 'checkbox', 'range', 'button', 'submit'])
 
 /** Si se está escribiendo, las letras son texto y no órdenes. */
@@ -21,6 +25,9 @@ export class CameraControls {
   /** Con `false` no se mueve nada; se usa mientras se ajusta el mapa. */
   enabled = false
   keys: KeyMap = defaultKeys()
+  /** Avisa de que quien juega ha estado moviendo la vista. */
+  onRoam: () => void = () => {}
+  private roamed = 0
   private readonly held = new Set<string>()
   private pointer: { x: number; y: number } | null = null
   private readonly abort = new AbortController()
@@ -65,6 +72,14 @@ export class CameraControls {
     const box = this.canvas.getBoundingClientRect()
     const anchor = this.view.groundAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
     rig.zoomBy(steps, anchor ?? undefined)
+    this.roam(NOTCH)
+  }
+
+  private roam(seconds: number): void {
+    this.roamed += seconds
+    if (this.roamed < ROAM) return
+    this.roamed = 0
+    this.onRoam()
   }
 
   private release(): void {
@@ -87,7 +102,9 @@ export class CameraControls {
       if (y <= edge) down -= 1
       if (y >= window.innerHeight - 1 - edge) down += 1
     }
+    if (right === 0 && down === 0) return
     rig.pan(Math.max(-1, Math.min(1, right)), Math.max(-1, Math.min(1, down)), dt)
+    this.roam(dt)
   }
 
   setEnabled(enabled: boolean): void {

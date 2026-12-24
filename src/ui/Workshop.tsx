@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import dificultades from '../data/dificultades.json'
 import type { Engine, Mode } from '../app/engine.ts'
 import type { GeneratedMap } from '../app/map-client.ts'
@@ -10,6 +10,7 @@ import { Options, Tabs } from './fields.tsx'
 import { Sign } from './icons.tsx'
 import { MapControls, MapReport } from './MapTab.tsx'
 import { CivCard, SidesControls } from './SidesTab.tsx'
+import { usePanels } from './use-panels.ts'
 
 /** Lo que se puede preparar antes de empezar. */
 export type Tab = Extract<Mode, 'mapa' | 'bandos'>
@@ -44,20 +45,7 @@ export function Workshop({ engine, tab, settings, result, error, busy, difficult
   // Con menos jugadores, el bando que se estaba cambiando puede haberse quedado fuera.
   const chosen = focus < sides.length ? focus : PLAYER
   useEffect(() => engine.setFocus(chosen), [engine, chosen])
-
-  // La vista 3D se centra en el hueco que dejan los dos paneles. En una ventana estrecha, la ficha va abajo y no cuenta.
-  useLayoutEffect(() => {
-    const measure = () => {
-      const share = (el: HTMLElement) => {
-        const { top, width } = el.getBoundingClientRect()
-        return top > 0 ? 0 : width / window.innerWidth
-      }
-      engine.setPanels(share(left.current!), share(right.current!))
-    }
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [engine])
+  usePanels(engine, left, right)
 
   const ready = result !== null && !busy && error === null
   const side = sides[chosen]

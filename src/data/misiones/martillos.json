@@ -1,0 +1,168 @@
+{
+  "nombre": "Martillos en la niebla",
+  "lema": "Encuentra tres talleres escondidos antes de que terminen su trabajo.",
+  "resumen": [
+    "Por la noche se oyen martillos en el bosque de la Niebla. El Tizón construye allí las catapultas con las que piensa echar abajo todas las murallas del río.",
+    "Haldor conoce el bosque y Nebet, las catapultas: si salen de los talleres, no habrá quien las pare. Hay tres, y solo sabemos dónde está el primero."
+  ],
+  "final": {
+    "dice": "haldor",
+    "texto": "Tres talleres menos y ningún martillo. ¡Escucha qué silencio! Al Tizón ya solo le queda su madriguera, la ciudad de la montaña. Yo digo que vayamos antes de que se le pase el susto."
+  },
+  "minutos": 25,
+  "mapa": { "semilla": "niebla", "tipo": "bosque", "tamano": "mediano", "jugadores": 2, "agua": 40, "bosques": 55, "riqueza": 60 },
+  "huella": "7715-3EE9",
+  "version": 1,
+  "bandos": [
+    { "civ": "vikingos", "edad": 1, "reserva": { "comida": 400, "madera": 400, "oro": 250, "piedra": 200 } },
+    { "civ": "romanos", "edad": 1, "rival": ["facil", "facil", "normal"] }
+  ],
+  "sitios": {
+    "camino": [66, 58],
+    "ruinas": [69, 108],
+    "claro": [33, 59],
+    "molino": [50, 86],
+    "cruce": [74, 58]
+  },
+  "inicio": [
+    { "pon": "centro", "en": "base0" },
+    { "pon": "molino", "en": ["base0", -9, 6] },
+    { "pon": "casa", "en": ["base0", 7, -5] },
+    { "pon": "casa", "en": ["base0", 7, -1] },
+    { "pon": "casa", "en": ["base0", 7, 3] },
+    { "pon": "cuartel", "en": ["base0", -8, -6] },
+    { "pon": "establo", "en": ["base0", 0, -8] },
+    { "pon": "cultivo", "en": ["base0", -5, 0] },
+    { "pon": "cultivo", "en": ["base0", -5, 4] },
+    { "salen": { "aldeano": 10 }, "en": ["base0", 0, 4] },
+    { "salen": { "berserker": 6, "jinete": 2 }, "en": ["base0", -5, 9], "hacia": "cruce" },
+
+    { "pon": "centro", "bando": 1, "en": "base1" },
+    { "pon": "casa", "bando": 1, "en": ["base1", 7, -5] },
+    { "pon": "casa", "bando": 1, "en": ["base1", 7, -1] },
+    { "pon": "cuartel", "bando": 1, "en": ["base1", -1, -9] },
+    { "salen": { "aldeano": 8 }, "bando": 1, "en": ["base1", 0, 4] },
+
+    { "pon": "taller", "bando": 1, "grupo": "taller1", "en": "camino" },
+    { "salen": { "soldado": [3, 4, 6], "arquero": [1, 2, 3] }, "bando": 1, "grupo": "guardia1", "en": ["camino", 5, 4], "hacia": "cruce" },
+    { "pon": "taller", "bando": 1, "grupo": "taller2", "en": "ruinas" },
+    { "pon": "torre", "cuantos": [0, 1, 1], "bando": 1, "grupo": "torre2", "en": ["ruinas", 4, -5] },
+    { "salen": { "soldado": [3, 5, 7], "arquero": [2, 3, 4] }, "bando": 1, "grupo": "guardia2", "en": ["ruinas", 6, -2], "hacia": "cruce" },
+    { "pon": "taller", "bando": 1, "grupo": "taller3", "en": "claro" },
+    { "pon": "torre", "cuantos": [0, 1, 1], "bando": 1, "grupo": "torre3", "en": ["claro", 4, 4] },
+    { "salen": { "legionario": [3, 5, 7], "arquero": [2, 4, 5] }, "bando": 1, "grupo": "guardia3", "en": ["claro", 5, -2], "hacia": "cruce" },
+    { "pon": "molino", "bando": 1, "grupo": "molino", "en": "molino" },
+    { "pon": "cultivo", "bando": 1, "grupo": "huerta", "en": ["molino", 0, -4] },
+    { "salen": { "soldado": [2, 2, 3] }, "bando": 1, "grupo": "guardia-molino", "en": ["molino", 0, -7], "hacia": "cruce" },
+
+    { "dice": "haldor", "texto": "¿Los oyes? Martillos. El Tizón construye catapultas en este bosque, y no son para cazar conejos." },
+    { "dice": "nebet", "texto": "Tres talleres, según mis cuentas. Uno está junto al camino, al suroeste. Los otros dos habrá que encontrarlos.", "mira": "camino" },
+    { "dice": "nebet", "texto": "Tenemos poco más de un cuarto de hora antes de que las terminen. Después empezarán a llegar." }
+  ],
+  "objetivos": [
+    {
+      "id": "taller1",
+      "texto": "Destruye el taller del camino",
+      "ayuda": "Los soldados y los berserkers también derriban edificios, aunque tardan. Primero, los guardias.",
+      "hecho": { "acabado": "taller1" },
+      "marca": "camino"
+    },
+    {
+      "id": "taller2",
+      "oculto": true,
+      "texto": "Destruye el taller de las ruinas",
+      "ayuda": "Está al sur, y bien protegido.",
+      "hecho": { "acabado": "taller2" },
+      "marca": "ruinas"
+    },
+    {
+      "id": "taller3",
+      "oculto": true,
+      "texto": "Destruye el taller del claro",
+      "ayuda": "Está al oeste, cerca de la base de la Hueste: si tardas mucho, vendrán a ayudar.",
+      "hecho": { "acabado": "taller3" },
+      "marca": "claro"
+    },
+    {
+      "id": "plazo",
+      "secundario": true,
+      "texto": "Acaba antes de que salgan las catapultas",
+      "ayuda": "Cuando venza el plazo, cada taller que siga en pie mandará una catapulta tras otra contra tu base.",
+      "antes": [1320, 1080, 960],
+      "hecho": { "hecho": ["taller1", "taller2", "taller3"] }
+    },
+    {
+      "id": "molino",
+      "secundario": true,
+      "oculto": true,
+      "texto": "Saquea el molino de la Hueste",
+      "ayuda": "Está de camino a su base, casi sin vigilancia. No sigas más allá: su centro urbano dispara.",
+      "hecho": { "acabado": "molino" },
+      "marca": "molino"
+    }
+  ],
+  "sucesos": [
+    {
+      "id": "caza",
+      "cuando": { "ve": "taller1" },
+      "hacer": [{ "dice": "haldor", "texto": "¡Ahí está el primero! Con cuidado, que tiene compañía.", "mira": "camino" }]
+    },
+    {
+      "id": "mapa",
+      "cuando": { "hecho": "taller1" },
+      "hacer": [
+        { "objetivo": "taller2" },
+        { "objetivo": "taller3" },
+        { "objetivo": "molino" },
+        { "descubre": "ruinas", "radio": 7 },
+        { "descubre": "claro", "radio": 7 },
+        { "descubre": "molino", "radio": 5 },
+        { "dice": "nebet", "texto": "Entre las virutas había un plano con los otros dos talleres: uno en las ruinas del sur y otro en un claro del oeste.", "mira": "ruinas" },
+        { "dice": "haldor", "texto": "Y un molino bien lleno, camino de su base. Lo digo por si a alguien le entra hambre.", "mira": "molino" }
+      ]
+    },
+    {
+      "id": "saqueo",
+      "cuando": { "hecho": "molino" },
+      "hacer": [
+        { "da": { "comida": 400 } },
+        { "dice": "haldor", "texto": "¡Harina para un mes! Bueno, para una semana. Bueno, para esta noche. 400 de comida." }
+      ]
+    },
+    {
+      "id": "ultimo",
+      "cuando": { "alguna": [{ "hecho": ["taller1", "taller2"] }, { "hecho": ["taller1", "taller3"] }] },
+      "hacer": [
+        { "dice": "tizon", "texto": "¿Creéis que hacen falta catapultas para quemar una casa de madera? Solo son para llegar antes." }
+      ]
+    },
+    {
+      "id": "prisa",
+      "cuando": { "segundos": [1140, 900, 780], "no": { "hecho": "plazo" } },
+      "hacer": [{ "dice": "nebet", "texto": "Los martillos suenan más deprisa. Nos quedan tres minutos." }]
+    },
+    {
+      "id": "salen-catapultas",
+      "cuando": { "fallado": "plazo" },
+      "hacer": [{ "dice": "nebet", "texto": "Ya salen las catapultas. Mándales jinetes: de cerca no saben defenderse. ¡Y derriba esos talleres!" }]
+    },
+    {
+      "id": "catapultas1",
+      "cuando": { "fallado": "plazo", "no": { "hecho": "taller1" } },
+      "repite": [260, 180, 150],
+      "hacer": [{ "salen": { "catapulta": 1, "soldado": [1, 2, 3] }, "bando": 1, "grupo": "columna1", "en": ["camino", 5, 4], "orden": { "ataca": "base0" } }]
+    },
+    {
+      "id": "catapultas2",
+      "cuando": { "fallado": "plazo", "no": { "hecho": "taller2" } },
+      "repite": [290, 200, 170],
+      "hacer": [{ "salen": { "catapulta": 1, "soldado": [1, 2, 3] }, "bando": 1, "grupo": "columna2", "en": ["ruinas", 6, -2], "orden": { "ataca": "base0", "por": ["cruce"] } }]
+    },
+    {
+      "id": "catapultas3",
+      "cuando": { "fallado": "plazo", "no": { "hecho": "taller3" } },
+      "repite": [320, 220, 190],
+      "hacer": [{ "salen": { "catapulta": 1, "soldado": [1, 2, 3] }, "bando": 1, "grupo": "columna3", "en": ["claro", 5, -2], "orden": { "ataca": "base0", "por": ["cruce"] } }]
+    }
+  ]
+}

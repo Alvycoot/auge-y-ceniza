@@ -1,0 +1,230 @@
+{
+  "nombre": "El paso del lobo",
+  "lema": "Cruza la sierra con tres carretas y que lleguen enteras.",
+  "resumen": [
+    "Nebet levantó media ribera antes de que la Hueste la quemara, y sabe cómo volver a hacerlo. Le faltan las herramientas, y van en las tres carretas de Haldor, que una tormenta ha separado al pie de la sierra.",
+    "Hay dos pasos, y en los dos os esperan. Aquí no hay pueblo que defender ni tropa que entrenar: lo que llevas es lo que hay."
+  ],
+  "final": {
+    "dice": "nebet",
+    "texto": "Llegáis tarde, llenos de barro y con las ruedas torcidas. Es la mejor caravana que he visto en mi vida. Descansad: al amanecer os enseñaré por dónde le duele a la Hueste."
+  },
+  "minutos": 12,
+  "mapa": { "semilla": "risco", "tipo": "paso", "tamano": "mediano", "jugadores": 2, "agua": 35, "bosques": 45, "riqueza": 50 },
+  "huella": "48DF-20AB",
+  "version": 1,
+  "bandos": [
+    { "civ": "vikingos", "reserva": { "comida": 0, "madera": 0, "oro": 0, "piedra": 0 } },
+    { "civ": "romanos" }
+  ],
+  "sitios": {
+    "salida": [66, 21],
+    "lago": [30, 41],
+    "granja": [107, 31],
+    "bajada": [52, 36],
+    "puerta": [47, 52],
+    "poniente": [47, 76],
+    "ruinas": [57, 74],
+    "revuelta": [56, 92],
+    "levante": [101, 58],
+    "agua": [102, 76],
+    "cruce": [105, 97],
+    "vuelta": [86, 111],
+    "loma": [80, 91],
+    "campamento": [57, 108]
+  },
+  "inicio": [
+    { "pon": "almacen", "en": "campamento" },
+    { "pon": "casa", "en": ["campamento", -7, 2] },
+    { "pon": "casa", "en": ["campamento", 7, 2] },
+    { "pon": "cultivo", "en": ["campamento", -6, 7] },
+    { "pon": "cultivo", "en": ["campamento", 6, 7] },
+    { "salen": { "carreta": 1 }, "grupo": "carretas", "en": ["salida", 1, -3], "hacia": "bajada" },
+    { "salen": { "berserker": [8, 7, 7], "soldado": [6, 5, 5], "arquero": [6, 5, 5] }, "grupo": "tropa", "en": ["salida", -4, 3], "hacia": "bajada" },
+    { "salen": { "carreta": 1 }, "grupo": "carretas", "en": "lago", "hacia": "puerta" },
+    { "salen": { "soldado": [3, 2, 2] }, "en": ["lago", 1, -3], "hacia": "bajada" },
+    { "salen": { "soldado": [2, 3, 3], "arquero": [1, 2, 2] }, "bando": 1, "grupo": "ladrones-lago", "en": ["lago", -11, 0], "hacia": "lago" },
+    { "salen": { "carreta": 1 }, "grupo": "carretas", "en": "granja", "hacia": "levante" },
+    { "salen": { "arquero": [3, 2, 2] }, "en": ["granja", -2, -2], "hacia": "salida" },
+    { "salen": { "soldado": [2, 2, 3], "jinete": [1, 2, 2] }, "bando": 1, "grupo": "ladrones-granja", "en": ["granja", 11, -2], "hacia": "granja" },
+    { "salen": { "soldado": [2, 3, 3], "arquero": [1, 2, 3] }, "bando": 1, "grupo": "bajada", "en": ["bajada", 4, 7], "hacia": "bajada" },
+    { "pon": "torre", "cuantos": [0, 0, 1], "bando": 1, "grupo": "torre", "en": ["poniente", -4, 5] },
+    { "salen": { "soldado": [2, 3, 4], "arquero": [2, 2, 3] }, "bando": 1, "grupo": "poniente", "en": ["poniente", 2, 3], "hacia": "puerta" },
+    { "pon": "almacen", "bando": 1, "grupo": "carcel", "en": "ruinas" },
+    { "salen": { "soldado": [2, 2, 3] }, "bando": 1, "grupo": "carceleros", "en": ["ruinas", -3, 4], "hacia": "poniente" },
+    { "salen": { "jinete": [2, 3, 4] }, "bando": 1, "grupo": "levante", "en": ["levante", 0, 7], "hacia": "levante" },
+    { "salen": { "arquero": [3, 4, 5], "soldado": [2, 3, 3] }, "bando": 1, "grupo": "cruce", "en": "cruce", "hacia": "agua" },
+    { "salen": { "soldado": [3, 5, 6], "jinete": [1, 2, 2] }, "bando": 1, "grupo": "ultima", "en": [74, 101], "hacia": "campamento" },
+    { "descubre": "salida", "radio": 18 },
+    { "dice": "haldor", "texto": "¡Arriba esas ruedas! Tres carretas llenas de herramientas para Nebet. Bueno, una. Las otras dos se perdieron con la tormenta." },
+    { "dice": "haldor", "texto": "Una está al oeste, junto al lago, y la otra al este, en una granja vieja. Hay que ir a por ellas antes de que las encuentre la Hueste.", "mira": "lago" },
+    { "dice": "haldor", "texto": "Luego, dos caminos y los dos malos. El del oeste es corto y estrecho; el del este da un rodeo y cruza el agua.", "mira": "puerta" },
+    { "dice": "haldor", "texto": "Las hachas, delante; las carretas, detrás. Si se quedan solas, duran lo que una cerveza en mi mesa." }
+  ],
+  "objetivos": [
+    {
+      "id": "lago",
+      "texto": "Recoge la carreta del lago",
+      "ayuda": "Ve con la tropa: alguien la ronda. Cuando esté a salvo, mándala adonde quieras con el clic derecho.",
+      "hecho": { "alguna": [{ "llega": { "a": "lago", "radio": 13, "quien": "tropa" }, "acabado": "ladrones-lago" }, { "llega": { "a": "campamento", "radio": 12, "quien": "carretas" } }] },
+      "marca": "lago"
+    },
+    {
+      "id": "granja",
+      "texto": "Recoge la carreta de la granja",
+      "ayuda": "Ve con la tropa: alguien la ronda. Cuando esté a salvo, mándala adonde quieras con el clic derecho.",
+      "hecho": { "alguna": [{ "llega": { "a": "granja", "radio": 13, "quien": "tropa" }, "acabado": "ladrones-granja" }, { "llega": { "a": "campamento", "radio": 12, "quien": "carretas" } }] },
+      "marca": "granja"
+    },
+    {
+      "id": "carretas",
+      "texto": "Lleva las carretas al campamento de Nebet",
+      "ayuda": "Se eligen y se mandan como cualquier unidad, pero van despacio y no pelean. Tienen que llegar dos por lo menos.",
+      "hecho": { "llega": { "a": "campamento", "radio": 9, "quien": "carretas", "cuantos": "todos" } },
+      "falla": { "caen": { "carretas": 2 } },
+      "derrota": "Con una sola carreta no hay herramientas para nadie.",
+      "marca": "campamento"
+    },
+    {
+      "id": "eje",
+      "oculto": true,
+      "texto": "Protege las carretas mientras Haldor arregla el eje",
+      "ayuda": "Hasta entonces no se mueven, y una carreta parada es un blanco fácil. Pon a los tuyos alrededor y que no se alejen.",
+      "aguanta": [55, 70, 85],
+      "marca": "carretas"
+    },
+    {
+      "id": "todas",
+      "secundario": true,
+      "texto": "Que lleguen las tres",
+      "falla": { "caen": { "carretas": 1 } },
+      "alFinal": true
+    },
+    {
+      "id": "presos",
+      "secundario": true,
+      "oculto": true,
+      "texto": "Libera a los presos de las ruinas",
+      "ayuda": "Están encerrados en el almacén. Derríbalo y se unirán a ti.",
+      "hecho": { "acabado": "carcel" },
+      "marca": "ruinas"
+    }
+  ],
+  "sucesos": [
+    {
+      "id": "roban-lago",
+      "cuando": { "llega": { "a": "lago", "radio": 12, "quien": "tropa" } },
+      "hacer": [
+        { "manda": "ladrones-lago", "orden": { "ataca": "lago" } },
+        { "dice": "haldor", "texto": "¡Ahí está! Y ahí vienen los que también la quieren. ¡Entre ellos y la carreta!", "mira": "lago" }
+      ]
+    },
+    {
+      "id": "roban-granja",
+      "cuando": { "llega": { "a": "granja", "radio": 12, "quien": "tropa" } },
+      "hacer": [
+        { "manda": "ladrones-granja", "orden": { "ataca": "granja" } },
+        { "dice": "haldor", "texto": "Bonita granja. Bonita carreta. Feos los que vienen por el otro lado: ¡a por ellos!", "mira": "granja" }
+      ]
+    },
+    {
+      "id": "juntas",
+      "cuando": { "hecho": ["lago", "granja"], "no": { "tras": ["crac", 0] } },
+      "hacer": [{ "dice": "haldor", "texto": "Todas en marcha. Ahora, a la sierra: por el oeste o por el este, tú decides.", "mira": "puerta" }]
+    },
+    {
+      "id": "presos-aviso",
+      "cuando": { "alguna": [{ "segundos": 150 }, { "hecho": ["lago", "granja"] }] },
+      "hacer": [
+        { "objetivo": "presos" },
+        { "dice": "haldor", "texto": "Los que llevaron la última caravana no volvieron. Dicen que la Hueste los tiene encerrados en unas ruinas, al salir del paso del oeste.", "mira": "ruinas" }
+      ]
+    },
+    {
+      "id": "emboscada1",
+      "cuando": { "llega": { "a": ["bajada", 4, 7], "radio": 13 } },
+      "hacer": [
+        { "manda": "bajada", "orden": { "ataca": "bajada" } },
+        { "dice": "haldor", "texto": "¡Emboscada! ¡A las hachas!", "mira": "bajada" }
+      ]
+    },
+    {
+      "id": "emboscada2",
+      "cuando": { "llega": { "a": "poniente", "radio": 15 } },
+      "hacer": [
+        { "manda": "poniente", "orden": { "ataca": ["puerta", 0, 10] } },
+        { "dice": "haldor", "texto": "¡Más! Estaban en las ruinas. Las carretas, atrás, y que no pase ninguno.", "mira": "poniente" }
+      ]
+    },
+    {
+      "id": "torre-vista",
+      "cuando": { "ve": "torre" },
+      "hacer": [{ "dice": "haldor", "texto": "Una torre, y aquí no tenemos catapultas para tirarla. ¡Pasad de largo, deprisa y sin mirarla!", "mira": "torre" }]
+    },
+    {
+      "id": "emboscada3",
+      "cuando": { "llega": { "a": ["levante", 0, 7], "radio": 14 } },
+      "hacer": [
+        { "manda": "levante", "orden": { "ataca": "levante" } },
+        { "dice": "haldor", "texto": "¡Caballos! Los soldados delante, con las lanzas bien altas.", "mira": "levante" }
+      ]
+    },
+    {
+      "id": "emboscada4",
+      "cuando": { "llega": { "a": "agua", "radio": 9 } },
+      "hacer": [
+        { "manda": "cruce", "orden": { "ataca": "agua" } },
+        { "dice": "haldor", "texto": "Arqueros en la otra orilla. En el agua somos patos: ¡salid deprisa!", "mira": "cruce" }
+      ]
+    },
+    {
+      "id": "libres",
+      "cuando": { "hecho": "presos" },
+      "hacer": [
+        { "salen": { "berserker": [5, 4, 4], "arquero": [3, 3, 2] }, "en": "ruinas", "grupo": "libres", "hacia": "poniente" },
+        { "dice": "haldor", "texto": "¡Pero si es mi primo! Te debo una cerveza, comandante. Y él te debe tres.", "mira": "ruinas" }
+      ]
+    },
+    {
+      "id": "ultima",
+      "cuando": { "llega": { "a": "revuelta", "radio": 9, "quien": "carretas" } },
+      "hacer": [
+        { "manda": "ultima", "orden": { "ataca": "revuelta" } },
+        { "dice": "haldor", "texto": "Ya se ve el humo de la cocina de Nebet. ¡Y a esos también los veo! ¡Cerrad el paso!", "mira": "ultima" }
+      ]
+    },
+    {
+      "id": "ultima-levante",
+      "cuando": { "llega": { "a": "vuelta", "radio": 11, "quien": "carretas" } },
+      "hacer": [
+        { "manda": "ultima", "orden": { "ataca": "vuelta" } },
+        { "dice": "haldor", "texto": "¡Ya casi estamos! Y ellos también casi están. ¡Cerrad el paso!", "mira": "ultima" }
+      ]
+    },
+    {
+      "id": "crac",
+      "cuando": { "llega": { "a": "campamento", "radio": 12, "quien": "carretas" } },
+      "hacer": [
+        { "para": "carretas", "segundos": [55, 70, 85] },
+        { "objetivo": "eje" },
+        { "salen": { "soldado": [2, 3, 3], "arquero": [1, 2, 3] }, "bando": 1, "grupo": "asalto", "en": "loma", "orden": { "ataca": "campamento" } },
+        { "salen": { "arquero": [4, 3, 2] }, "en": ["campamento", 0, 5], "grupo": "vecinos", "orden": { "va": ["campamento", 2, -5] } },
+        { "dice": "haldor", "texto": "¡Crac! Un eje, y justo a la vista del campamento. Un minuto y queda como nuevo. ¡Que no se acerque nadie!", "mira": "carretas" },
+        { "dice": "nebet", "texto": "Os veo desde aquí. Y veo a los que bajan de la loma. Os mando a mis arqueros: no tengo más.", "mira": "loma" }
+      ]
+    },
+    {
+      "id": "perseguidores",
+      "cuando": { "tras": ["crac", 15] },
+      "hacer": [
+        { "salen": { "jinete": [1, 2, 2], "soldado": [2, 4, 5] }, "bando": 1, "grupo": "perseguidores", "en": "puerta", "orden": { "ataca": "campamento", "por": ["poniente", "revuelta"] } },
+        { "dice": "haldor", "texto": "Polvo en el paso del oeste: nos han seguido el rastro. ¡Aguantad, que ya casi está!", "mira": "revuelta" }
+      ]
+    },
+    {
+      "id": "tizon",
+      "cuando": { "alguna": [{ "llega": { "a": [57, 86], "radio": 14 } }, { "llega": { "a": "vuelta", "radio": 14 } }] },
+      "hacer": [{ "dice": "tizon", "texto": "¿Tres carretas? Con lo que arde un buen eje de roble…" }]
+    }
+  ]
+}

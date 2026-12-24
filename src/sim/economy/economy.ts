@@ -156,7 +156,10 @@ export class Economy {
     if (!this.nodes.has(node)) return
     const { villagers, others } = this.split(ids)
     const spare = [...others, ...this.workers.gather(villagers, node)]
-    this.sendNear(spare, this.nodes.x[node]! + 0.5, this.nodes.y[node]! + 0.5)
+    // Quien no cabe espera junto a los que sí: el recurso puede tener sitio libre por detrás, pero lejísimos.
+    const { Job } = this.units.data
+    const placed = villagers.find((id) => Job.task[id] === Task.Gather)
+    this.sendNear(spare, placed === undefined ? this.nodes.x[node]! + 0.5 : Job.x[placed]!, placed === undefined ? this.nodes.y[node]! + 0.5 : Job.y[placed]!)
   }
 
   private workAt(ids: number[], building: Building | undefined): void {
@@ -229,6 +232,17 @@ export class Economy {
   private demolish(building: Building): void {
     if (!building.done) refund(this.players[building.player]!, shareOf(BUILDING_COST[building.type], 1 - building.work / building.effort))
     this.raze(building, -1)
+  }
+
+  /** Un edificio cambia de bando. Quien trabajara en él lo deja. */
+  hand(building: Building, player: number): void {
+    while (building.queue.length) this.cancel(building, building.queue.length - 1)
+    const { Job, Unit } = this.units.data
+    for (const id of this.units.all) if (Unit.player[id] === building.player && (Job.home[id] === building.id || (Job.task[id] !== Task.Gather && Job.target[id] === building.id))) this.dismiss(id)
+    Object.assign(building, { player, crew: [], farmer: -1, rally: null })
+    this.buildings.version++
+    if (building.done && BUILDINGS[building.type].avanza) this.players[player]!.seated = true
+    this.countPeople()
   }
 
   /** Cae un edificio. Lo que tuviera en cola se devuelve. `from` es quien lo derriba, o -1. */

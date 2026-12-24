@@ -3,7 +3,7 @@ import type { KeyMap } from '../app/keys.ts'
 import type { Match } from '../app/match.ts'
 import { GROUPS } from '../app/selection.ts'
 import unidades from '../data/unidades.json'
-import { UNIT_TYPES } from '../sim/units.ts'
+import { CIVIL, UNIT_TYPES } from '../sim/units.ts'
 import { Blazon } from './Blazon.tsx'
 import { BuildingPanel } from './BuildingPanel.tsx'
 import { BuildMenu } from './BuildMenu.tsx'
@@ -22,6 +22,8 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
   const free = NUMBERS.find((n) => selection.group(n).length === 0)
   const kinds = match.countTypes(selected)
   const typeOf = (id: number) => UNIT_TYPES[match.units.data.Unit.type[id]!]!
+  /** Ni los aldeanos ni las carretas pelean. */
+  const armed = selected.some((id) => !CIVIL[match.units.data.Unit.type[id]!])
 
   return (
     <section className="tropas" aria-label="Tropas elegidas">
@@ -44,13 +46,13 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
       {chosen ? <BuildingPanel engine={engine} match={match} building={chosen} keys={keys} /> : null}
       <div className="panel elegidas" data-panel hidden={chosen !== null}>
         {match.outcome === 'pierde' ? (
-          <p className="vacio">Tu bando ha caído. Puedes recorrer el mapa y ver cómo sigue la partida.</p>
+          <p className="vacio">{match.mission ? 'La misión se ha perdido' : 'Tu bando ha caído'}. Puedes recorrer el mapa y ver cómo sigue la partida.</p>
         ) : selected.length === 0 ? (
           <p className="vacio">
-            Arrastra un recuadro sobre tus aldeanos para elegirlos, o pulsa en un edificio
+            Arrastra un recuadro sobre {match.home?.building ? 'tus aldeanos' : 'tu gente'} para elegirlos, o pulsa en un edificio
             {keys.base[0] && (
               <>
-                ; con <Key code={keys.base[0]} /> vas a tu centro urbano
+                ; con <Key code={keys.base[0]} /> vas {match.home?.building ? 'a tu centro urbano' : 'donde está tu gente'}
               </>
             )}
             . La vista se mueve{' '}
@@ -86,7 +88,7 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
               </ul>
               {!watching && (
                 <div className="ordenes">
-                  {builders.length < selected.length && <Assault engine={engine} code={builders.length ? undefined : keys.atacar[0]} />}
+                  {armed && <Assault engine={engine} code={builders.length ? undefined : keys.atacar[0]} />}
                   <button type="button" onClick={() => match.stop()}>
                     Parar <Key code={keys.parar[0]} />
                   </button>
@@ -108,13 +110,24 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
             ) : builders.length > 0 ? (
               <Work engine={engine} match={match} ids={builders} />
             ) : (
-              <p className="nota">Clic derecho para mandar{selected.length === 1 ? 'lo' : 'los'} a un sitio, o sobre un rival para atacarlo.</p>
+              <March engine={engine} match={match} armed={armed} />
             )}
             {builders.length > 0 && <BuildMenu engine={engine} match={match} keys={keys} />}
           </>
         )}
       </div>
     </section>
+  )
+}
+
+/** Cómo mandar a la tropa elegida, o que por ahora no se puede. */
+function March({ engine, match, armed }: { engine: Engine; match: Match; armed: boolean }) {
+  usePulse(engine, () => String(match.isStuck))
+  if (match.isStuck) return <p className="nota">Por ahora no se {match.selected.length === 1 ? 'puede' : 'pueden'} mover de aquí.</p>
+  return (
+    <p className="nota">
+      Clic derecho para mandar{match.selected.length === 1 ? 'lo' : 'los'} a un sitio{armed && ', o sobre un rival para atacarlo'}.
+    </p>
   )
 }
 

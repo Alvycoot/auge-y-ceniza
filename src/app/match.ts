@@ -8,14 +8,17 @@ import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, queueTicks, START, U
 import type { Player, Tally } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
+import { CAMPAIGN, rivalsOf, type MissionRules, type Objective } from '../sim/missions/mission.ts'
 import type { PathSource } from '../sim/paths/service.ts'
 import type { WalkGrid } from '../sim/paths/walk-grid.ts'
 import { Simulation, TICKS, type SavedSimulation } from '../sim/simulation.ts'
-import { Task, UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
+import { CIVIL, Task, UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
+import { crowdOf } from './crowd.ts'
 import { Lookout } from './lookout.ts'
-import { ALARM_TEXT, eventText, listOf, refusalText, SITE_TEXT, type Message } from './messages.ts'
+import { ALARM_TEXT, eventText, goalText, listOf, refusalText, SITE_TEXT, type Message } from './messages.ts'
 import { Selection } from './selection.ts'
-import { PLAYER, type Side } from './sides.ts'
+import { PLAYER, sideName, type Side } from './sides.ts'
+import { Talk } from './talk.ts'
 
 /** Pasos de simulación que se recuperan como mucho tras un parón. */
 const CATCH_UP = 4
@@ -30,11 +33,15 @@ const WELCOME_TIME = 12
 const ALARM_REACH = 14
 const ALARM_REST = 10
 /** Segundos de partida sin repetir el mismo aviso de ataque: en una batalla larga cansaría. */
-const HUSH = { tropa: 30, aldeano: 15, edificio: 15 }
+const HUSH = { tropa: 30, aldeano: 15, carreta: 15, edificio: 15 }
 /** Segundos de partida a partir de los que merece la pena guardarla, y preguntar antes de cerrar la pestaña. */
 const STAKE = 30
 /** Cada cuántos segundos de partida se apunta cómo va cada bando, para la gráfica del final. */
 export const RECORD = 10
+/** Segundos de partida que se deja a la vista un objetivo después de cumplirse o de perderse. */
+const SETTLED = 8
+/** Radio del aro que señala un objetivo, si no es un edificio. */
+const BEACON = 1.8
 /** Lo rápido que puede ir el tiempo. */
 export const SPEEDS: readonly number[] = START.velocidades
 
@@ -57,6 +64,8 @@ export interface Options {
   sides: readonly Side[]
   /** Lo bien que juegan los demás bandos. Si no se dice, no hacen nada. */
   difficulty?: Difficulty
+  /** La misión de la campaña. Manda ella: qué hay al empezar, quién juega solo y cómo se gana. */
+  mission?: MissionRules | null
   /** Se empieza con un ejército de tantos en vez de con unos aldeanos: es para medir. */
   army?: number
   /** Sigue una partida guardada en vez de empezar otra. */
@@ -65,7 +74,7 @@ export interface Options {
 
 /** Cómo le ha ido a cada bando: un apunte cada `RECORD` segundos, con un número por bando. */
 export interface History {
-  /** Tropas en pie, sin los aldeanos. */
+  /** Tropas en pie, sin contar a quien no pelea. */
   army: readonly number[][]
   /** Recursos recogidos hasta entonces. */
   gathered: readonly number[][]
@@ -79,6 +88,8 @@ export interface SavedMatch {
   /** Los recursos que ha visto agotarse quien juega. */
   gone: number[]
   history: History
+  /** En una misión, cuántas frases se habían leído. */
+  read?: number
 }
 
 /** Reparte un número de tropas según el peso de cada tipo; lo que sobra va al primero. */
@@ -99,12 +110,17 @@ export class Match implements Stage {
   readonly player = PLAYER
   readonly sides: readonly Side[]
   readonly difficulty: Difficulty | undefined
+  /** La misión que se juega y quién habla en ella; en una partida rápida, nada. */
+  readonly mission: MissionRules | null
+  readonly talk: Talk | null
   readonly stepsPerSecond = TICKS
   between = 0
   speed = 1
   goals: Goal[] = []
   ghost: Stage['ghost'] = null
   hover: Stage['hover'] = null
+  /** Dónde están los objetivos pendientes. */
+  beacons: Stage['beacons'] = []
   paused = false
   /** Con el menú de pausa abierto también se para el tiempo, pero al cerrarlo queda como estuviera. */
   held = false
@@ -115,7 +131,7 @@ export class Match implements Stage {
   history: History = { army: [], gathered: [] }
   private ended = 0
   /** Hasta qué paso no se vuelve a dar cada aviso de ataque. */
-  private readonly hushed = { tropa: 0, aldeano: 0, edificio: 0 }
+  private readonly hushed = { tropa: 0, aldeano: 0, carreta: 0, edificio: 0 }
   /** Ataques que está sufriendo, y el último que ha habido. */
   alarms: readonly Alarm[] = []
   lastAlarm: Alarm | null = null
@@ -125,6 +141,8 @@ export class Match implements Stage {
   messages: readonly Message[] = []
   news: Stage['news'] = []
   onMessages: () => void = () => {}
+  /** Se ha acabado: `outcome` dice cómo. */
+  onFinish: () => void = () => {}
   /** Pasos pendientes de dar. */
   private debt = 0
   /** A quiénes se acaba de mandar: en cuanto tengan sitio asignado, se enseña. */
@@ -133,12 +151,16 @@ export class Match implements Stage {
   private lastIdle = -1
   private readonly paths: Source
 
-  constructor(map: GameMap, paths: (grid: WalkGrid) => Source, { sides, difficulty, army, saved }: Options) {
+  constructor(map: GameMap, paths: (grid: WalkGrid) => Source, { sides, difficulty, mission = null, army, saved }: Options) {
     this.sides = sides
-    this.difficulty = difficulty
+    this.mission = mission
+    this.difficulty = mission?.difficulty ?? difficulty
     let source!: Source
-    const rivals = difficulty ? Object.fromEntries(map.bases.filter(({ jugador }) => jugador !== PLAYER).map(({ jugador }) => [jugador, difficulty])) : {}
-    this.simulation = new Simulation(map, (grid) => (source = paths(grid)), { fog: true, rivals, civs: sides.map(({ civ }) => civ) })
+    const others = difficulty ? Object.fromEntries(map.bases.filter(({ jugador }) => jugador !== PLAYER).map(({ jugador }) => [jugador, difficulty])) : {}
+    // En una misión puede haber más bases en el mapa que bandos.
+    const civs = map.bases.map(({ jugador }) => sides[jugador]?.civ ?? null)
+    this.simulation = new Simulation(map, (grid) => (source = paths(grid)), { fog: true, rivals: mission ? rivalsOf(mission) : others, civs, mission })
+    this.talk = this.simulation.script && new Talk(this.simulation.script, saved?.read)
     this.lookout = new Lookout(this.simulation, PLAYER)
     this.paths = source
     try {
@@ -150,9 +172,9 @@ export class Match implements Stage {
     }
   }
 
-  /** Todos empiezan igual: un centro urbano y unos aldeanos. */
+  /** Todos empiezan igual: un centro urbano y unos aldeanos. En una misión, lo que diga su guion. */
   private begin(map: GameMap, army?: number): void {
-    for (const { jugador, x, y } of map.bases) {
+    for (const { jugador, x, y } of this.mission ? [] : map.bases) {
       this.simulation.found('centro', jugador, x, y)
       if (jugador === PLAYER && army !== undefined) this.simulation.spawn(jugador, composeArmy(army, tropas.ejercito), x + 0.5, y + 7)
       else this.simulation.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x + 0.5, y + 4.6)
@@ -160,7 +182,8 @@ export class Match implements Stage {
     this.simulation.begin()
     this.lookout.update()
     this.record()
-    if (!this.difficulty) return
+    this.placeBeacons()
+    if (!this.difficulty || this.mission) return
     const goal = map.bases.length > 2 ? 'Derriba los centros urbanos de tus rivales' : 'Derriba el centro urbano de tu rival'
     this.messages = [{ id: 0, text: `${goal} y protege el tuyo`, tone: 'bien', left: WELCOME_TIME }]
   }
@@ -173,7 +196,7 @@ export class Match implements Stage {
   }
 
   save(): SavedMatch {
-    return { simulation: this.simulation.save(), speed: this.speed, groups: this.selection.saved, gone: [...this.gone], history: this.history }
+    return { simulation: this.simulation.save(), speed: this.speed, groups: this.selection.saved, gone: [...this.gone], history: this.history, ...(this.talk && { read: this.talk.read }) }
   }
 
   /** Sigue donde se dejó. Empieza en pausa: da tiempo a recordar qué se estaba haciendo. */
@@ -183,7 +206,64 @@ export class Match implements Stage {
     this.selection.restore(groups)
     this.history = history
     if (SPEEDS.includes(speed)) this.speed = speed
+    this.placeBeacons()
     this.paused = true
+  }
+
+  // --- La misión ---
+
+  private get script() {
+    return this.simulation.script
+  }
+
+  /** Cómo se llama un bando. */
+  nameOf = (player: number): string => (this.mission && player !== PLAYER ? CAMPAIGN.nombre : sideName(player, this.sides.length))
+
+  /** ¿Juega de verdad ese bando? En una misión puede haber bandos sin centro urbano, y bases del mapa vacías. */
+  private plays(player: number): boolean {
+    return this.mission ? player < this.sides.length : this.economy.players[player]!.seated
+  }
+
+  /** Los objetivos que se conocen. Los que ya se han resuelto se quedan un rato, y con `all`, siempre. */
+  objectives(all = false): Objective[] {
+    const { script } = this
+    if (!script) return []
+    return script.mission.objetivos.filter(({ id }) => {
+      const { state, since } = script.goals.get(id)!
+      return state === 'abierto' || (state !== 'oculto' && (all || this.tick - since < SETTLED * TICKS))
+    })
+  }
+
+  /** Dónde hay que ir para cumplir un objetivo, o `null` si da igual el sitio. */
+  placeOf({ marca }: Objective): { x: number; y: number } | null {
+    return marca === undefined ? null : this.script!.placeOf(marca)
+  }
+
+  /** Quien juega ha hecho en la pantalla algo que la misión puede estar esperando. */
+  signal(what: string): void {
+    if (this.script?.awaits(what)) this.simulation.order({ kind: 'signal', player: PLAYER, what })
+  }
+
+  /** Pasa a la frase siguiente, o repite lo último que se ha contado. */
+  nextLine(): void {
+    this.talk?.next()
+    this.onMessages()
+  }
+
+  repeatLines(): void {
+    this.talk?.again()
+    this.onMessages()
+  }
+
+  private placeBeacons(): void {
+    if (!this.mission) return
+    this.beacons = this.objectives().flatMap((objective) => {
+      const place = this.script!.goals.get(objective.id)!.state === 'abierto' ? this.placeOf(objective) : null
+      if (!place) return []
+      const { x, y } = place
+      const building = this.buildings.all.find((one) => x >= one.x && y >= one.y && x < one.x + one.side && y < one.y + one.side)
+      return [{ x, z: y, radius: building ? building.side * 0.75 : BEACON, main: !objective.secundario }]
+    })
   }
 
   // --- Qué hay ---
@@ -251,9 +331,11 @@ export class Match implements Stage {
     return this.simulation.map.bases.find((base) => base.jugador === PLAYER)
   }
 
-  /** Dónde está el primer centro urbano que quede en pie; si no hay ninguno, donde se empezó. */
+  /** Dónde está el primer centro urbano que quede en pie. Si no hay ninguno, donde se empezó o, en una misión, donde esté casi toda la gente. */
   get home(): { x: number; y: number; building: Building | null } | null {
     for (const building of this.economy.buildings.all) if (building.player === PLAYER && building.type === 'centro' && building.done) return { ...centerOf(building), building }
+    const crowd = this.mission && crowdOf(this.units, this.units.all.filter(this.isMine))
+    if (crowd) return { ...crowd, building: null }
     return this.base ? { x: this.base.x + 0.5, y: this.base.y + 0.5, building: null } : null
   }
 
@@ -261,9 +343,9 @@ export class Match implements Stage {
 
   private isVillager = (id: number): boolean => this.units.data.Unit.type[id] === VILLAGER
 
-  /** Todas las tropas propias, sin los aldeanos. */
+  /** Todas las tropas propias que pelean. */
   get army(): number[] {
-    return this.units.all.filter((id) => this.isMine(id) && !this.isVillager(id))
+    return this.units.all.filter((id) => this.isMine(id) && !CIVIL[this.units.data.Unit.type[id]!])
   }
 
   /** Aldeanos propios que no están haciendo nada. */
@@ -309,7 +391,7 @@ export class Match implements Stage {
 
   /** Las tropas que se puede encontrar enfrente un bando: las que saben entrenar los demás. */
   foesOf(player: number): UnitType[] {
-    const all = new Set(this.economy.players.flatMap(({ seated, traits }, other) => (seated && other !== player ? Object.values(traits.trains).flat() : [])))
+    const all = new Set(this.economy.players.flatMap(({ traits }, other) => (other !== player && this.plays(other) ? [...Object.values(traits.trains).flat(), ...(this.sides[other]!.gifts ?? []).map((gift) => UNIT_TYPES.indexOf(gift)).filter((type) => !CIVIL[type])] : [])))
     return UNIT_TYPES.filter((_, k) => all.has(k))
   }
 
@@ -387,6 +469,11 @@ export class Match implements Stage {
   /** ¿Hay elegidas unidades propias a las que mandar? */
   get commands(): boolean {
     return this.selected.length > 0 && !this.watching
+  }
+
+  /** ¿Alguna de las elegidas no se puede mover por ahora? */
+  get isStuck(): boolean {
+    return this.selected.some((id) => this.script?.holdsBack(id))
   }
 
   /** Clic derecho: lo que haga falta según lo que haya en ese punto. */
@@ -563,6 +650,7 @@ export class Match implements Stage {
       this.lookout.update()
       this.debt--
       this.markPosts()
+      this.placeBeacons()
       this.tell()
       if (this.tick % (RECORD * TICKS) === 0 && !this.outcome) this.record()
       news.push(...this.simulation.events.filter((event) => this.lookout.notices(event)))
@@ -577,6 +665,8 @@ export class Match implements Stage {
     }
     if (this.alarms.some(({ calm }) => calm > ALARM_REST)) this.alarms = this.alarms.filter(({ calm }) => calm <= ALARM_REST)
     for (const message of this.messages) message.left -= dt
+    // Se lee al ritmo de quien juega, vaya la partida a la velocidad que vaya.
+    if (this.pace > 0 && !this.outcome && this.talk?.advance(dt)) this.onMessages()
     if (this.messages.some(({ left }) => left <= 0)) {
       this.messages = this.messages.filter(({ left }) => left > 0)
       this.onMessages()
@@ -592,10 +682,12 @@ export class Match implements Stage {
         if (event.kind === 'died') gone.add(event.unit)
         else if (event.kind === 'hurt' && event.player === PLAYER) this.raiseAlarm(event)
         else if (event.kind === 'fallen' && event.player === PLAYER) this.finish('pierde')
-        else if (event.kind === 'won' && event.player === PLAYER) this.finish('gana')
+        else if (event.kind === 'won' && (this.mission || event.player === PLAYER)) this.finish(event.player === PLAYER ? 'gana' : 'pierde')
         // Cuando ya ha acabado, lo que se derrumbe no es noticia.
-        const message = this.outcome ? null : eventText(event, PLAYER, this.sides)
+        const message = this.outcome ? null : event.kind === 'goal' ? goalText(event, this.script!.mission) : eventText(event, PLAYER, this.sides, this.nameOf)
         if (message) this.say(message.text, message.tone)
+        // También cuando un objetivo solo se enseña: el panel tiene que contarlo.
+        else if (event.kind === 'goal') this.onMessages()
       }
       if (gone.size > 0) this.selection.drop(gone)
     }
@@ -607,7 +699,7 @@ export class Match implements Stage {
     const { players } = this.economy
     const army = players.map(() => 0)
     const { player, type } = this.units.data.Unit
-    for (const id of this.units.all) if (type[id] !== VILLAGER) army[player[id]!]!++
+    for (const id of this.units.all) if (!CIVIL[type[id]!]) army[player[id]!]!++
     // Se hace una lista nueva cada vez: la de antes puede estar guardándose.
     this.history = { army: [...this.history.army, army], gathered: [...this.history.gathered, players.map(({ tally }) => tally.gathered)] }
   }
@@ -617,9 +709,11 @@ export class Match implements Stage {
     this.outcome = outcome
     this.ended = this.tick
     this.record()
-    this.report = this.economy.players.flatMap(({ seated, tally }, player) => (seated ? [{ player, tally: { ...tally } }] : []))
+    this.report = this.economy.players.flatMap(({ tally }, player) => (this.plays(player) ? [{ player, tally: { ...tally } }] : []))
     this.messages = []
+    this.beacons = []
     this.onMessages()
+    this.onFinish()
   }
 
   /** Enseña dónde se va a colocar cada una. */

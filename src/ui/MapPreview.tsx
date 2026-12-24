@@ -5,8 +5,8 @@ import { paintMap } from './map-image.ts'
 
 const parse = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 
-/** Imagen del mapa visto desde arriba. Se ajusta sola al tamaño del hueco. */
-export function MapPreview({ map, sides }: { map: GameMap; sides: readonly Side[] }) {
+/** Imagen del mapa visto desde arriba, con la base de cada bando de los que se le den. Se ajusta sola al tamaño del hueco. */
+export function MapPreview({ map, sides, label = `Mapa con ${map.bases.length} bases, visto desde arriba` }: { map: GameMap; sides: readonly Side[]; label?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const target = canvas.current
@@ -18,7 +18,7 @@ export function MapPreview({ map, sides }: { map: GameMap; sides: readonly Side[
   }, [map, sides])
   return (
     <div className="marco-mapa">
-      <canvas ref={canvas} role="img" aria-label={`Mapa con ${map.bases.length} bases, visto desde arriba`} />
+      <canvas ref={canvas} role="img" aria-label={label} />
     </div>
   )
 }

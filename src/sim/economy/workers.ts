@@ -8,6 +8,7 @@ import { Task, UNIT_STATS, type Units } from '../units.ts'
 import { centerOf, distanceTo, isDamaged, type Building, type Buildings } from './buildings.ts'
 import type { Nodes } from './nodes.ts'
 import { accepts, BUILDINGS, FOOD, GRAIN, healthAt, isWalkable, LOAD, mendOf, PATCH_COST, patchOf, VILLAGER } from './rules.ts'
+import { Sides } from './sides.ts'
 import { canPay, pay, type Player } from './treasury.ts'
 
 /** A qué distancia del centro de un árbol o una mina se pone a trabajar: de lado y en diagonal. */
@@ -83,7 +84,8 @@ export class Workers {
     const x = nodes.x[node]! + 0.5
     const y = nodes.y[node]! + 0.5
     for (const id of ids) this.dismiss(id)
-    return this.byDistance(ids, x, y).filter((id) => !this.goGather(id, nodes.kind[node]!, node, x, y))
+    const sides = new Sides(this.ground, x, y)
+    return this.byDistance(ids, x, y).filter((id) => !this.goGather(id, nodes.kind[node]!, node, x, y, sides))
   }
 
   /** Manda a levantar una obra o a reparar un edificio. Al acabar volverán a lo que estuvieran haciendo. */
@@ -286,9 +288,10 @@ export class Workers {
     if (BUILDINGS[building.type].entrena) return false
     let best = -1
     let nearest = SEARCH * 0.6
+    const isNear = this.nearFor(id, new Sides(this.ground, x, y))
     for (const kind of RESOURCES.keys()) {
       if (!accepts(building.type, kind)) continue
-      const spot = this.findSpot(id, kind, x, y)
+      const spot = this.findSpot(id, kind, x, y, isNear)
       if (!spot) continue
       const dx = this.nodes.x[spot.node]! + 0.5 - x
       const dy = this.nodes.y[spot.node]! + 0.5 - y
@@ -337,16 +340,24 @@ export class Workers {
 
   // --- Buscar puesto ---
 
-  private goGather(id: number, kind: number, node: number, x: number, y: number): boolean {
-    const { Position } = this.units.data
-    const region = this.ground.regionAt(Position.x[id]!, Position.y[id]!)
-    const spot = (node >= 0 && this.nodes.has(node) ? this.spotAt(id, node, region) : null) ?? this.findSpot(id, kind, x, y)
+  private goGather(id: number, kind: number, node: number, x: number, y: number, sides = new Sides(this.ground, x, y)): boolean {
+    const isNear = this.nearFor(id, sides)
+    const spot = (node >= 0 && this.nodes.has(node) ? this.spotAt(id, node, isNear) : null) ?? this.findSpot(id, kind, x, y, isNear)
     if (!spot) return false
     this.take(id, Task.Gather, spot.node, spot)
     // Ya va cargado de lo mismo: primero lo deja.
     if (this.units.data.Job.load[id]! >= LOAD && this.units.data.Job.kind[id] === kind && this.goHome(id)) return true
     this.goToPost(id)
     return true
+  }
+
+  /** Dice de una casilla si un aldeano llega a ella sin dar un rodeo enorme. */
+  private nearFor(id: number, sides: Sides): (cell: number) => boolean {
+    const { ground } = this
+    const { Position } = this.units.data
+    const region = ground.regionAt(Position.x[id]!, Position.y[id]!)
+    const side = sides.from(Position.x[id]!, Position.y[id]!)
+    return (cell) => ground.regionOf(cell) === region && sides.has(cell, side)
   }
 
   private goBuild(id: number, site: Building): boolean {
@@ -434,11 +445,9 @@ export class Workers {
   }
 
   /** Puesto libre junto al recurso de una clase más cercano a un punto. Entre dos parecidos gana el que cae más cerca del almacén. */
-  private findSpot(id: number, kind: number, x: number, y: number): Spot | null {
+  private findSpot(id: number, kind: number, x: number, y: number, isNear: (cell: number) => boolean): Spot | null {
     const { nodes, ground } = this
-    const { Position, Unit } = this.units.data
-    const region = ground.regionAt(Position.x[id]!, Position.y[id]!)
-    const home = this.homeFor(Unit.player[id]!, kind, x, y)
+    const home = this.homeFor(this.units.data.Unit.player[id]!, kind, x, y)
     const cx = Math.floor(x)
     const cy = Math.floor(y)
     let best: Spot | null = null
@@ -454,7 +463,7 @@ export class Workers {
           const dy = ty + 0.5 - y
           const score = Math.sqrt(dx * dx + dy * dy) + (home ? HOMEWARD * distanceTo(home, tx + 0.5, ty + 0.5) : 0)
           if (score >= least) continue
-          const spot = this.spotAt(id, node, region)
+          const spot = this.spotAt(id, node, isNear)
           if (!spot) continue
           best = spot
           least = score
@@ -465,7 +474,7 @@ export class Workers {
   }
 
   /** El mejor hueco alrededor de un recurso, o `null` si están todos cogidos. */
-  private spotAt(id: number, node: number, region: number): Spot | null {
+  private spotAt(id: number, node: number, isNear: (cell: number) => boolean): Spot | null {
     const { ground, nodes, spots } = this
     const { Position, Job, Unit } = this.units.data
     const { size } = ground
@@ -478,7 +487,7 @@ export class Workers {
       const ty = ny + STEP_Y[k]!
       if (!ground.inside(tx, ty)) continue
       const cell = ty * size + tx
-      if (spots[cell] || ground.regionOf(cell) !== region || this.buildings.walls(cell)) continue
+      if (spots[cell] || !isNear(cell) || this.buildings.walls(cell)) continue
       const reach = k < 4 ? REACH_SIDE : REACH_CORNER
       const x = nx + 0.5 + STEP_X[k]! * reach
       const y = ny + 0.5 + STEP_Y[k]! * reach

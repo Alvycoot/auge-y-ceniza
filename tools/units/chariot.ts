@@ -29,18 +29,23 @@ const YOKE = v(0, 1.13, 0.92)
 export const CART_BONES = ['caja', 'ruedas'] as const
 export const TEAM_BONES = HORSE_BONES.length * TEAM.length
 
+/** Lo que une la caja con los caballos: la lanza, el yugo, el eje y las riendas. */
+export function harness(s: Shape): void {
+  s.tube(v(0, 0.5, -0.7), YOKE, 0.05, 0.04, 5, WOOD)
+  s.tube(YOKE.clone().add(v(-0.64, 0.04, 0)), YOKE.clone().add(v(0.64, 0.04, 0)), 0.045, 0.045, 5, DARK_WOOD)
+  for (const x of [-0.65, 0.65]) s.tube(YOKE.clone().add(v(x * 0.94, 0.04, 0)), YOKE.clone().add(v(x * 1.06, 0.1, 0)), 0.065, 0.05, 5, GILT)
+  s.tube(AXLE.clone().add(v(-0.7, 0, 0)), AXLE.clone().add(v(0.7, 0, 0)), 0.05, 0.05, 5, DARK_WOOD)
+  for (const x of [-0.36, 0.36]) s.tube(YOKE.clone().add(v(x, 0.08, 0.02)), v(x * 0.45, 1.54, -0.56), 0.014, 0.014, 3, LEATHER, undefined, false)
+}
+
 export function cart(): Shape {
   const s = new Shape()
   s.box(FLOOR.clone().add(v(0, -0.04, 0)), v(0.96, 0.08, 0.72), PLANK)
   // Barandilla en forma de herradura, abierta por detrás.
   const rail = [[0.54, 0.52, 0.42, -1.02], [0.68, 0.53, 0.43, -1.02], [1.16, 0.57, 0.48, -1.02], [1.28, 0.58, 0.49, -1.02]] as const
   wrap(s, rail, [-1.95, 1.95], 10, (r) => (r === 1 ? PRIMARY : r === 0 ? SECONDARY : GILT), (p) => 0.85 + 0.3 * (p.y - 0.56), 0.7)
-  s.tube(v(0, 0.5, -0.7), YOKE, 0.05, 0.04, 5, WOOD)
-  s.tube(YOKE.clone().add(v(-0.64, 0.04, 0)), YOKE.clone().add(v(0.64, 0.04, 0)), 0.045, 0.045, 5, DARK_WOOD)
-  for (const x of [-0.65, 0.65]) s.tube(YOKE.clone().add(v(x * 0.94, 0.04, 0)), YOKE.clone().add(v(x * 1.06, 0.1, 0)), 0.065, 0.05, 5, GILT)
-  s.tube(AXLE.clone().add(v(-0.7, 0, 0)), AXLE.clone().add(v(0.7, 0, 0)), 0.05, 0.05, 5, DARK_WOOD)
-  // Riendas y la aljaba de la caja.
-  for (const x of [-0.36, 0.36]) s.tube(YOKE.clone().add(v(x, 0.08, 0.02)), v(x * 0.45, 1.54, -0.56), 0.014, 0.014, 3, LEATHER, undefined, false)
+  harness(s)
+  // La aljaba de la caja.
   s.tube(v(0.6, 0.7, -0.7), v(0.68, 1.4, -1.06), 0.085, 0.11, 6, LEATHER)
   s.tube(v(0.665, 1.24, -0.98), v(0.68, 1.35, -1.04), 0.12, 0.12, 6, SECONDARY)
   return s

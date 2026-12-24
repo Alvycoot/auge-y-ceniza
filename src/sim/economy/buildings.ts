@@ -14,7 +14,8 @@ export interface Building {
   /** No se repite en toda la partida. */
   readonly id: number
   readonly type: BuildingType
-  readonly player: number
+  /** De quién es. En una misión puede cambiar de manos. */
+  player: number
   /** Casilla de la esquina noroeste. */
   readonly x: number
   readonly y: number

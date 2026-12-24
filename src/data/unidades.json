@@ -153,5 +153,24 @@
     "vista": 9,
     "defensa": { "filo": 0, "flecha": 3, "piedra": 0 },
     "arma": { "tipo": "piedra", "dano": 20, "alcance": 10, "minimo": 2.5, "cadencia": 5, "golpe": 0.5, "vuelo": 8, "area": 1.3, "ventaja": { "edificio": 5.5 } }
+  },
+  "carreta": {
+    "nombre": "Carreta",
+    "plural": "Carretas",
+    "radio": 0.5,
+    "alto": 1.5,
+    "velocidad": 1.1,
+    "giro": 0.5,
+    "fila": 4,
+    "edad": 0,
+    "coste": {},
+    "tiempo": 0,
+    "plazas": 0,
+    "descripcion": "Va cargada hasta arriba y no sabe defenderse: que no se quede sola.",
+    "clase": "civil",
+    "vida": 260,
+    "vista": 7,
+    "defensa": { "filo": 2, "flecha": 3, "piedra": 0 },
+    "arma": { "tipo": "filo", "dano": 0, "alcance": 0.3, "cadencia": 2, "golpe": 0.5, "ventaja": {} }
   }
 }

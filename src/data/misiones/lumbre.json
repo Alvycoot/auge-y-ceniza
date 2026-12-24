@@ -1,0 +1,180 @@
+{
+  "nombre": "La primera lumbre",
+  "lema": "Aprende a levantar un pueblo y a defenderlo.",
+  "resumen": [
+    "Hace un año, la Hueste Gris bajó por el río y quemó todo lo que no pudo llevarse. Del valle de la Espiga solo quedó la ceniza.",
+    "Vuelves con cinco aldeanos, unas pocas provisiones y Marcia, que ha visto más guerras que inviernos. Hay que encender otra vez la lumbre."
+  ],
+  "final": {
+    "dice": "marcia",
+    "texto": "Entre los sacos había una orden: «Quemad el valle antes de la siega». La firma un tal Tizón. Volverá, y no con cuatro exploradores. Pero esta noche, en la Espiga, hay lumbre y hay pan."
+  },
+  "minutos": 12,
+  "mapa": { "semilla": "espiga", "tipo": "llanura", "tamano": "pequeno", "jugadores": 2, "agua": 30, "bosques": 45, "riqueza": 60 },
+  "huella": "557A-39A7",
+  "version": 1,
+  "bandos": [
+    { "civ": "romanos", "reserva": { "comida": 200, "madera": 200, "oro": 0, "piedra": 0 } },
+    { "civ": "vikingos" }
+  ],
+  "sitios": {
+    "bayas": [22, 16],
+    "arboles": [34, 21],
+    "camino": [62, 48],
+    "campamento": [72, 73]
+  },
+  "inicio": [
+    { "pon": "centro", "en": "base0" },
+    { "salen": { "aldeano": 5 }, "en": ["base0", 0, 4] },
+    { "pon": "almacen", "bando": 1, "grupo": "almacen", "en": "campamento" },
+    { "pon": "casa", "bando": 1, "grupo": "casas", "en": ["campamento", -7, -3] },
+    { "pon": "casa", "bando": 1, "grupo": "casas", "en": ["campamento", 7, -2] },
+    { "salen": { "soldado": [3, 4, 6] }, "bando": 1, "grupo": "guardia", "en": ["campamento", 0, -6], "hacia": "camino" },
+    { "dice": "marcia", "texto": "Comandante, hemos llegado. Esto es el valle de la Espiga, o lo que dejó de él la Hueste Gris." },
+    { "dice": "marcia", "texto": "Echa un vistazo: mueve la cámara con {arriba}, {izquierda}, {abajo} y {derecha}, o llevando el ratón a los bordes. Con la rueda te acercas y te alejas." }
+  ],
+  "objetivos": [
+    {
+      "id": "camara",
+      "texto": "Mira a tu alrededor",
+      "ayuda": "Mueve la cámara con {arriba}, {izquierda}, {abajo} y {derecha}, o lleva el ratón a un borde de la pantalla. La rueda acerca y aleja.",
+      "hecho": { "senal": "camara" }
+    },
+    {
+      "id": "bayas",
+      "texto": "Pon a tres aldeanos a recoger bayas",
+      "ayuda": "Arrastra con el botón izquierdo para rodear a tres aldeanos y haz clic derecho en las bayas del norte. Con {base} vuelves a tu centro urbano.",
+      "tras": "camara",
+      "hecho": { "trabajan": { "comida": 3 } },
+      "marca": "bayas"
+    },
+    {
+      "id": "gente",
+      "texto": "Ten ocho aldeanos",
+      "ayuda": "Haz clic en el centro urbano y pulsa en Aldeano, o la tecla {entrenar}. Cada uno cuesta 50 de comida.",
+      "tras": "bayas",
+      "hecho": { "tiene": { "aldeano": 8 } },
+      "marca": "base0"
+    },
+    {
+      "id": "madera",
+      "texto": "Manda a tres aldeanos a por madera",
+      "ayuda": "Elige a los que estén parados y haz clic derecho en un árbol. Con {ocioso} pasas al siguiente aldeano sin trabajo.",
+      "tras": "gente",
+      "hecho": { "trabajan": { "madera": 3 } },
+      "marca": "arboles"
+    },
+    {
+      "id": "casa",
+      "texto": "Construye una casa",
+      "ayuda": "Elige a un aldeano, pulsa en Casa y haz clic donde la quieras. Cada casa da sitio a seis habitantes más.",
+      "tras": "madera",
+      "hecho": { "tiene": { "casa": 1 } }
+    },
+    {
+      "id": "cuartel",
+      "texto": "Levanta un cuartel",
+      "ayuda": "Cuesta 140 de madera. Si varios aldeanos construyen juntos, tardan menos.",
+      "tras": "casa",
+      "hecho": { "tiene": { "cuartel": 1 } }
+    },
+    {
+      "id": "soldados",
+      "texto": "Entrena cinco soldados",
+      "ayuda": "Haz clic en el cuartel y pulsa en Soldado. Si falta sitio, construye otra casa.",
+      "tras": "cuartel",
+      "hecho": { "tiene": { "soldado": 5 } }
+    },
+    {
+      "id": "exploradores",
+      "texto": "Rechaza a los exploradores de la Hueste",
+      "ayuda": "Elige a tus soldados, pulsa {atacar} y haz clic en el camino: avanzarán atacando a quien encuentren. Con {ejercito} eliges a todo el ejército.",
+      "oculto": true,
+      "hecho": { "acabado": "exploradores" }
+    },
+    {
+      "id": "almacen",
+      "texto": "Derriba el almacén de la Hueste",
+      "ayuda": "Lleva ocho o diez soldados al final del camino, al sureste. Primero los guardias y después el almacén.",
+      "oculto": true,
+      "hecho": { "acabado": "almacen" },
+      "marca": "campamento"
+    },
+    {
+      "id": "nadie",
+      "secundario": true,
+      "texto": "Que no caiga ningún aldeano",
+      "falla": { "pierde": { "aldeano": 1 } },
+      "alFinal": true
+    },
+    {
+      "id": "cultivos",
+      "secundario": true,
+      "texto": "Planta dos cultivos",
+      "ayuda": "Las bayas se acaban; los cultivos, no. Elige a un aldeano y pulsa en Cultivo: ponlo junto al centro urbano o a un molino.",
+      "tras": "casa",
+      "hecho": { "tiene": { "cultivo": 2 } }
+    }
+  ],
+  "sucesos": [
+    {
+      "id": "habla-bayas",
+      "cuando": { "hecho": "camara" },
+      "hacer": [{ "dice": "marcia", "texto": "Buena tierra. Lo primero es comer: al norte hay bayas. Pon a tres aldeanos a recogerlas.", "mira": "bayas" }]
+    },
+    {
+      "id": "habla-gente",
+      "cuando": { "hecho": "bayas" },
+      "hacer": [{ "dice": "marcia", "texto": "Con comida viene gente. Haz clic en el centro urbano y pide aldeanos hasta tener ocho." }]
+    },
+    {
+      "id": "habla-madera",
+      "cuando": { "hecho": "gente" },
+      "hacer": [{ "dice": "marcia", "texto": "Ocho pares de manos. Manda a tres a los árboles: aquí todo se levanta con madera.", "mira": "arboles" }]
+    },
+    {
+      "id": "habla-casa",
+      "cuando": { "hecho": "madera" },
+      "hacer": [{ "dice": "marcia", "texto": "Ahora, una casa. Sin un techo donde dormir no vendrá nadie más." }]
+    },
+    {
+      "id": "habla-cuartel",
+      "cuando": { "hecho": "casa" },
+      "hacer": [
+        { "da": { "madera": 60 } },
+        { "dice": "marcia", "texto": "Esto ya parece un pueblo. Nos falta un cuartel: el humo del sureste no me gusta nada." }
+      ]
+    },
+    {
+      "id": "habla-soldados",
+      "cuando": { "hecho": "cuartel" },
+      "hacer": [{ "dice": "marcia", "texto": "Haz clic en el cuartel y entrena cinco soldados. Con Ctrl y un número los guardas en un grupo, y con ese número los vuelves a elegir." }]
+    },
+    {
+      "id": "vienen",
+      "cuando": { "hecho": "soldados" },
+      "hacer": [
+        { "salen": { "soldado": [2, 3, 4] }, "bando": 1, "grupo": "exploradores", "en": "camino", "orden": { "ataca": "base0" } },
+        { "objetivo": "exploradores" },
+        { "descubre": "camino", "radio": 6 },
+        { "dice": "marcia", "texto": "¡Ahí vienen! Exploradores de la Hueste, por el camino del este. Que no vuelvan para contarlo.", "mira": "camino" }
+      ]
+    },
+    {
+      "id": "rechazados",
+      "cuando": { "hecho": "exploradores" },
+      "hacer": [
+        { "descubre": "campamento", "radio": 7 },
+        { "objetivo": "almacen" },
+        { "da": { "comida": 100, "madera": 100 } },
+        { "dice": "marcia", "texto": "Bien hecho. Llevaban un mapa: su campamento está al final del camino, al sureste. En el almacén guardan el trigo que nos robaron.", "mira": "campamento" },
+        { "dice": "marcia", "texto": "Reúne a ocho o diez soldados antes de ir. Con cinco llegarías, pero no volverías." }
+      ]
+    },
+    {
+      "id": "cerca",
+      "cuando": { "hecho": "exploradores", "llega": { "a": "campamento", "radio": 18, "cuantos": 4 } },
+      "hacer": [{ "dice": "marcia", "texto": "Primero los guardias. El almacén no se va a mover de ahí." }]
+    }
+  ]
+}

@@ -21,6 +21,8 @@ export interface Board {
   readonly sight: Sight
   readonly ground: Ground
   order(command: Command): void
+  /** ¿Lleva a esta unidad, o a este edificio en negativo, el guion de una misión? Entonces el rival automático hace como si no fuera suyo. */
+  isLed(id: number): boolean
 }
 
 /** Lo que no cambia de un rival automático. */

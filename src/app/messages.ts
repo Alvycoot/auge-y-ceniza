@@ -6,6 +6,7 @@ import { AGES, BUILDINGS, isWalkable, type Bag } from '../sim/economy/rules.ts'
 import { missing, type Player } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES } from '../sim/map/types.ts'
+import type { Mission } from '../sim/missions/mission.ts'
 import { sideName, type Side } from './sides.ts'
 
 /** Aviso corto en pantalla. */
@@ -54,10 +55,17 @@ export const SITE_TEXT: Record<SiteProblem, string> = {
 }
 
 /** Lo que se dice cuando atacan a alguien de los tuyos. */
-export const ALARM_TEXT = { tropa: 'Atacan a tus tropas', aldeano: 'Atacan a tus aldeanos', edificio: 'Atacan tus edificios' } as const
+export const ALARM_TEXT = { tropa: 'Atacan a tus tropas', aldeano: 'Atacan a tus aldeanos', carreta: 'Atacan a las carretas', edificio: 'Atacan tus edificios' } as const
+
+/** Lo que se dice cuando cambia un objetivo de una misión. De los nuevos ya habla quien los encarga. */
+export function goalText({ goal, state }: Extract<GameEvent, { kind: 'goal' }>, { objetivos }: Mission): Pick<Message, 'text' | 'tone'> | null {
+  const { texto } = objetivos.find(({ id }) => id === goal)!
+  if (state === 'hecho') return { text: `Objetivo cumplido: ${texto}`, tone: 'bien' }
+  return state === 'fallado' ? { text: `Objetivo perdido: ${texto}`, tone: 'mal' } : null
+}
 
 /** Lo que se cuenta a un bando de cada suceso, o `null` si no hace falta decir nada. */
-export function eventText(event: GameEvent, player: number, sides: readonly Side[]): Pick<Message, 'text' | 'tone'> | null {
+export function eventText(event: GameEvent, player: number, sides: readonly Side[], nameOf = (other: number) => sideName(other, sides.length)): Pick<Message, 'text' | 'tone'> | null {
   if (event.kind === 'razed') {
     const name = BUILDINGS[event.type].nombre.toLowerCase()
     if (event.from < 0) return null
@@ -65,7 +73,7 @@ export function eventText(event: GameEvent, player: number, sides: readonly Side
     if (event.from !== player || !(event.done || event.loot)) return null
     return { text: `Has derribado un edificio rival: ${name}${event.loot ? `. Botín: ${amounts(event.loot)}` : ''}`, tone: 'bien' }
   }
-  if (event.kind === 'fallen') return event.player === player ? null : { text: `${sideName(event.player, sides.length)} (${CIVS[sides[event.player]!.civ].nombre.toLowerCase()}) se queda sin centro urbano y deja la partida`, tone: 'bien' }
+  if (event.kind === 'fallen') return event.player === player ? null : { text: `${nameOf(event.player)} (${CIVS[sides[event.player]!.civ].nombre.toLowerCase()}) se queda sin centro urbano y deja la partida`, tone: 'bien' }
   if (!('player' in event) || event.player !== player) return null
   // Los cultivos se plantan de diez en diez: contarlos todos taparía lo demás.
   if (event.kind === 'built') return isWalkable(event.building) ? null : { text: `${BUILDINGS[event.building].nombre}: obra terminada`, tone: 'bien' }

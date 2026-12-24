@@ -2,13 +2,15 @@ import type { Difficulty } from './ai/levels.ts'
 import { Rival } from './ai/rival.ts'
 import type { CivId } from './civs.ts'
 import { Combat, type Order } from './combat/combat.ts'
-import { centerOf } from './economy/buildings.ts'
+import { centerOf, type Building } from './economy/buildings.ts'
 import { Economy, type EconomyCommand, type SavedEconomy } from './economy/economy.ts'
 import { BUILDINGS, type BuildingType } from './economy/rules.ts'
 import type { GameEvent } from './events.ts'
 import { arrange, type Member } from './formation.ts'
 import { Ground } from './ground.ts'
 import { Suelo, type GameMap } from './map/types.ts'
+import type { MissionRules } from './missions/mission.ts'
+import { Script } from './missions/script.ts'
 import { Movement, SLIM } from './movement.ts'
 import { Routes, type SavedRoutes } from './paths/routes.ts'
 import type { PathSource } from './paths/service.ts'
@@ -27,6 +29,8 @@ export type Command =
   /** Atacar a una unidad, o a un edificio si el número es negativo. */
   | { kind: 'attack'; player: number; units: number[]; foe: number }
   | { kind: 'stop'; player: number; units: number[] }
+  /** Quien juega ha hecho en la pantalla algo que esperaba la misión. */
+  | { kind: 'signal'; player: number; what: string }
   | EconomyCommand
 
 /** Ancho máximo con el que un grupo rodea un obstáculo, en casillas. */
@@ -45,6 +49,8 @@ export interface Rules {
   rivals?: Readonly<Record<number, Difficulty>>
   /** Civilización de cada bando. Quien no tenga juega sin ventajas ni unidad propia. */
   civs?: readonly (CivId | null)[]
+  /** Misión de la campaña: su guion coloca lo que hay al empezar y decide quién gana. */
+  mission?: MissionRules | null
 }
 
 /** Todo lo que hace falta para seguir una partida en otro momento, además del mapa y las reglas con las que empezó. */
@@ -60,6 +66,8 @@ export interface SavedSimulation {
   sight: ReturnType<Sight['save']>
   combat: ReturnType<Combat['save']>
   rivals: ReturnType<Rival['save']>[]
+  /** El de la misión, si es una. */
+  script?: ReturnType<Script['save']>
 }
 
 /**
@@ -75,9 +83,11 @@ export class Simulation {
   readonly combat: Combat
   /** Lo ocurrido en el último paso. */
   events: GameEvent[] = []
-  /** El único bando que queda, o -1 mientras se siga jugando. */
+  /** El bando que ha ganado, o -1 mientras se siga jugando. */
   winner = -1
   tick = 0
+  /** El guion, si se juega una misión. */
+  readonly script: Script | null
   private readonly ground: Ground
   private readonly routes: Routes
   private readonly movement: Movement
@@ -86,7 +96,7 @@ export class Simulation {
   private groups = 0
 
   /** `paths` recibe la rejilla ya preparada, porque quizá tenga que mandarla a otro hilo. */
-  constructor(map: GameMap, paths: (grid: WalkGrid) => PathSource, { fog = false, rivals = {}, civs = [] }: Rules = {}) {
+  constructor(map: GameMap, paths: (grid: WalkGrid) => PathSource, { fog = false, rivals = {}, civs = [], mission = null }: Rules = {}) {
     this.map = map
     this.ground = new Ground(map, paths)
     this.grid = this.ground.grid
@@ -111,12 +121,20 @@ export class Simulation {
       onRazed: (building, from) => this.economy.raze(building, from),
       report,
     })
-    const board = { map, units, economy: this.economy, sight: this.sight, ground, order: (command: Command) => this.order(command) }
+    const board = { map, units, economy: this.economy, sight: this.sight, ground, order: (command: Command) => this.order(command), isLed: (id: number) => this.script?.leads(id) ?? false }
     this.rivals = Object.entries(rivals).map(([player, difficulty]) => new Rival(board, Number(player), difficulty))
+    this.script = mission && new Script({
+      ...board,
+      spawn: (player, types, x, y, face) => this.spawn(player, types, x, y, face),
+      found: (type, player, x, y) => this.economy.found(type, player, x, y).id,
+      hand: (ids, given, player) => this.hand(ids, given, player),
+      report,
+    }, mission)
   }
 
   /** Todos miran a su alrededor, y conocen ya la zona de su base. Hay que llamarlo cuando está todo colocado. */
   begin(): void {
+    this.script?.begin()
     for (const { jugador, x, y } of this.map.bases) this.sight.scout(jugador, x, y, HOMELAND)
     for (const player of this.economy.players.keys()) this.sight.look(player)
   }
@@ -143,6 +161,22 @@ export class Simulation {
   remove(id: number): void {
     this.retire(id)
     this.combat.forget(new Set([id]))
+  }
+
+  /** Unas unidades y unos edificios cambian de bando: dejan lo que estuvieran haciendo, y nadie sigue atacándolos. */
+  private hand(ids: readonly number[], buildings: readonly Building[], player: number): void {
+    const { player: owner } = this.units.data.Unit
+    for (const id of ids) {
+      this.economy.forget(id)
+      this.movement.halt(id)
+      this.combat.assign(id, Stance.Guard)
+      owner[id] = player
+    }
+    for (const building of buildings) {
+      this.economy.hand(building, player)
+      this.sight.known[player]!.delete(building.id)
+    }
+    this.combat.forget(new Set([...ids, ...buildings.map(({ id }) => -id)]))
   }
 
   private retire(id: number): void {
@@ -192,6 +226,8 @@ export class Simulation {
     this.movement.step(this.tick)
     this.sight.step(this.tick)
     this.judge()
+    this.script?.step(this.tick, this.events)
+    if (this.winner < 0 && this.script?.outcome) this.crown(this.script.outcome.won ? 0 : 1)
     if (this.winner < 0) for (const rival of this.rivals) rival.step(this.tick, this.events)
   }
 
@@ -202,11 +238,11 @@ export class Simulation {
 
   save(): SavedSimulation {
     const { tick, winner, groups, commands, units, economy, routes, sight, combat, rivals } = this
-    return { tick, winner, groups, commands: structuredClone(commands), units: units.save(), economy: economy.save(), routes: routes.save(), sight: sight.save(), combat: combat.save(), rivals: rivals.map((rival) => rival.save()) }
+    return { tick, winner, groups, commands: structuredClone(commands), units: units.save(), economy: economy.save(), routes: routes.save(), sight: sight.save(), combat: combat.save(), rivals: rivals.map((rival) => rival.save()), ...(this.script && { script: this.script.save() }) }
   }
 
   /** Continúa una partida guardada. Solo vale recién creada, con el mismo mapa y las mismas reglas que aquella. */
-  load({ tick, winner, groups, commands, units, economy, routes, sight, combat, rivals }: SavedSimulation): void {
+  load({ tick, winner, groups, commands, units, economy, routes, sight, combat, rivals, script }: SavedSimulation): void {
     this.tick = tick
     this.winner = winner
     this.groups = groups
@@ -218,9 +254,13 @@ export class Simulation {
     this.sight.load(sight)
     this.combat.load(combat, tick)
     for (const [k, rival] of this.rivals.entries()) rival.load(rivals[k]!)
+    if (script) this.script?.load(script, tick)
   }
 
   private obey(command: Command): void {
+    if (command.kind === 'signal') return this.script?.signal(command.what)
+    const { script } = this
+    if (script && 'units' in command && command.kind !== 'stop') command = { ...command, units: command.units.filter((id) => !script.holdsBack(id)) }
     if ('units' in command) for (const id of this.units.owned(command.units, command.player)) this.combat.assign(id, command.kind === 'stop' ? Stance.Guard : Stance.Walk)
     if (command.kind !== 'stop' && command.kind !== 'move' && command.kind !== 'assault' && command.kind !== 'attack') return this.economy.obey(command)
     const ids = this.units.owned(command.units, command.player)
@@ -230,8 +270,10 @@ export class Simulation {
     else this.move(ids, command.x, command.y, command.kind === 'assault')
   }
 
-  /** Van juntos hacia el rival; ya cerca, cada uno busca su sitio. */
-  private attack(player: number, ids: number[], foe: number): void {
+  /** Van juntos hacia el rival; ya cerca, cada uno busca su sitio. Quien no lleva con qué pegar se queda donde está. */
+  private attack(player: number, ordered: number[], foe: number): void {
+    const ids = ordered.filter((id) => UNIT_STATS[this.units.data.Unit.type[id]!]!.arma.dano > 0)
+    if (ids.length === 0) return
     const { Unit, Position } = this.units.data
     const building = foe < 0 ? this.economy.buildings.get(-foe) : undefined
     if (foe < 0 ? building?.player === player || !building : !this.units.has(foe) || Unit.player[foe] === player || !this.sight.seesAt(player, Position.x[foe]!, Position.y[foe]!)) return
@@ -240,7 +282,7 @@ export class Simulation {
     for (const id of ids) this.combat.assign(id, Stance.Strike, foe)
   }
 
-  /** Quien se queda sin centros urbanos sale de la partida con todo lo que tenga. */
+  /** Quien se queda sin centros urbanos sale de la partida con todo lo que tenga. En una misión, quién gana lo dice el guion. */
   private judge(): void {
     if (this.winner >= 0) return
     const { players, buildings } = this.economy
@@ -253,11 +295,14 @@ export class Simulation {
       this.events.push({ kind: 'fallen', player })
       this.clear(player)
     }
-    if (!changed) return
+    if (!changed || this.script) return
     const left = players.flatMap(({ seated, fallen }, player) => (seated && !fallen ? [player] : []))
-    if (left.length !== 1) return
-    this.winner = left[0]!
-    this.events.push({ kind: 'won', player: this.winner })
+    if (left.length === 1) this.crown(left[0]!)
+  }
+
+  private crown(player: number): void {
+    this.winner = player
+    this.events.push({ kind: 'won', player })
   }
 
   /** Retira todo lo que le queda a un bando. */

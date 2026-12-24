@@ -79,6 +79,7 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
       veil.draw(pen, match.veil, side)
       drawBuildings(pen, match, tile)
       drawUnits(pen, match, tile)
+      drawBeacons(pen, match, tile, now / 1000)
       drawView(pen, engine.outline, tile)
       drawAlarms(pen, match, tile)
     }
@@ -147,6 +148,26 @@ function drawUnits(pen: CanvasRenderingContext2D, match: Match, tile: number): v
   dots(all, 'rgb(20 16 12 / 0.75)', size + 1.5 * devicePixelRatio)
   match.sides.forEach(({ primary }, player) => dots(all.filter((id) => Unit.player[id] === player), primary, size))
   dots(match.selected, '#fff3d6', size)
+}
+
+/** Un rombo en cada objetivo de la misión, con un aro que se abre para que se encuentre de un vistazo. */
+function drawBeacons(pen: CanvasRenderingContext2D, match: Match, tile: number, seconds: number): void {
+  for (const { x, z, main } of match.beacons) {
+    const [left, top, size, turn] = [x * tile, z * tile, (main ? 5 : 4) * devicePixelRatio, (seconds * 0.6) % 1]
+    const color = main ? '255 190 84' : '236 229 216'
+    pen.beginPath()
+    pen.arc(left, top, size * (1 + turn * 1.6), 0, Math.PI * 2)
+    pen.strokeStyle = `rgb(${color} / ${1 - turn})`
+    pen.lineWidth = 1.5 * devicePixelRatio
+    pen.stroke()
+    pen.beginPath()
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) pen.lineTo(left + dx * size, top + dy * size)
+    pen.closePath()
+    pen.fillStyle = `rgb(${color})`
+    pen.strokeStyle = 'rgb(20 16 12 / 0.85)'
+    pen.fill()
+    pen.stroke()
+  }
 }
 
 /** Aros que se cierran sobre cada sitio donde acaban de atacar. */

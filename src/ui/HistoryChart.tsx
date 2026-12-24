@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { RECORD, type Match } from '../app/match.ts'
-import { sideName } from '../app/sides.ts'
 import { Options } from './fields.tsx'
 import { clockText } from './texts.ts'
 
@@ -35,11 +34,10 @@ export function HistoryChart({ match }: { match: Match }) {
     return () => watch.disconnect()
   }, [])
 
-  const { report, sides, seconds } = match
+  const { report, sides, seconds, nameOf } = match
   const samples = match.history[measure]
   const last = samples.length - 1
   const players = report.map(({ player }) => player)
-  const nameOf = (player: number) => sideName(player, sides.length)
   const colorOf = (player: number) => ({ '--principal': sides[player]!.primary }) as CSSProperties
   const timeOf = (k: number) => Math.min(k * RECORD, seconds)
 

@@ -4,6 +4,7 @@ import type { Card } from '../app/saves.ts'
 import { CIVS } from '../sim/civs.ts'
 import { AGES } from '../sim/economy/rules.ts'
 import type { MapSettings } from '../sim/map/types.ts'
+import { MISSION_IDS, MISSIONS } from '../sim/missions/mission.ts'
 
 /** «4:07», o «1:04:07» si pasa de una hora. */
 export function clockText(seconds: number): string {
@@ -38,8 +39,12 @@ export const percentText = (text: string): string => text.replaceAll(' %', '\u00
 /** «Llanura «ceniza»». */
 export const mapText = ({ tipo, semilla }: MapSettings): string => `${mapas.tipos[tipo].nombre} «${semilla}»`
 
-/** Con quién y contra cuántos se juega. */
-export function sidesText({ sides, difficulty }: Pick<Card, 'sides' | 'difficulty'>): string {
+/** Cómo se llama una partida: la misión que es o, si es rápida, el mapa en el que se juega. */
+export const titleText = ({ settings, mission }: Pick<Card, 'settings' | 'mission'>): string => (mission && MISSIONS[mission.id]?.nombre) ?? mapText(settings)
+
+/** Qué partida es: con quién y contra cuántos se juega, o qué misión de la campaña. */
+export function sidesText({ sides, difficulty, mission }: Pick<Card, 'sides' | 'difficulty' | 'mission'>): string {
+  if (mission) return `Campaña, misión ${MISSION_IDS.indexOf(mission.id) + 1} de ${MISSION_IDS.length}, dificultad ${dificultades[difficulty].nombre.toLowerCase()}`
   const rivals = sides.length - 1
   return `${CIVS[sides[0]!.civ].nombre} contra ${rivals === 1 ? 'un rival' : `${rivals} rivales`}, dificultad ${dificultades[difficulty].nombre.toLowerCase()}`
 }

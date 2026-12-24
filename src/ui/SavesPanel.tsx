@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { canOpen, type Card, type Saves } from '../app/saves.ts'
 import { Sign } from './icons.tsx'
-import { mapText, progressText, sidesText, whenText } from './texts.ts'
+import { progressText, sidesText, titleText, whenText } from './texts.ts'
 import { useSure } from './use-sure.ts'
 
 /** Las partidas guardadas, o `null` mientras se leen. */
@@ -42,13 +42,13 @@ export function SavesPanel({ saves, error, onOpen }: Props) {
 function SavedMatch({ card, onOpen, onRemove }: { card: Card; onOpen(): void; onRemove(): void }) {
   const [asking, ask] = useSure()
   const open = canOpen(card)
-  const name = `${mapText(card.settings)}, ${progressText(card)}`
+  const name = `${titleText(card)}, ${progressText(card)}`
   return (
     <li>
       <button type="button" className="abrir" disabled={!open} aria-label={`Abrir ${name}`} onClick={onOpen}>
         <Photo blob={card.photo} />
         <span>
-          <strong>{mapText(card.settings)}</strong>
+          <strong>{titleText(card)}</strong>
           <span>{progressText(card)}</span>
           <small>{open ? sidesText(card) : `Se guardó con la versión ${card.version} del juego y ya no se puede abrir`}</small>
           <small>

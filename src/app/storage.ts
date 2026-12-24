@@ -2,6 +2,7 @@ import { normalizeQuality, type Quality } from '../render/quality.ts'
 import { DIFFICULTIES, type Difficulty } from '../sim/ai/levels.ts'
 import { normalizeSettings } from '../sim/map/settings.ts'
 import type { MapSettings } from '../sim/map/types.ts'
+import { normalizeProgress, type Progress } from './campaign.ts'
 import { normalizeKeys, type KeyMap } from './keys.ts'
 import { normalizeSound, type Sound } from './music.ts'
 import { normalizeChoices, type Choice } from './sides.ts'
@@ -12,6 +13,7 @@ const DIFFICULTY_KEY = 'auge-y-ceniza/dificultad'
 const SIDES_KEY = 'auge-y-ceniza/bandos'
 const SOUND_KEY = 'auge-y-ceniza/sonido'
 const MAP_KEY = 'auge-y-ceniza/mapa'
+const CAMPAIGN_KEY = 'auge-y-ceniza/campana'
 
 /** Los ajustes se guardan en el navegador. Si está bloqueado, se juega igual con los de fábrica. */
 function load<T>(key: string, normalize: (raw: unknown) => T): T {
@@ -43,3 +45,6 @@ export const loadMap = (): MapSettings => load(MAP_KEY, (raw) => normalizeSettin
 export const saveMap = (settings: MapSettings) => save(MAP_KEY, settings)
 export const loadSound = (): Sound => load(SOUND_KEY, normalizeSound)
 export const saveSound = (sound: Sound) => save(SOUND_KEY, sound)
+/** Las misiones ganadas. */
+export const loadProgress = (): Progress => load(CAMPAIGN_KEY, normalizeProgress)
+export const saveProgress = (progress: Progress) => save(CAMPAIGN_KEY, progress)

@@ -39,6 +39,7 @@ const MIX: Record<UnitType, { base: number; against: Partial<Record<TargetClass,
   jinete: { base: 0.55, against: { arqueria: 1.6, asedio: 2 } },
   carro: { base: 0.6, against: { caballeria: 0.8, asedio: 1 } },
   catapulta: { base: 0.45, against: {} },
+  carreta: { base: 0, against: {} },
 }
 
 /** A por qué va un ataque. */
@@ -91,8 +92,10 @@ export class Warband {
     return structuredClone({ force, late, phase, waves, since, next, victim, goal, alarm, reply, shunned, searched, seen, muster, led, scout, stop, rested })
   }
 
-  load(saved: ReturnType<Warband['save']>): void {
+  /** Puede haber tipos de tropa que no existían cuando se guardó. */
+  load({ seen, ...saved }: ReturnType<Warband['save']>): void {
     Object.assign(this, structuredClone(saved))
+    for (const [type, worth] of seen.entries()) this.seen[type] = worth
   }
 
   /** Lo que calcula que tiene el rival. */
@@ -143,7 +146,7 @@ export class Warband {
       return base + UNIT_STATS.reduce((sum, { clase }, n) => sum + ((against[clase] ?? 0) * this.seen[n]!) / enemy, 0)
     })
     const have = UNIT_TYPES.map(() => 0)
-    for (const id of units.all) if (owner[id] === player) have[type[id]!]! += WORTH[type[id]!]!
+    for (const id of units.all) if (owner[id] === player && !this.board.isLed(id)) have[type[id]!]! += WORTH[type[id]!]!
     for (const { player: mine, queue } of economy.buildings.all) if (mine === player) for (const item of queue) if (WORTH[item]) have[item]! += WORTH[item]!
     // Sin nada que derribar a la vista bastan unas pocas catapultas.
     const siege = UNIT_TYPES.indexOf('catapulta')

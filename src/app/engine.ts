@@ -1,7 +1,9 @@
 import type { Difficulty } from '../sim/ai/levels.ts'
 import type { GameMap } from '../sim/map/types.ts'
+import type { MissionId } from '../sim/missions/mission.ts'
 import { loadAssets } from '../render/assets.ts'
 import { View } from '../render/view.ts'
+import { featOf, type Feat, type Plan } from './campaign.ts'
 import { Commander } from './commander.ts'
 import { CameraControls } from './controls.ts'
 import { Disk } from './disk.ts'
@@ -21,13 +23,16 @@ const PULSE = 150
 
 /** Distancia de la cámara al pueblo de muestra, y lo que queda la mira al sur del centro urbano. */
 const TOWN_VIEW = { distance: 34, south: 3 }
+/** Lo mismo antes de una misión: algo más lejos, para que se vea el terreno. */
+const CAMP_VIEW = { distance: 46, south: 4 }
 
 /**
  * `menu`: el fondo del menú principal, con la cámara volando entre los pueblos. `mapa`: vista
  * general mientras se ajusta el mapa. `bandos`: el pueblo de muestra de un bando mientras se
- * eligen civilizaciones y colores. `jugar`: cámara de juego y tropas.
+ * eligen civilizaciones y colores. `campana`: el campamento con el que empieza una misión.
+ * `jugar`: cámara de juego y tropas.
  */
-export type Mode = 'menu' | 'mapa' | 'bandos' | 'jugar'
+export type Mode = 'menu' | 'mapa' | 'bandos' | 'campana' | 'jugar'
 
 /** Une el dibujo, la partida, los controles y el bucle de fotogramas. La interfaz solo habla con esto. */
 export class Engine {
@@ -40,8 +45,12 @@ export class Engine {
   private readonly photographer: Photographer
   /** La partida en curso; antes de empezar no hay ninguna. */
   match: Match | null = null
-  /** Lo bien que jugarán los rivales en la siguiente partida. */
+  /** Lo bien que jugarán los rivales en la siguiente partida rápida. */
   difficulty: Difficulty = 'normal'
+  /** La misión que se prepara o se juega; en la partida rápida, ninguna. */
+  private plan: Plan | null = null
+  /** Se ha ganado una misión. */
+  onVictory: (id: MissionId, feat: Feat) => void = () => {}
   /** Lo elegido para cada bando y cómo queda en el mapa que se está viendo. */
   private choices: readonly Choice[] = []
   private sides: readonly Side[] = []
@@ -66,6 +75,7 @@ export class Engine {
   private constructor(canvas: HTMLCanvasElement, view: View) {
     this.view = view
     this.camera = new CameraControls(canvas, view)
+    this.camera.onRoam = () => this.match?.signal('camara')
     this.commander = new Commander(canvas, view)
     this.commander.onPause = () => this.setPaused(!this.match?.paused)
     this.photographer = new Photographer(canvas)
@@ -155,16 +165,18 @@ export class Engine {
     for (const listener of this.matchListeners) listener()
   }
 
-  /** Pone una pantalla con su mapa. Si es la que ya había, no hace nada. */
-  show(mode: Mode, map: GameMap): void {
+  /** Pone una pantalla con su mapa y, en la campaña, su misión. Si es la que ya había, no hace nada. */
+  show(mode: Mode, map: GameMap, plan: Plan | null = null): void {
     const fresh = map !== this.view.landscape?.map
-    if (!fresh && mode === this.mode) return
+    const same = JSON.stringify(plan) === JSON.stringify(this.plan)
+    if (!fresh && same && mode === this.mode) return
     this.clearStage()
+    this.plan = plan
     this.setMode(mode)
     this.dress(map)
     if (fresh) this.view.setMap(map)
     if (mode === 'jugar') {
-      this.beginMatch(map, { sides: this.sides, difficulty: this.difficulty })
+      this.beginMatch(map, { sides: this.sides, difficulty: this.difficulty, mission: plan?.mission })
       return this.goToBase(fresh)
     }
     if (mode !== 'mapa') this.openShowcase()
@@ -175,8 +187,10 @@ export class Engine {
   /** Sigue una partida guardada, con su mapa ya generado. Si no se puede, falla y todo queda como estaba. */
   resume(map: GameMap, card: Card, { match: saved, camera }: SavedGame): void {
     if (map.report.fingerprint !== card.fingerprint) throw new Error('El mapa ya no sale igual que cuando se guardó')
-    const match = this.createMatch(map, { sides: card.sides, difficulty: card.difficulty, saved })
+    const mission = card.mission && { id: card.mission.id, difficulty: card.difficulty }
+    const match = this.createMatch(map, { sides: card.sides, difficulty: card.difficulty, mission, saved })
     this.clearStage()
+    this.plan = null
     this.setMode('jugar')
     this.view.dress(card.sides)
     if (map !== this.view.landscape?.map) this.view.setMap(map)
@@ -188,11 +202,11 @@ export class Engine {
     this.view.setQuality(quality)
   }
 
-  /** Civilización y colores de la siguiente partida. Se ven al momento. */
+  /** Civilización y colores de la siguiente partida rápida. Se ven al momento. */
   setChoices(choices: readonly Choice[]): void {
     this.choices = choices
     const map = this.view.landscape?.map
-    if (!map || this.mode === 'jugar' || this.mode === 'menu') return
+    if (!map || (this.mode !== 'mapa' && this.mode !== 'bandos')) return
     const before = this.sides
     this.dress(map)
     if (!this.showcase) return
@@ -202,7 +216,7 @@ export class Engine {
   }
 
   private dress(map: GameMap): void {
-    this.sides = this.mode === 'menu' ? SCENE_SIDES : resolveSides(this.choices, map.bases.length, map.settings.semilla)
+    this.sides = this.mode === 'menu' ? SCENE_SIDES : (this.plan?.sides ?? resolveSides(this.choices, map.bases.length, map.settings.semilla))
     this.view.dress(this.sides)
   }
 
@@ -214,7 +228,7 @@ export class Engine {
 
   private openShowcase(): void {
     const map = this.view.landscape?.map
-    if (map) this.view.stage = this.showcase = new Showcase(map, this.sides)
+    if (map) this.view.stage = this.showcase = new Showcase(map, this.sides, this.plan?.mission)
   }
 
   setKeys(keys: KeyMap): void {
@@ -250,6 +264,10 @@ export class Engine {
     match.onScreen = this.isOnScreen
     match.selection.onChange(this.announce)
     match.onMessages = this.announce
+    match.onFinish = () => {
+      const { script } = match.simulation
+      if (script && match.outcome === 'gana') this.onVictory(script.rules.id, featOf(script, match.seconds))
+    }
     this.match = this.commander.match = this.view.stage = match
     this.keeper.follow(match, card)
     this.music.play(match.sides[PLAYER]!.civ, true)
@@ -292,10 +310,10 @@ export class Engine {
   restart(): void {
     const { match } = this
     if (!match) return
-    const { sides, difficulty, simulation } = match
+    const { sides, difficulty, mission, simulation } = match
     this.endMatch()
     this.setMode('jugar')
-    this.beginMatch(simulation.map, { sides, difficulty })
+    this.beginMatch(simulation.map, { sides, difficulty, mission })
     this.goToBase(false)
   }
 
@@ -311,19 +329,20 @@ export class Engine {
     this.frame(false)
   }
 
-  /** Antes de la partida, encuadra el mapa entero o el pueblo del bando que se está cambiando. */
+  /** Antes de la partida, encuadra el mapa entero, el pueblo del bando que se está cambiando o el campamento de la misión. */
   private frame(instant: boolean): void {
     const { rig, camera } = this.view
     const { left, right } = this.panels
     if (this.mode === 'mapa') rig?.overview(camera.aspect, left, right, instant)
-    if (this.mode !== 'bandos' || !this.showcase) return
-    const town = townOf(this.showcase, this.focus) ?? townOf(this.showcase, PLAYER)
-    if (town) rig?.lookBetween(town.x, town.y + TOWN_VIEW.south, TOWN_VIEW.distance, camera.aspect, left, right, instant)
+    if ((this.mode !== 'bandos' && this.mode !== 'campana') || !this.showcase) return
+    const { distance, south } = this.plan ? CAMP_VIEW : TOWN_VIEW
+    const town = townOf(this.showcase, this.plan ? PLAYER : this.focus) ?? townOf(this.showcase, PLAYER)
+    if (town) rig?.lookBetween(town.x, town.y + south, distance, camera.aspect, left, right, instant)
   }
 
   private goToBase(instant: boolean): void {
-    const base = this.match?.base
-    if (base) this.view.rig?.lookAt(base.x + 0.5, base.y + 4, 40, instant)
+    const home = this.match?.home
+    if (home) this.view.rig?.lookAt(home.x, home.y + 3.5, 40, instant)
   }
 
   /** Lleva la cámara a un punto del mapa. */

@@ -1,6 +1,5 @@
 import dificultades from '../data/dificultades.json'
 import type { Match } from '../app/match.ts'
-import { sideName } from '../app/sides.ts'
 import { CIVS } from '../sim/civs.ts'
 import type { Tally } from '../sim/economy/treasury.ts'
 import { Blazon } from './Blazon.tsx'
@@ -30,7 +29,7 @@ interface Props {
 
 /** Cómo ha acabado la partida, con las cuentas de cada bando. */
 export function ResultPanel({ match, onRestart, onPrepare, onMenu, onLook }: Props) {
-  const { outcome, seconds, report, sides, difficulty } = match
+  const { outcome, seconds, difficulty } = match
   if (!outcome) return null
   const won = outcome === 'gana'
   return (
@@ -44,33 +43,7 @@ export function ResultPanel({ match, onRestart, onPrepare, onMenu, onLook }: Pro
             {difficulty && `, dificultad ${dificultades[difficulty].nombre.toLowerCase()}`}
           </p>
         </header>
-        <table>
-          <thead>
-            <tr>
-              <td />
-              {COLUMNS.map(([key, name]) => (
-                <th key={key} scope="col">
-                  {name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {report.map(({ player, tally }) => (
-              <tr key={player}>
-                <th scope="row">
-                  <Blazon side={sides[player]!} />
-                  {sideName(player, sides.length)} <small>{CIVS[sides[player]!.civ].nombre}</small>
-                </th>
-                {COLUMNS.map(([key, , best]) => (
-                  <td key={key} data-mejor={tally[key] === Math[best](...report.map((other) => other.tally[key])) || undefined}>
-                    {number.format(tally[key])}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Accounts match={match} />
         {/* De una partida muy corta no hay nada que contar. */}
         {match.history.army.length > 3 && <HistoryChart match={match} />}
         <div className="ordenes">
@@ -89,5 +62,39 @@ export function ResultPanel({ match, onRestart, onPrepare, onMenu, onLook }: Pro
         </div>
       </section>
     </div>
+  )
+}
+
+/** Las cuentas de cada bando, una al lado de otra. */
+export function Accounts({ match }: { match: Match }) {
+  const { report, sides } = match
+  return (
+    <table>
+      <thead>
+        <tr>
+          <td />
+          {COLUMNS.map(([key, name]) => (
+            <th key={key} scope="col">
+              {name}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {report.map(({ player, tally }) => (
+          <tr key={player}>
+            <th scope="row">
+              <Blazon side={sides[player]!} />
+              {match.nameOf(player)} <small>{CIVS[sides[player]!.civ].nombre}</small>
+            </th>
+            {COLUMNS.map(([key, , best]) => (
+              <td key={key} data-mejor={tally[key] === Math[best](...report.map((other) => other.tally[key])) || undefined}>
+                {number.format(tally[key])}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

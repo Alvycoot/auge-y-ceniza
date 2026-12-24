@@ -77,6 +77,8 @@ export interface Stage {
   watching: boolean
   /** Destinos de la última orden; `age` va de 0 a 1. Los pequeños son el sitio de cada unidad, y con `foe` se va a atacar. */
   goals: readonly { x: number; z: number; radius: number; age: number; small?: boolean; foe?: boolean }[]
+  /** Los sitios de los objetivos de una misión: los que hacen falta para ganar y los que no. */
+  beacons: readonly { x: number; z: number; radius: number; main: boolean }[]
   /** `version` cambia cuando aparece, desaparece o se termina algún edificio. */
   buildings: { readonly version: number; readonly all: Iterable<BuildingLook> }
   /** Veces que va el tiempo más rápido de lo normal; en pausa, 0. */
@@ -97,6 +99,11 @@ const WATCHED: Tone = [1, 0.14, 0.08, 1]
 const GOAL: Tone = [1, 0.5, 0.12, 0.95]
 const POST: Tone = [1, 0.72, 0.4, 0.6]
 const HOVER: Tone = [1, 0.95, 0.8, 0.75]
+/** Objetivos de una misión: los principales, de latón, y los demás, de hueso. */
+const MAIN: Tone = [1, 0.62, 0.16, 1]
+const EXTRA: Tone = [0.8, 0.76, 0.68, 0.9]
+/** Veces por segundo que late la señal de un objetivo. */
+const BEAT = 0.55
 /** Lo que se va a atacar. */
 const FOE: Tone = [1, 0.1, 0.05, 0.95]
 const FREE: Tone = [0.32, 0.85, 0.2, 0.42]
@@ -465,6 +472,12 @@ export class View {
       for (const { x, z, radius: size, age, small, foe } of stage.goals) {
         if (small) marks.dot(x, z, size, age, POST)
         else marks.goal(x, z, size, age, foe ? FOE : GOAL)
+      }
+      for (const { x, z, radius: size, main } of stage.beacons) {
+        const [r, g, b, strong] = main ? MAIN : EXTRA
+        const beat = (this.seconds * BEAT) % 1
+        marks.ring(x, z, size, [r, g, b, strong], true)
+        marks.ring(x, z, size * (1 + 0.45 * beat), [r, g, b, strong * (1 - beat)], true)
       }
       if (stage.hover) {
         const { x, z, radius: size, side, foe } = stage.hover

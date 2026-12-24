@@ -45,7 +45,8 @@ describe('civilizaciones', () => {
 
   it('cada una tiene una unidad propia, y las demás tropas son de todos', () => {
     expect(new Set(Object.values(UNIQUE)).size).toBe(CIV_IDS.length)
-    const common = UNIT_TYPES.filter((_, k) => !UNIT_STATS[k]!.civilizacion)
+    // Las carretas no las entrena nadie: solo salen en la campaña.
+    const common = UNIT_TYPES.filter((type, k) => type !== 'carreta' && !UNIT_STATS[k]!.civilizacion)
     for (const civ of CIV_IDS) {
       const all = Object.values(traitsOf(civ).trains).flat().map((k) => UNIT_TYPES[k]!)
       expect(all.toSorted(), civ).toEqual([...common, UNIQUE[civ]].toSorted())

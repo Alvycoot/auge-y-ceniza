@@ -34,6 +34,7 @@ const STRIKES: Record<UnitType, { clips: readonly string[]; part: string; ready:
   carro: { clips: ['tirar'], part: 'flecha', ready: false },
   arquero: { clips: ['tirar'], part: 'flecha', ready: false },
   catapulta: { clips: ['disparar'], part: 'bala', ready: true },
+  carreta: { clips: ['quieto'], part: '', ready: false },
 }
 const FALLS = ['caer', 'desplomarse']
 /** Esqueletos de quien va a pie: los demás se inclinan con el terreno. */
@@ -163,7 +164,7 @@ export class UnitView {
   dress(liveries: readonly Livery[]): void {
     this.civs = liveries.map(({ civ }) => civ)
     this.cast = this.civs.map(() => [])
-    for (const [player, civ] of this.civs.entries()) for (const type of new Set([VILLAGER, ...Object.values(traitsOf(civ).trains).flat()])) this.kindOf(player, type)
+    for (const [player, { civ, gifts = [] }] of liveries.entries()) for (const type of new Set([VILLAGER, ...Object.values(traitsOf(civ).trains).flat(), ...gifts.map((gift) => UNIT_TYPES.indexOf(gift))])) this.kindOf(player, type)
   }
 
   private kindOf(player: number, type: number): Kind {

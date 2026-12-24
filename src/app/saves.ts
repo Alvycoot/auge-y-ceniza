@@ -1,6 +1,7 @@
 import { version } from '../../package.json'
 import type { Difficulty } from '../sim/ai/levels.ts'
 import type { MapSettings } from '../sim/map/types.ts'
+import { MISSIONS, type MissionId } from '../sim/missions/mission.ts'
 import type { Match, SavedMatch } from './match.ts'
 import type { Side } from './sides.ts'
 
@@ -29,6 +30,8 @@ export interface Card {
   fingerprint: string
   sides: readonly Side[]
   difficulty: Difficulty
+  /** La misión que es, si es una, y la versión de su guion. */
+  mission?: { id: MissionId; version: number }
   /** Segundos de partida y edad en la que estaba quien juega. */
   seconds: number
   age: number
@@ -54,8 +57,8 @@ export interface Shelf {
   remove(ids: readonly string[]): Promise<void>
 }
 
-/** ¿Se guardó con una versión del juego que sigue valiendo? */
-export const canOpen = ({ format }: Pick<Card, 'format'>): boolean => format === FORMAT
+/** ¿Se guardó con una versión del juego, y de su misión, que sigue valiendo? */
+export const canOpen = ({ format, mission }: Pick<Card, 'format' | 'mission'>): boolean => format === FORMAT && (!mission || MISSIONS[mission.id]?.version === mission.version)
 
 /** Qué ha pasado al guardar o al leer, en cristiano. */
 export function troubleText(error: unknown): string {
@@ -239,6 +242,7 @@ export class Keeper {
       fingerprint: report.fingerprint,
       sides: match.sides,
       difficulty: match.difficulty ?? 'normal',
+      ...(match.mission && { mission: { id: match.mission.id, version: MISSIONS[match.mission.id].version } }),
       seconds: match.seconds,
       age: match.me.age,
       photo: this.photo,

@@ -2,9 +2,11 @@ import type { Stage } from '../render/view.ts'
 import { centerOf } from '../sim/economy/buildings.ts'
 import { BUILDINGS, type BuildingType } from '../sim/economy/rules.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
+import type { MissionRules } from '../sim/missions/mission.ts'
 import { InstantPaths } from '../sim/paths/service.ts'
 import { Simulation, TICKS } from '../sim/simulation.ts'
 import { UNIT_STATS, UNIT_TYPES } from '../sim/units.ts'
+import { crowdOf } from './crowd.ts'
 import { PLAYER, type Side } from './sides.ts'
 
 /** El pueblo de muestra: qué edificios lleva y dónde quedaría su centro, en casillas desde el centro urbano. */
@@ -33,11 +35,13 @@ const CATCH_UP = 3
 
 /**
  * El pueblo de muestra de cada bando mientras se eligen civilizaciones y colores: una
- * partida de verdad, sin rivales ni niebla, en la que nadie manda.
+ * partida de verdad, sin rivales ni niebla, en la que nadie manda. Con una misión enseña
+ * lo que tendrá quien juega al empezarla, parado y sin nada de lo que le espera.
  */
 export class Showcase implements Stage {
   sides: readonly Side[]
   readonly simulation: Simulation
+  readonly buildings: Stage['buildings']
   readonly player = PLAYER
   readonly veil = null
   readonly news: Stage['news'] = []
@@ -45,6 +49,7 @@ export class Showcase implements Stage {
   readonly selected: readonly number[] = []
   readonly watching = false
   readonly goals: Stage['goals'] = []
+  readonly beacons: Stage['beacons'] = []
   readonly pace = 1
   readonly hover = null
   readonly chosen = null
@@ -52,11 +57,17 @@ export class Showcase implements Stage {
   readonly ghost = null
   between = 0
   private debt = 0
+  private readonly mission: boolean
 
-  constructor(map: GameMap, sides: readonly Side[]) {
+  constructor(map: GameMap, sides: readonly Side[], mission: MissionRules | null = null) {
     this.sides = sides
-    this.simulation = new Simulation(map, (grid) => new InstantPaths(grid), { civs: sides.map(({ civ }) => civ) })
-    for (const base of map.bases) this.settle(base)
+    this.mission = mission !== null
+    this.simulation = new Simulation(map, (grid) => new InstantPaths(grid), { civs: map.bases.map(({ jugador }) => sides[jugador]?.civ ?? null), mission })
+    this.buildings = this.simulation.economy.buildings
+    if (mission) {
+      this.simulation.begin()
+      this.buildings = { version: 0, all: [...this.buildings.all].filter(({ player }) => player === PLAYER) }
+    } else for (const base of map.bases) this.settle(base)
   }
 
   get units() {
@@ -71,10 +82,6 @@ export class Showcase implements Stage {
     return this.nodes.gone
   }
 
-  get buildings() {
-    return this.simulation.economy.buildings
-  }
-
   get shots(): Stage['shots'] {
     return this.simulation.combat.shots
   }
@@ -84,10 +91,11 @@ export class Showcase implements Stage {
   }
 
   isMine = (id: number): boolean => this.units.data.Unit.player[id] === PLAYER
-  shows = (): boolean => true
+  shows = (id: number): boolean => !this.mission || this.isMine(id)
   sees = (): boolean => true
 
   advance(dt: number): void {
+    if (this.mission) return
     this.debt = Math.min(this.debt + dt * TICKS, CATCH_UP)
     while (this.debt >= 1) {
       this.simulation.step()
@@ -141,8 +149,8 @@ export class Showcase implements Stage {
   }
 }
 
-/** Dónde está el pueblo de un bando. */
-export function townOf({ simulation }: Showcase, player: number): { x: number; y: number } | null {
-  for (const building of simulation.economy.buildings.all) if (building.player === player && building.type === 'centro') return centerOf(building)
-  return null
+/** Dónde está el pueblo de un bando o, si no tiene, casi toda su gente. */
+export function townOf({ simulation: { economy, units } }: Showcase, player: number): { x: number; y: number } | null {
+  for (const building of economy.buildings.all) if (building.player === player && building.type === 'centro') return centerOf(building)
+  return crowdOf(units, units.all.filter((id) => units.data.Unit.player[id] === player))
 }

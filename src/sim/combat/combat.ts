@@ -2,12 +2,12 @@ import { PLAIN } from '../civs.ts'
 import type { Building, Buildings } from '../economy/buildings.ts'
 import { BUILDINGS, isWalkable, VILLAGER, WALLS, type BuildingType } from '../economy/rules.ts'
 import type { Player } from '../economy/treasury.ts'
-import type { Report } from '../events.ts'
+import type { GameEvent, Report } from '../events.ts'
 import type { Ground } from '../ground.ts'
 import type { March, Movement } from '../movement.ts'
 import type { Routes } from '../paths/routes.ts'
 import type { Sight } from '../sight.ts'
-import { MAX_UNITS, Stance, UNIT_STATS, UNIT_TYPES, type Units, type UnitStats, type UnitType } from '../units.ts'
+import { CIVIL, MAX_UNITS, Stance, UNIT_STATS, UNIT_TYPES, type Units, type UnitStats, type UnitType } from '../units.ts'
 import { damageOf, ticksOf, type Weapon } from './weapons.ts'
 
 /** Lado de las celdas con las que se busca a los rivales cercanos. */
@@ -240,7 +240,7 @@ export class Combat {
     if (Fight.rest[id]) Fight.rest[id]!--
     let foe = Fight.foe[id]!
     // Un aldeano solo pelea si se lo mandan.
-    if (type === VILLAGER && !foe) return
+    if (CIVIL[type] && !foe) return
     if (Fight.wind[id]) {
       if (--Fight.wind[id]! === 0) this.land(id, this.statsOf(id).arma)
       return
@@ -255,7 +255,7 @@ export class Combat {
       foe = 0
     }
     if (!foe) {
-      if (!turn || type === VILLAGER) return
+      if (!turn || CIVIL[type]) return
       foe = this.choose(id)
       if (!foe) return this.carryOn(id)
       this.take(id, foe)
@@ -658,7 +658,7 @@ export class Combat {
       const dy = Math.max(building.y - Position.y[id]!, 0, Position.y[id]! - building.y - side)
       const far = Math.sqrt(dx * dx + dy * dy) - Unit.radius[id]!
       // Los aldeanos, los últimos.
-      if (far <= weapon.alcance && this.sight.seesAt(player, Position.x[id]!, Position.y[id]!)) found.push({ id, far: far + (Unit.type[id] === VILLAGER ? 4 : 0) })
+      if (far <= weapon.alcance && this.sight.seesAt(player, Position.x[id]!, Position.y[id]!)) found.push({ id, far: far + (CIVIL[Unit.type[id]!] ? 4 : 0) })
     })
     if (found.length === 0) return
     found.sort((a, b) => a.far - b.far || a.id - b.id)
@@ -689,7 +689,7 @@ export class Combat {
   private settle(): void {
     const { Health, Unit, Position } = this.units.data
     const told = new Set<number>()
-    const tell = (player: number, by: number, from: number, what: 'tropa' | 'aldeano' | 'edificio', x: number, y: number) => {
+    const tell = (player: number, by: number, from: number, what: Extract<GameEvent, { kind: 'hurt' }>['what'], x: number, y: number) => {
       if (told.has(player)) return
       told.add(player)
       this.actions.report({ kind: 'hurt', player, from, what, x, y })
@@ -701,7 +701,7 @@ export class Combat {
       this.hurt[id] = 0
       if (Health.now[id] === 0) fallen.push(id)
       else this.answer(id, this.hurtBy[id]!)
-      tell(Unit.player[id]!, this.hurtBy[id]!, this.hurtFrom[id]!, Unit.type[id] === VILLAGER ? 'aldeano' : 'tropa', Position.x[id]!, Position.y[id]!)
+      tell(Unit.player[id]!, this.hurtBy[id]!, this.hurtFrom[id]!, !CIVIL[Unit.type[id]!] ? 'tropa' : Unit.type[id] === VILLAGER ? 'aldeano' : 'carreta', Position.x[id]!, Position.y[id]!)
     }
     const razed: { building: Building; from: number }[] = []
     for (const [building, { damage, by, from }] of this.shaken) {
@@ -720,7 +720,7 @@ export class Combat {
   /** Quien recibe un golpe sin estar peleando, planta cara. */
   private answer(id: number, by: number): void {
     const { Fight, Unit, Moving } = this.units.data
-    if (Unit.type[id] === VILLAGER || Fight.foe[id] || !this.exists(by)) return
+    if (CIVIL[Unit.type[id]!] || Fight.foe[id] || !this.exists(by)) return
     if (Fight.stance[id] === Stance.Walk) {
       // Quien tiene orden de andar no se para, salvo que le corten el paso.
       if (!this.units.isMoving(id) || Moving.stuck[id]! < TRAPPED) return
@@ -735,7 +735,7 @@ export class Combat {
     this.called[player] = this.tick
     const { Fight, Unit, Position } = this.units.data
     this.around(x, y, CALL, (id) => {
-      if (Unit.player[id] !== player || Unit.type[id] === VILLAGER || Fight.foe[id] || Fight.stance[id] !== Stance.Guard || Fight.out[id]) return
+      if (Unit.player[id] !== player || CIVIL[Unit.type[id]!] || Fight.foe[id] || Fight.stance[id] !== Stance.Guard || Fight.out[id]) return
       const dx = Position.x[id]! - x
       const dy = Position.y[id]! - y
       if (dx * dx + dy * dy > CALL * CALL || this.shuns(id, by) || !this.canReach(id, by, Infinity)) return
