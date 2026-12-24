@@ -68,6 +68,17 @@ describe('formaciones', () => {
     expect(Math.max(...depths('aldeano'))).toBeLessThan(middle)
   })
 
+  it('un grupo grande no se planta en un pasillo; uno pequeño, o al que mandan justo ahí, sí', () => {
+    // Pared en x = 24 con un pasillo de dos casillas que da al otro lado.
+    const corridor = (x: number, y: number) => x >= 24 && x <= 34 && (y === 20 || y === 21)
+    const grid = draw(...Array.from({ length: 40 }, (_, y) => Array.from({ length: 40 }, (_, x) => (x >= 24 && x <= 34 && !corridor(x, y) ? '#' : '.')).join('')))
+    const inside = (amount: number, x: number) =>
+      arrange(grid, 20 * 40 + x, { x: x + 0.5, y: 20.5 }, EAST, group(...Array.from({ length: amount }, () => 'soldado' as const))).filter((s) => corridor(Math.floor(s.x), Math.floor(s.y))).length
+    expect(inside(80, 22)).toBe(0)
+    expect(inside(8, 23)).toBeGreaterThan(0)
+    expect(inside(80, 28)).toBeGreaterThan(0)
+  })
+
   it('no da un sitio que ya ocupa otra unidad', () => {
     const taken = (x: number, y: number) => Math.hypot(x - 20.5, y - 20.5) < 3
     for (const { x, y } of arrange(OPEN, 20 * 40 + 20, { x: 20.5, y: 20.5 }, EAST, group('soldado', 'soldado', 'arquero'), taken)) expect(taken(x, y)).toBe(false)

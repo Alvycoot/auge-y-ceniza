@@ -1,6 +1,6 @@
 import { arrange, type Member } from './formation.ts'
 import { Suelo, type GameMap } from './map/types.ts'
-import { Movement } from './movement.ts'
+import { Movement, SLIM } from './movement.ts'
 import { Routes } from './paths/routes.ts'
 import type { PathSource } from './paths/service.ts'
 import { clearLine, createWalkGrid, labelRegions, nearestInRegion, type WalkGrid } from './paths/walk-grid.ts'
@@ -123,19 +123,20 @@ export class Simulation {
     const face = this.facing(ids, target.x - cx / ids.length, target.y - cy / ids.length)
     const chosen = new Set(ids)
     const player = Unit.player[ids[0]!]
-    const others = this.units.all.filter((id) => !chosen.has(id) && Unit.player[id] === player && !this.units.isMoving(id))
+    // Cuentan también las que aún van de camino: su sitio ya está pedido.
+    const others = this.units.all.filter((id) => !chosen.has(id) && Unit.player[id] === player)
     const spots = arrange(this.grid, goal, target, face, members, this.occupied(others))
 
-    const hidden = spots.filter(({ id, x: sx, y: sy }) => !clearLine(this.grid, Position.x[id]!, Position.y[id]!, sx, sy, Unit.radius[id]! * 0.92))
-    const field = hidden.length >= FIELD_FROM ? this.routes.ask({ kind: 'field', goal }, this.tick) : 0
+    const hidden = spots.filter(({ id, x: sx, y: sy }) => !clearLine(this.grid, Position.x[id]!, Position.y[id]!, sx, sy, Unit.radius[id]! * SLIM))
+    const field = hidden.length >= FIELD_FROM ? this.routes.ask({ kind: 'field', goal, crowd: ids.length }, this.tick) : 0
     // Cada una conserva al andar el carril que tendrá en la formación.
     const sides = spots.map((spot) => (spot.y - target.y) * face.x - (spot.x - target.x) * face.y)
     const left = Math.min(...sides)
     const width = Math.max(...sides) - left
-    const group = ++this.groups
-    spots.forEach((spot, k) =>
-      this.movement.send(spot.id, { x: spot.x, y: spot.y, faceX: face.x, faceY: face.y, pace, route: field, group, lane: width > 0 ? (sides[k]! - left) / width : 0.5, span: Math.min(WIDEST, width) }),
-    )
+    let far = 0
+    for (const spot of spots) far = Math.max(far, (spot.x - target.x) * (spot.x - target.x) + (spot.y - target.y) * (spot.y - target.y))
+    const march = { faceX: face.x, faceY: face.y, pace, route: field, group: ++this.groups, span: Math.min(WIDEST, width), near: Math.sqrt(far) + 2, crowd: ids.length, loose: 0, tries: 0 }
+    spots.forEach(({ id, x: sx, y: sy }, k) => this.movement.send(id, { ...march, x: sx, y: sy, lane: width > 0 ? (sides[k]! - left) / width : 0.5 }))
   }
 
   /** El grupo mira hacia donde avanza; si apenas se mueve, hacia donde ya miraba. */

@@ -43,9 +43,17 @@ Las 500 unidades cuestan 0,47 ms por imagen; las figuras costaban 0,24.
 | ---: | ---: | ---: | ---: |
 | 607 | 473 | 613 | 634 |
 
-La simulación gasta 0,6 ms en cada paso con las 500 en marcha y da 20 pasos por segundo: algo más del 1 % del tiempo.
+La simulación gasta entre 0,6 y 0,8 ms en cada paso con las 500 en marcha y da 20 pasos por segundo: menos del 2 % del tiempo.
 
 El peor caso va a 473, muy por encima del listón. En otra medida, con el equipo ocupado, la calidad media bajó a entre 237 y 314 imágenes por segundo y también lo superó.
+
+**Arreglo de los atascos.** Después se cambió la forma de moverse en grupo por los pasos estrechos. Tres medidas seguidas, en calidad media, no muestran diferencia:
+
+| Versión | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Con el arreglo | 541 | 503 | 553 |
+| Sin el arreglo | 576 | 513 | 559 |
+| Con el arreglo, otra vez | 635 | 508 | 606 |
 
 **Lo que más ha ayudado:**
 

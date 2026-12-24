@@ -14,7 +14,7 @@ Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases e
 | `npm run assets -- <carpeta vacía>` | Descarga y empaqueta texturas y modelos |
 | `npm run unidades -- <carpeta vacía>` | Rehace `unidades.bin`: piezas de KayKit, caballo y equipo propios, animaciones |
 
-`tools/draw-maps.ts` y `tools/try-map.ts` dibujan mapas y buscan semillas problemáticas en cantidad.
+`tools/draw-maps.ts` y `tools/try-map.ts` dibujan mapas y buscan semillas problemáticas en cantidad. `node tools/try-marches.ts marcha` y `… revuelo` juegan 24 mapas con 500 unidades y cuentan las que se atascan: pásalos al tocar `movement.ts`, `formation.ts` o `paths/`. Todos los fallos tienen que salir a 0; las pruebas normales no cubren tantos casos.
 
 Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bucle, y `engine.match.advance(1 / 60)` seguido de `view.render(1 / 60)` avanza un fotograma.
 
@@ -41,6 +41,14 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Consulta la documentación actual de cada librería antes de usarla.
 - Textos y comentarios en español sencillo; identificadores en inglés, salvo las claves de los JSON.
 - El repositorio es público: ni nombres, ni correos, ni rutas personales.
+
+## Movimiento de grupos
+
+- Cuanto mayor es un grupo, más rodea para evitar los pasos estrechos (`JAM`, en `finder.ts`) y no deja a nadie parado en ellos.
+- En un paso estrecho, las compañeras que se cruzan se atraviesan. A un rival no se le atraviesa nunca.
+- Si varias llevan un rato atascadas, la que va delante no cede nada. Sin ese orden se encajan en la boca de los pasos y no sale ninguna.
+- Dos compañeras se cambian el sitio solo si cada una ve el suyo nuevo. Sin eso, con un muro en medio, no paran nunca.
+- Quien no cabe en su sitio, tras unos intentos, queda suelta (`Post.loose`): su sitio pasa a ser donde la dejen.
 
 ## Trampas de Three.js r188
 

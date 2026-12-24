@@ -8,9 +8,15 @@ export interface WalkGrid {
   blocked: Uint8Array
   /** Lo que cuesta cruzar cada casilla: `NORMAL` en campo abierto, más junto a un obstáculo o en un vado. */
   cost: Uint8Array
+  /** Casillas de ancho que tiene el paso en cada punto, hasta `OPEN`; 0 en las bloqueadas. */
+  width: Uint8Array
 }
 
 export const NORMAL = 10
+/** Con este ancho, un paso ya cuenta como campo abierto. */
+export const OPEN = 6
+/** Un paso con menos casillas de ancho que estas es estrecho: ahí no hay sitio para apartarse. */
+export const NARROW = 3
 /** Un poco más caro: los caminos dejan aire con las paredes, pero no dan un rodeo por ello. */
 const TIGHT = 13
 const FORD = 17
@@ -23,7 +29,27 @@ export function createWalkGrid(map: GameMap): WalkGrid {
   }
   const cost = new Uint8Array(size * size)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) cost[y * size + x] = costAt(map, blocked, x, y)
-  return { size, blocked, cost }
+  return { size, blocked, cost, width: passWidths(size, blocked) }
+}
+
+/** Mide cada paso en horizontal, en vertical y en las dos diagonales, y se queda con lo más estrecho. */
+export function passWidths(size: number, blocked: Uint8Array): Uint8Array {
+  const width = new Uint8Array(size * size)
+  const free = (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && !blocked[y * size + x]
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (!free(x, y)) continue
+      let least = OPEN
+      for (const [dx, dy, length] of [[1, 0, 1], [0, 1, 1], [1, 1, 1.4], [1, -1, 1.4]] as const) {
+        let run = 1
+        for (let k = 1; k < OPEN && free(x + dx * k, y + dy * k); k++) run++
+        for (let k = 1; k < OPEN && free(x - dx * k, y - dy * k); k++) run++
+        least = Math.min(least, Math.floor(run * length))
+      }
+      width[y * size + x] = least
+    }
+  }
+  return width
 }
 
 /** Marca las casillas cuyo centro queda a menos de `reach` del punto, en horizontal y en vertical. */

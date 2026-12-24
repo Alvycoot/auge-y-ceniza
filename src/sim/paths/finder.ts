@@ -9,6 +9,7 @@ export const NO_STEP = 8
 
 /** Mapa de flechas: desde cualquier casilla dice por dónde seguir para llegar a la meta. */
 export interface FlowField {
+  goal: number
   /** Coste hasta la meta, en décimas de casilla, o `UNREACHED`. */
   dist: Int32Array
   next: Uint8Array
@@ -24,11 +25,17 @@ export interface FoundPath {
 /** Paso en diagonal: 1,4 veces el recto, en enteros para que el resultado sea exacto en todas partes. */
 const diagonal = (cost: number) => ((cost * 14) / 10) | 0
 
-/** Tabla con los costes en diagonal ya calculados. */
-const DIAGONAL = Uint8Array.from({ length: 180 }, (_, cost) => diagonal(cost))
+/**
+ * Rodeo que compensa con tal de no pisar una casilla estrecha, según el ancho del paso, en
+ * milésimas de casilla por cada unidad del grupo. Por un hueco de una casilla solo cabe una
+ * cada vez: 500 unidades prefieren andar 60 casillas más; una sola ni se lo plantea.
+ */
+const JAM = [0, 120, 30, 12, 6, 3, 0]
+/** Un grupo mayor que esto elige camino como si fuera de este tamaño. */
+const MOST_CROWD = 500
 
 /** Cola por cubos: ningún paso puede costar más que esto. */
-const BUCKETS = 64
+const BUCKETS = 1024
 
 /** Busca caminos sobre una rejilla. Sin azar ni reloj: la misma pregunta da siempre la misma respuesta. */
 export class PathFinder {
@@ -50,12 +57,20 @@ export class PathFinder {
     this.closed = new Uint32Array(area)
   }
 
+  /** Lo que cuesta pisar cada casilla a un grupo de `crowd` unidades. */
+  private priceFor(crowd: number): Int32Array {
+    const { cost, width } = this.grid
+    const jam = JAM.map((each) => Math.floor((Math.min(crowd, MOST_CROWD) * each) / 100))
+    return Int32Array.from(cost, (price, i) => price + jam[width[i]!]!)
+  }
+
   /** Para grupos: una sola búsqueda sirve a todos, estén donde estén. */
-  field(goal: number): FlowField {
-    const { size, blocked, cost } = this.grid
+  field(goal: number, crowd = 0): FlowField {
+    const { size, blocked } = this.grid
+    const price = this.priceFor(crowd)
     const dist = new Int32Array(size * size).fill(UNREACHED)
     const next = new Uint8Array(size * size).fill(NO_STEP)
-    if (blocked[goal]) return { dist, next }
+    if (blocked[goal]) return { goal, dist, next }
     const buckets: number[][] = Array.from({ length: BUCKETS }, () => [])
     dist[goal] = 0
     buckets[0]!.push(goal)
@@ -71,7 +86,7 @@ export class PathFinder {
         for (let s = 0; s < 8; s++) {
           const j = neighbour(blocked, size, x, y, s)
           if (j < 0) continue
-          const nd = d + (s < 4 ? cost[j]! : DIAGONAL[cost[j]!]!)
+          const nd = d + (s < 4 ? price[j]! : diagonal(price[j]!))
           if (nd >= dist[j]!) continue
           dist[j] = nd
           next[j] = s ^ 1
@@ -81,7 +96,7 @@ export class PathFinder {
       }
       bucket.length = 0
     }
-    return { dist, next }
+    return { goal, dist, next }
   }
 
   /** Para una sola unidad: A*, que mira casi solo hacia la meta. */
@@ -120,7 +135,7 @@ export class PathFinder {
       for (let s = 0; s < 8; s++) {
         const j = neighbour(blocked, size, x, y, s)
         if (j < 0 || closed[j] === id) continue
-        const g = cost[i]! + (s < 4 ? price[j]! : DIAGONAL[price[j]!]!)
+        const g = cost[i]! + (s < 4 ? price[j]! : diagonal(price[j]!))
         if (touched[j] === id && g >= cost[j]!) continue
         touched[j] = id
         cost[j] = g

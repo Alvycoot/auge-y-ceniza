@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { STEP, UNREACHED, walkDistance } from '../../src/sim/grid.ts'
 import { NO_STEP, PathFinder, STEP_X, STEP_Y } from '../../src/sim/paths/finder.ts'
-import { clearLine, labelRegions, nearestInRegion, NORMAL, type WalkGrid } from '../../src/sim/paths/walk-grid.ts'
+import { clearLine, labelRegions, nearestInRegion, NORMAL, OPEN, passWidths, type WalkGrid } from '../../src/sim/paths/walk-grid.ts'
 import { createRng } from '../../src/sim/random.ts'
 import { draw } from './ayudas.ts'
 
 /** Rejilla al azar, con la semilla que se diga. */
 function noisy(seed: string, size: number, share: number): WalkGrid {
   const rng = createRng(seed)
-  return { size, blocked: Uint8Array.from({ length: size * size }, () => (rng.next() < share ? 1 : 0)), cost: new Uint8Array(size * size).fill(NORMAL) }
+  const blocked = Uint8Array.from({ length: size * size }, () => (rng.next() < share ? 1 : 0))
+  return { size, blocked, cost: new Uint8Array(size * size).fill(NORMAL), width: passWidths(size, blocked) }
 }
 
 const RADIUS = 0.3
@@ -85,6 +86,34 @@ describe('rutas', () => {
     const { dist } = new PathFinder(grid).field(8)
     // Ir y volver a la fila de al lado cuesta menos que recorrer todo el borde.
     expect(dist[0]).toBeLessThan(8 * 13)
+  })
+})
+
+describe('pasos estrechos', () => {
+  it('mide el ancho de cada paso, también en diagonal', () => {
+    const { width } = draw('.........', '.........', '.........', '.........', '####.####', '####.####', '.........', '#..######', '.........')
+    const at = (x: number, y: number) => width[y * 9 + x]
+    expect(at(4, 4)).toBe(1)
+    expect(at(0, 4)).toBe(0)
+    expect(at(1, 7)).toBe(2)
+    expect(at(6, 6)).toBeLessThan(3)
+    // Una hilera de rocas en diagonal con un solo hueco también estrecha.
+    const slope = draw(...Array.from({ length: 12 }, (_, y) => Array.from({ length: 12 }, (_, x) => (x + y === 8 || x + y === 11 ? '#' : '.')).join('')))
+    expect(slope.width[4 * 12 + 5]).toBeLessThan(3)
+    expect(draw(...Array.from({ length: 12 }, () => '.'.repeat(12))).width[6 * 12 + 6]).toBe(OPEN)
+  })
+
+  it('un ejército rodea por donde cabe; una unidad suelta va por lo más corto', () => {
+    // Muro en x = 10 con un hueco de una casilla en y = 10 y otro de seis más abajo.
+    const grid = draw(...Array.from({ length: 24 }, (_, y) => Array.from({ length: 24 }, (_, x) => (x === 10 && y !== 10 && (y < 15 || y > 20) ? '#' : '.')).join('')))
+    const crossing = (crowd: number) => {
+      const { next } = new PathFinder(grid).field(10 * 24 + 18, crowd)
+      let cell = 10 * 24 + 3
+      while (cell % 24 !== 10) cell += STEP_X[next[cell]!]! + STEP_Y[next[cell]!]! * 24
+      return Math.floor(cell / 24)
+    }
+    expect(crossing(1)).toBe(10)
+    expect(crossing(200)).toBeGreaterThanOrEqual(15)
   })
 })
 

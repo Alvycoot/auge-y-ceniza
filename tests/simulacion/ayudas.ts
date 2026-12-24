@@ -1,6 +1,6 @@
 import type { GameMap } from '../../src/sim/map/types.ts'
 import { InstantPaths, type PathAnswer, type PathQuery, type PathSource } from '../../src/sim/paths/service.ts'
-import { NORMAL, type WalkGrid } from '../../src/sim/paths/walk-grid.ts'
+import { NORMAL, passWidths, type WalkGrid } from '../../src/sim/paths/walk-grid.ts'
 import { createRng } from '../../src/sim/random.ts'
 import { Simulation, TICKS } from '../../src/sim/simulation.ts'
 import type { UnitType } from '../../src/sim/units.ts'
@@ -9,7 +9,7 @@ import type { UnitType } from '../../src/sim/units.ts'
 export function draw(...rows: string[]): WalkGrid {
   const size = rows.length
   const blocked = Uint8Array.from(rows.join(''), (c) => (c === '#' ? 1 : 0))
-  return { size, blocked, cost: new Uint8Array(size * size).fill(NORMAL) }
+  return { size, blocked, cost: new Uint8Array(size * size).fill(NORMAL), width: passWidths(size, blocked) }
 }
 
 type Wall = [x0: number, y0: number, x1: number, y1: number]

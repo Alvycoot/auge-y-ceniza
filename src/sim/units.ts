@@ -21,8 +21,21 @@ const createComponents = () => ({
   Speed: { now: floats() },
   /** Cómo estaba en el paso anterior: el dibujo muestra los momentos intermedios. */
   Previous: { x: floats(), y: floats(), headingX: floats(), headingY: floats() },
-  /** El sitio que le toca en reposo, hacia dónde vigila y con qué grupo llegó. */
-  Post: { x: floats(), y: floats(), faceX: floats(), faceY: floats(), group: new Uint32Array(MAX_UNITS), calm: new Uint8Array(MAX_UNITS) },
+  Post: {
+    /** El sitio que le toca en reposo y hacia dónde vigila. */
+    x: floats(),
+    y: floats(),
+    faceX: floats(),
+    faceY: floats(),
+    /** Con qué grupo llegó. */
+    group: new Uint32Array(MAX_UNITS),
+    /** Pasos seguidos sin que la empujen. */
+    calm: new Uint8Array(MAX_UNITS),
+    /** Veces que ha intentado volver a su sitio y no la han dejado. */
+    tries: new Uint8Array(MAX_UNITS),
+    /** 1 si se quedó donde pudo: su sitio es donde la dejen. */
+    loose: new Uint8Array(MAX_UNITS),
+  },
   /** Solo lo llevan las que van de camino. */
   Moving: {
     /** Punto hacia el que anda ahora mismo. */
@@ -41,10 +54,14 @@ const createComponents = () => ({
     corner: new Uint16Array(MAX_UNITS),
     /** Lo que le queda, para que en los atascos pase antes quien va delante. */
     left: floats(),
-    /** Última posición de control y cuántas veces seguidas apenas ha avanzado. */
-    markX: floats(),
-    markY: floats(),
+    /** Lo que le quedaba en el último control, o -1 si ha cambiado de camino desde entonces. */
+    mark: floats(),
+    /** Paciencia gastada: sube un punto por segundo sin avanzar y baja otro al avanzar. */
     stuck: new Uint8Array(MAX_UNITS),
+    /** Cuántas recibieron la misma orden. */
+    crowd: new Uint16Array(MAX_UNITS),
+    /** Radio que ocupa el grupo alrededor del destino: ahí dentro cada una va por su cuenta y, si no hay forma de seguir, se conforma. */
+    near: floats(),
   },
 })
 
@@ -73,6 +90,8 @@ export class Units {
     Speed.now[id] = 0
     Post.group[id] = 0
     Post.calm[id] = 0
+    Post.tries[id] = 0
+    Post.loose[id] = 0
     this.stale = true
     return id
   }

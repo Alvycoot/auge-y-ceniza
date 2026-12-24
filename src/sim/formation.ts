@@ -1,11 +1,13 @@
 import { STEP_X, STEP_Y } from './paths/finder.ts'
-import type { WalkGrid } from './paths/walk-grid.ts'
+import { NARROW, type WalkGrid } from './paths/walk-grid.ts'
 import { UNIT_STATS } from './units.ts'
 
 /** Hueco entre dos compañeros de fila. */
 const GAP = 0.22
 /** Cuánto más anchas que profundas son las formaciones. */
 const SHAPE = 1.8
+/** Desde este tamaño, un grupo no deja a nadie parado en los pasos estrechos. */
+const CROWD = 12
 
 export interface Member {
   id: number
@@ -32,7 +34,8 @@ interface Place {
 /**
  * Reparte a un grupo alrededor de un punto: por filas, con la infantería delante y
  * los aldeanos detrás. Los sitios que caen en un árbol, en el agua o al otro lado
- * de un muro se cambian por casillas libres cercanas.
+ * de un muro se cambian por casillas libres cercanas. Un grupo grande tampoco se planta
+ * en los pasos estrechos, porque los taponaría, salvo que lo manden justo a uno.
  *
  * `goal` es la casilla del punto y tiene que estar libre. `taken` dice qué sitios
  * ocupa ya alguien que no es del grupo.
@@ -56,6 +59,8 @@ export function arrange(
   const reach = Math.sqrt(width * width + depth * depth) / 2
   const near = explore(grid, goal, reach * 1.5 + 4, members.length * 3 + 16)
   const used = new Crowd(target, reach + 12)
+  const keepClear = members.length > CROWD && grid.width[goal]! >= NARROW
+  const clear = (x: number, y: number) => !keepClear || grid.width[Math.floor(y) * size + Math.floor(x)]! >= NARROW
   const spots: Spot[] = []
   let front = depth / 2
   const pending: { line: Member[]; places: Place[]; missing: number; middle: number }[] = []
@@ -79,7 +84,7 @@ export function arrange(
         const dy = y - target.y
         const steps = x >= 0 && y >= 0 && x < size && y < size ? near.steps[Math.floor(y) * size + Math.floor(x)]! : 0
         // `steps` cuenta desde 1; 0 es que no se llega. Un rodeo largo significa que hay algo en medio.
-        if (steps > 0 && steps <= Math.sqrt(dx * dx + dy * dy) * 1.5 + 3 && fits(grid, x, y, radius) && !taken(x, y, radius)) {
+        if (steps > 0 && steps <= Math.sqrt(dx * dx + dy * dy) * 1.5 + 3 && fits(grid, x, y, radius) && clear(x, y) && !taken(x, y, radius)) {
           places.push({ x, y, front: forward, side })
           used.add(x, y, radius)
         } else missing++
@@ -96,7 +101,7 @@ export function arrange(
     for (const strict of [true, false]) {
       for (let k = 0; k < spare.length && left > 0; k++) {
         const { x, y, front, side } = spare[k]!
-        if (used.hits(x, y, radius) || (strict && taken(x, y, radius))) continue
+        if (used.hits(x, y, radius) || (strict && (!clear(x, y) || taken(x, y, radius)))) continue
         places.push({ x, y, front, side })
         used.add(x, y, radius)
         left--
