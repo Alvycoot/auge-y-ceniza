@@ -1,25 +1,27 @@
 import { Howl } from 'howler'
 import type { CivId } from '../sim/civs.ts'
 
-/** Volumen de la música, de 0 a 100, y si se ha callado del todo. */
+/** Volumen de la música y de los efectos, de 0 a 100, y si se ha callado del todo. */
 export interface Sound {
   musica: number
+  efectos: number
   silencio: boolean
 }
 
 /** Convierte lo guardado en unos ajustes válidos. */
 export function normalizeSound(raw: unknown): Sound {
-  const { musica, silencio } = (raw ?? {}) as Partial<Record<keyof Sound, unknown>>
-  return {
-    musica: typeof musica === 'number' && Number.isFinite(musica) ? Math.min(100, Math.max(0, Math.round(musica))) : 60,
-    silencio: silencio === true,
-  }
+  const { musica, efectos, silencio } = (raw ?? {}) as Partial<Record<keyof Sound, unknown>>
+  const volume = (value: unknown, usual: number) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : usual)
+  return { musica: volume(musica, 60), efectos: volume(efectos, 80), silencio: silencio === true }
 }
 
 /** Milisegundos que tarda la música en entrar y en irse, y descanso antes de repetirla. */
 const FADE_IN = 1800
 const FADE_OUT = 900
 const REST = 20_000
+/** A cuánto baja mientras suena algo más importante, y lo que tarda. */
+const HUSHED = 0.22
+const HUSH_IN = 350
 
 /** Una pieza abierta: lo que se usa de Howler. */
 export interface Track {
@@ -54,6 +56,7 @@ export class Music {
   private again = false
   private hidden = false
   private rest: ReturnType<typeof setTimeout> | undefined
+  private hushed: ReturnType<typeof setTimeout> | undefined
   private sound: Sound = normalizeSound(null)
   private readonly make: typeof open
   private readonly listeners = new Set<() => void>()
@@ -89,6 +92,17 @@ export class Music {
   setHidden(hidden: boolean): void {
     this.hidden = hidden
     this.sync()
+  }
+
+  /** Se aparta durante unos milisegundos, para que se oiga bien otra cosa. */
+  hush(ms: number): void {
+    const { track } = this
+    if (!track || !this.running) return
+    clearTimeout(this.hushed)
+    track.fade(this.gain, this.gain * HUSHED, HUSH_IN)
+    this.hushed = setTimeout(() => {
+      if (this.track === track && this.running) track.fade(this.gain * HUSHED, this.gain, FADE_IN)
+    }, ms)
   }
 
   /** Avisa cuando empieza o deja de sonar una pieza. */

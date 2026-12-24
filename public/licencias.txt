@@ -24,6 +24,9 @@ Compuesta y tocada por código para este juego, sin grabaciones ni sonidos de na
 - Vikingos: «Remos en la niebla», para arpa de crin, cuernos largos, coro y tambores graves.
 - Egipcios: «La crecida», danza para flauta de caña, laúd, arpa y darbuka.
 
+SONIDOS
+Golpes, avisos, pájaros y viento: fabricados por código para este juego, sin grabaciones de nadie.
+
 TIPOGRAFÍAS Y PROGRAMAS
 - @fontsource/alegreya-sans 5.3.1 (OFL-1.1). Código: https://github.com/fontsource/font-files
 - @fontsource/alegreya-sc 5.3.1 (OFL-1.1). Código: https://github.com/fontsource/font-files

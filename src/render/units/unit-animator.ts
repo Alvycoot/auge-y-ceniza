@@ -35,6 +35,11 @@ export class UnitAnimator {
   private readonly oldPhase = new Float32Array(MAX_UNITS)
   private readonly fade = new Float32Array(MAX_UNITS)
 
+  /** Qué animación hace cada una, en qué momento va, de 0 a 1, y a cuántas casillas por segundo anda. */
+  clipOf = (id: number): number => this.clip[id]!
+  phaseOf = (id: number): number => this.phase[id]!
+  paceOf = (id: number): number => this.speed[id]!
+
   /** Empieza de cero: parada y en un momento cualquiera, para que no se muevan todas a la vez. */
   reset(id: number): void {
     this.speed[id] = this.clip[id] = this.fade[id] = this.oldClip[id] = this.oldPhase[id] = 0

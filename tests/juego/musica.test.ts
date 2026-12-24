@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Music, normalizeSound, type Track } from '../../src/app/music.ts'
+import { Music, normalizeSound, type Sound, type Track } from '../../src/app/music.ts'
 import type { CivId } from '../../src/sim/civs.ts'
 
 /** Una pieza de mentira que apunta lo que se le pide. */
@@ -20,6 +20,8 @@ class Fake implements Track {
   unload = () => this.log.push('fuera')
 }
 
+const at = (musica: number, silencio = false): Sound => ({ musica, efectos: 80, silencio })
+
 describe('la música', () => {
   let tracks: Fake[]
   let music: Music
@@ -30,7 +32,7 @@ describe('la música', () => {
       tracks.push(new Fake(civ, end, fail))
       return tracks.at(-1)!
     })
-    music.setSound({ musica: 50, silencio: false })
+    music.setSound(at(50))
   })
   afterEach(() => vi.useRealTimers())
 
@@ -72,14 +74,14 @@ describe('la música', () => {
   })
 
   it('en silencio no gasta nada, y vuelve al quitarlo', () => {
-    music.setSound({ musica: 50, silencio: true })
+    music.setSound(at(50, true))
     music.play('romanos', true)
     expect(tracks[0]!.log).toEqual([])
-    music.setSound({ musica: 100, silencio: false })
+    music.setSound(at(100))
     expect(tracks[0]!.log).toEqual(['suena', 'de 0.00 a 1.00'])
-    music.setSound({ musica: 80, silencio: false })
+    music.setSound(at(80))
     expect(tracks[0]!.log.at(-1)).toBe('volumen 0.64')
-    music.setSound({ musica: 0, silencio: false })
+    music.setSound(at(0))
     expect(tracks[0]!.log.at(-1)).toBe('pausa')
   })
 
@@ -98,6 +100,19 @@ describe('la música', () => {
     expect(tracks[0]!.log.at(-2)).toBe('suena')
   })
 
+  it('se aparta un momento para dejar oír otra cosa y luego vuelve', () => {
+    music.play('romanos', true)
+    music.hush(3000)
+    expect(tracks[0]!.log.at(-1)).toBe('de 0.25 a 0.06')
+    vi.advanceTimersByTime(3000)
+    expect(tracks[0]!.log.at(-1)).toBe('de 0.06 a 0.25')
+    // Si mientras tanto se ha callado, no vuelve sola.
+    music.hush(3000)
+    music.setSound(at(50, true))
+    vi.advanceTimersByTime(5000)
+    expect(tracks[0]!.log.at(-1)).toBe('pausa')
+  })
+
   it('si no se puede cargar, no se queda como si sonara', () => {
     music.play('romanos', false)
     tracks[0]!.fail()
@@ -105,9 +120,10 @@ describe('la música', () => {
   })
 
   it('los ajustes guardados siempre quedan entre 0 y 100', () => {
-    expect(normalizeSound(null)).toEqual({ musica: 60, silencio: false })
-    expect(normalizeSound({ musica: 250, silencio: true })).toEqual({ musica: 100, silencio: true })
-    expect(normalizeSound({ musica: -3 })).toEqual({ musica: 0, silencio: false })
-    expect(normalizeSound({ musica: 'alto', silencio: 'sí' })).toEqual({ musica: 60, silencio: false })
+    expect(normalizeSound(null)).toEqual({ musica: 60, efectos: 80, silencio: false })
+    expect(normalizeSound({ musica: 250, efectos: 30, silencio: true })).toEqual({ musica: 100, efectos: 30, silencio: true })
+    // Lo guardado con una versión sin efectos sigue valiendo.
+    expect(normalizeSound({ musica: -3 })).toEqual({ musica: 0, efectos: 80, silencio: false })
+    expect(normalizeSound({ musica: 'alto', efectos: null, silencio: 'sí' })).toEqual({ musica: 60, efectos: 80, silencio: false })
   })
 })

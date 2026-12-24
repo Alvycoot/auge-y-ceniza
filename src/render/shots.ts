@@ -31,6 +31,8 @@ interface Air {
   now: number
   sees(x: number, z: number): boolean
   heightAt(x: number, z: number): number
+  /** Avisa cuando dispara un edificio: de las tropas ya se sabe por su movimiento. */
+  onLaunch(x: number, z: number): void
   /** Avisa al llegar, para levantar polvo. */
   onLand(x: number, y: number, z: number, stone: boolean): void
 }
@@ -57,8 +59,12 @@ export class ShotView {
     this.stones = make('piedras', stone())
   }
 
-  update({ shots, now, sees, heightAt, onLand }: Air): void {
-    for (const shot of shots) if (!this.flying.has(shot.id)) this.flying.set(shot.id, launch(shot, heightAt))
+  update({ shots, now, sees, heightAt, onLaunch, onLand }: Air): void {
+    for (const shot of shots) {
+      if (this.flying.has(shot.id)) continue
+      this.flying.set(shot.id, launch(shot, heightAt))
+      if (shot.by < 0 && sees(shot.fromX, shot.fromY)) onLaunch(shot.fromX, shot.fromY)
+    }
     this.arrows.begin()
     this.stones.begin()
     for (const [id, { shot, fromY, toY, sideX, sideZ }] of this.flying) {

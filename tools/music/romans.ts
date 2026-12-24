@@ -16,7 +16,7 @@ const CHORDS: Chords = {
 const BASS: Chords = { Dm: 'D2 A2', C: 'C2 G2', Am: 'A1 E2', G: 'G1 D2', F: 'F2 C3' }
 
 /** Tres trompas de bronce: cuanto más fuerte se sopla, más brillan. */
-const HORNS: VoiceSound = {
+export const HORNS: VoiceSound = {
   harmonics: 24,
   spectrum: (n, freq, level) => (n ** -0.25 / (1 + (freq / (560 + 2900 * level ** 1.6)) ** 2.8)) * (0.35 + formants(freq, [[480, 320, 1], [1300, 560, 0.5], [2600, 700, 0.2]])),
   attack: 0.04,
@@ -45,7 +45,7 @@ const AULOS: VoiceSound = {
   voices: 2,
   spread: 5,
 }
-const LYRE: PluckSound = { decay: 2.6, dull: 0.27, pick: 0.2, snap: 5600, body: [[190, 3, 0.5], [410, 4, 0.35], [900, 3, 0.2]] }
+export const LYRE: PluckSound = { decay: 2.6, dull: 0.27, pick: 0.2, snap: 5600, body: [[190, 3, 0.5], [410, 4, 0.35], [900, 3, 0.2]] }
 
 const CALL = tune('D4:1.5 D4:.5 A4:2^ | A4:3 -:1 | D4:1.5 D4:.5 A3:2^ | D4:3 -:1', BEATS)
 const ENDING = tune('D4:1.5 D4:.5 A4:2^ | A4:3 -:1 | D4:1.5 D4:.5 A3:2^ | D4:4^', BEATS)

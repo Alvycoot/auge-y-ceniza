@@ -41,7 +41,7 @@ import { createProps, type Props } from './props.ts'
 import { ShotView } from './shots.ts'
 import { createTerrain, type Ambience } from './terrain.ts'
 import { Marks, type Tone } from './units/marks.ts'
-import { UnitView } from './units/unit-view.ts'
+import { UnitView, type Trade } from './units/unit-view.ts'
 import { WarFog, type Veil } from './war-fog.ts'
 import { createWater } from './water.ts'
 
@@ -93,6 +93,17 @@ export interface Stage {
   rally: { x: number; z: number; player: number } | null
   /** El edificio que se está colocando y las casillas que ocupa, buenas y malas. */
   ghost: (Ghost & { cells: readonly { x: number; y: number; allowed: boolean }[] }) | null
+}
+
+/** Quien quiera hacer sonar lo que se ve: golpes, trabajos, flechas y llamas. */
+export interface Listener {
+  /** Con `wall`, el golpe da en un edificio. */
+  strike(type: UnitType, wall: boolean, x: number, z: number): void
+  work(trade: Trade, x: number, z: number): void
+  shoot(x: number, z: number): void
+  land(x: number, z: number): void
+  /** `fierce` va de 0 a 1. */
+  burn(x: number, z: number, fierce: number): void
 }
 
 const SELECTED: Tone = [1, 0.86, 0.52, 1]
@@ -159,6 +170,9 @@ export class View {
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0)
   /** La forma del suelo del mapa que se está viendo. */
   terrain: Terrain | null = null
+  /** El punto del suelo al que mira la cámara y lo lejos que está de él. */
+  focus: { x: number; z: number; distance: number } | null = null
+  listener: Listener | null = null
   private lastNear = 0
   private lastFar = 0
   /** Tamaño fijo en píxeles reales, para medir siempre en las mismas condiciones. */
@@ -358,6 +372,7 @@ export class View {
     camera.position.set(pose.position.x, pose.position.y, pose.position.z)
     camera.lookAt(pose.target.x, pose.target.y, pose.target.z)
     camera.updateMatrixWorld()
+    this.focus = { x: pose.target.x, z: pose.target.z, distance: camera.position.distanceTo(pose.target as Vector3) }
     if (Math.abs(pose.near - this.lastNear) > 0.02 || Math.abs(pose.far - this.lastFar) > 0.05) {
       camera.near = this.lastNear = pose.near
       camera.far = this.lastFar = pose.far
@@ -426,7 +441,7 @@ export class View {
 
   private placeBuildings({ land }: World, dt: number): void {
     const { stage, effects } = this
-    this.buildings.update({ buildings: (stage?.buildings ?? this.founded).all, ghost: stage?.ghost ?? null, rally: stage?.rally ?? null, seconds: this.seconds, dt, effects }, this.camera, this.renderer.domElement.height, land.heightAt)
+    this.buildings.update({ buildings: (stage?.buildings ?? this.founded).all, ghost: stage?.ghost ?? null, rally: stage?.rally ?? null, seconds: this.seconds, dt, effects, onBurn: (x, z, fierce) => this.listener?.burn(x, z, fierce) }, this.camera, this.renderer.domElement.height, land.heightAt)
   }
 
   private placeShots({ land: { heightAt } }: World): void {
@@ -437,8 +452,11 @@ export class View {
       now: stage ? stage.tick - 1 + stage.between : 0,
       sees: (x, z) => stage?.sees(x, z) ?? false,
       heightAt,
+      onLaunch: (x, z) => this.listener?.shoot(x, z),
       onLand: (x, y, z, stone) => {
-        if (!stone) effects.puff(x, y, z)
+        if (stone) return
+        effects.puff(x, y, z)
+        this.listener?.land(x, z)
       },
     })
   }
@@ -449,7 +467,7 @@ export class View {
     marks.begin()
     if (stage) {
       const { shows, between, stepsPerSecond } = stage
-      units.update({ units: stage.units, shows, sources: stage.nodes.kind, between, stepsPerSecond, camera: this.camera, pixels: this.renderer.domElement.height, heightAt: land.heightAt, onHit: this.showHit }, dt)
+      units.update({ units: stage.units, shows, sources: stage.nodes.kind, between, stepsPerSecond, camera: this.camera, pixels: this.renderer.domElement.height, heightAt: land.heightAt, onHit: this.showHit, onWork: (trade, x, z) => this.listener?.work(trade, x, z) }, dt)
       const { radius } = stage.units.data.Unit
       const tone = stage.watching ? WATCHED : SELECTED
       for (const id of stage.selected) marks.ring(units.shown.x[id]!, units.shown.z[id]!, radius[id]! * 1.22, tone)
@@ -483,7 +501,8 @@ export class View {
   }
 
   /** Chispas donde da un golpe; bajo una catapulta que dispara, polvo. */
-  private showHit = (type: UnitType, x: number, y: number, z: number): void => {
+  private showHit = (type: UnitType, wall: boolean, x: number, y: number, z: number): void => {
+    this.listener?.strike(type, wall, x, z)
     if (type === 'catapulta') this.effects.dust(x, y - 0.5, z, 0.45, 5)
     else if (!UNIT_STATS[UNIT_TYPES.indexOf(type)]!.arma.vuelo) this.effects.sparks(x, y, z, 3)
   }

@@ -28,7 +28,7 @@ async function start(): Promise<void> {
   const engine = await Engine.create(canvas, quality)
   engine.setKeys(keys)
   engine.setChoices(choices)
-  engine.music.setSound(sound)
+  engine.setSound(sound)
   root.render(<App engine={engine} initialQuality={quality} initialKeys={keys} initialChoices={choices} initialSound={sound} />)
   // Solo en desarrollo: permite inspeccionar la vista desde la consola.
   if (import.meta.env.DEV) Object.assign(window, { engine, view: engine.view })

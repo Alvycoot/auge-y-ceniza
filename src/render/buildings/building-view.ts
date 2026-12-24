@@ -205,9 +205,9 @@ export class BuildingView {
 
   /**
    * `seconds` mueve lo que crece despacio y `dt`, lo que arde o se derrumba. `rally` es adónde
-   * irán las unidades del edificio elegido.
+   * irán las unidades del edificio elegido. `onBurn` avisa de cada uno que está ardiendo.
    */
-  update({ buildings, ghost, rally, seconds, dt, effects }: { buildings: Iterable<BuildingLook>; ghost: Ghost | null; rally: { x: number; z: number; player: number } | null; seconds: number; dt: number; effects: Effects }, camera: PerspectiveCamera, pixels: number, heightAt: HeightAt): void {
+  update({ buildings, ghost, rally, seconds, dt, effects, onBurn }: { buildings: Iterable<BuildingLook>; ghost: Ghost | null; rally: { x: number; z: number; player: number } | null; seconds: number; dt: number; effects: Effects; onBurn(x: number, z: number, fierce: number): void }, camera: PerspectiveCamera, pixels: number, heightAt: HeightAt): void {
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
     for (const copies of this.drawn) copies.begin()
     this.smoulder += dt
@@ -232,7 +232,8 @@ export class BuildingView {
         const near = scale / camera.position.distanceTo(this.ball.center) > NEAR
         ;(near ? kit.near : kit.far).add(cx, floor, cz, 1, player, 0, 0, 0)
         for (const [fx, fy, fz, size] of kit.fires) this.flames.add(cx + fx, floor + fy, cz + fz, size, 1, 0, 0, 1)
-        this.burn(building, kit, cx, floor, cz, dt, effects)
+        const fierce = this.burn(building, kit, cx, floor, cz, dt, effects)
+        if (fierce > 0) onBurn(cx, cz, fierce)
         kit.fan?.add(cx + kit.hub[0], floor + kit.hub[1], cz + kit.hub[2], 1, player, id, 0, 0)
       } else if (building.solid) {
         const progress = building.work / building.effort
@@ -254,10 +255,10 @@ export class BuildingView {
     return this.flames.count > 0
   }
 
-  /** Llamas y humo, más cuanto más dañado está. */
-  private burn({ id, health, strength }: BuildingLook, { hotspots: spots }: Kit, cx: number, floor: number, cz: number, dt: number, effects: Effects): void {
+  /** Llamas y humo, más cuanto más dañado está. Devuelve lo mucho que arde, de 0 a 1. */
+  private burn({ id, health, strength }: BuildingLook, { hotspots: spots }: Kit, cx: number, floor: number, cz: number, dt: number, effects: Effects): number {
     const lost = 1 - health / strength
-    if (lost < BURNS) return
+    if (lost < BURNS) return 0
     const fierce = (lost - BURNS) / (1 - BURNS)
     const count = Math.min(spots.length, 1 + Math.floor(fierce * spots.length))
     for (let k = 0; k < count; k++) {
@@ -268,6 +269,7 @@ export class BuildingView {
       // Unas dos bocanadas por segundo y por fuego.
       if (Math.floor(this.smoulder * 2.2 + k * 0.31) !== Math.floor((this.smoulder - dt) * 2.2 + k * 0.31)) effects.smoke(cx + fx, floor + fy + size * 0.6, cz + fz, 0.12 + fierce * 0.1)
     }
+    return fierce
   }
 
   /** Un edificio se viene abajo: se hunde entre polvo y deja un montón de escombros. */

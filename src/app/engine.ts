@@ -10,13 +10,15 @@ import { Disk } from './disk.ts'
 import type { Quality } from '../render/quality.ts'
 import type { KeyMap } from './keys.ts'
 import { Match, SPEEDS, type Options } from './match.ts'
-import { Music } from './music.ts'
+import { Music, type Sound } from './music.ts'
 import { PathClient } from './path-client.ts'
 import { Photographer } from './photo.ts'
 import { Keeper, Saves, type Card, type SavedGame } from './saves.ts'
 import { SCENE_SIDES, SCENE_WEATHER, sceneFlight } from './scene.ts'
 import { Showcase, townOf } from './showcase.ts'
 import { PLAYER, resolveSides, type Choice, type Side } from './sides.ts'
+import { Sounds } from './sounds.ts'
+import { Soundscape } from './soundscape.ts'
 import { weatherAt } from './weather.ts'
 
 /** Milisegundos entre dos avisos a los paneles de que el tiempo pasa: reservas, colas y obras. */
@@ -40,6 +42,8 @@ export class Engine {
   readonly view: View
   readonly commander: Commander
   readonly music = new Music()
+  readonly sounds = new Sounds()
+  private readonly soundscape: Soundscape
   /** Las partidas guardadas, y quien guarda la que se está jugando. */
   readonly saves = new Saves(new Disk())
   readonly keeper: Keeper
@@ -79,6 +83,7 @@ export class Engine {
     this.camera.onRoam = () => this.match?.signal('camara')
     this.commander = new Commander(canvas, view)
     this.commander.onPause = () => this.setPaused(!this.match?.paused)
+    this.soundscape = new Soundscape(this.sounds, this.music, view)
     this.photographer = new Photographer(canvas)
     this.keeper = new Keeper(this.saves, { camera: () => view.rig!, photo: () => this.photographer.take() })
     this.observer = new ResizeObserver(() => {
@@ -87,6 +92,7 @@ export class Engine {
     })
     this.observer.observe(canvas)
     document.addEventListener('visibilitychange', this.onVisibility)
+    document.addEventListener('click', this.onClick, true)
     addEventListener('pagehide', this.onLeave)
     // Un clic fuera de la página puede ser para cerrarla, y no todos los programas avisan al hacerlo.
     addEventListener('blur', this.onLeave)
@@ -105,6 +111,10 @@ export class Engine {
 
   private onLeave = (): void => this.keeper.rescue()
 
+  private onClick = ({ target }: MouseEvent): void => {
+    if (target instanceof Element && target.closest('button, a, label, summary')) this.sounds.cue('clic')
+  }
+
   start(): void {
     if (this.request) return
     this.last = this.since = performance.now()
@@ -117,6 +127,7 @@ export class Engine {
       this.match?.advance(dt)
       this.showcase?.advance(dt)
       this.view.render(dt)
+      this.soundscape.update(dt)
       this.keeper.update(now)
       this.commander.update()
       this.countFrame(now)
@@ -203,6 +214,11 @@ export class Engine {
     this.view.setQuality(quality)
   }
 
+  setSound(sound: Sound): void {
+    this.music.setSound(sound)
+    this.sounds.setSound(sound)
+  }
+
   /** Civilización y colores de la siguiente partida rápida. Se ven al momento. */
   setChoices(choices: readonly Choice[]): void {
     this.choices = choices
@@ -275,6 +291,7 @@ export class Engine {
     }
     this.match = this.commander.match = this.view.stage = match
     this.keeper.follow(match, card)
+    this.soundscape.follow(match)
     this.music.play(match.sides[PLAYER]!.civ, true)
     this.announce()
   }
@@ -282,6 +299,7 @@ export class Engine {
   private endMatch(): void {
     if (!this.match) return
     this.keeper.follow(null)
+    this.soundscape.follow(null)
     this.commander.place(null)
     this.commander.aim(false)
     this.match.dispose()
@@ -368,6 +386,7 @@ export class Engine {
     this.clearStage()
     this.music.stop()
     document.removeEventListener('visibilitychange', this.onVisibility)
+    document.removeEventListener('click', this.onClick, true)
     removeEventListener('pagehide', this.onLeave)
     removeEventListener('blur', this.onLeave)
     this.observer.disconnect()

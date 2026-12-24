@@ -401,7 +401,7 @@ export class Commander {
   }
 
   private startBuilding(match: Match, type: BuildingType): void {
-    if (match.builders.length === 0) match.say('Elige antes a los aldeanos que van a construir', 'mal')
+    if (match.builders.length === 0) match.refuse('Elige antes a los aldeanos que van a construir')
     else this.place(type)
   }
 
@@ -428,7 +428,10 @@ export class Commander {
   useGroup(n: number, { ctrlKey, shiftKey }: { ctrlKey: boolean; shiftKey: boolean }): void {
     const { match } = this
     if (!match) return
-    if (ctrlKey) return match.saveGroup(n)
+    if (ctrlKey) {
+      match.saveGroup(n)
+      return match.onCue('clic')
+    }
     if (!match.selection.recall(n, shiftKey && !match.watching)) return
     const now = performance.now()
     if (this.lastGroup.n === n && now - this.lastGroup.time < DOUBLE * 1.3) this.centerOn(match.selection.group(n))

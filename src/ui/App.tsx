@@ -287,7 +287,9 @@ export function App({ engine, initialQuality, initialKeys, initialChoices, initi
     onSound(next) {
       setSound(next)
       saveSound(next)
-      engine.music.setSound(next)
+      engine.setSound(next)
+      // Al mover el volumen de los efectos se oye uno, para saber cómo queda.
+      if (next.efectos !== sound.efectos) engine.sounds.cue('elegir_tropa')
     },
   }
 

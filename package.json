@@ -17,6 +17,7 @@
     "unidades": "node tools/build-units.ts",
     "edificios": "node tools/build-buildings.ts",
     "musica": "node tools/build-music.ts",
+    "sonidos": "node tools/build-sounds.ts",
     "retratos": "node tools/build-portraits.ts",
     "licencias": "node tools/build-licences.ts"
   },

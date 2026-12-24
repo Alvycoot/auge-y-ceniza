@@ -147,7 +147,7 @@ function Listen({ civ, music, sound, onSound }: { civ: CivId } & Listening) {
   }, [music, civ])
   const listen = () => {
     // Quien la pide quiere oírla, aunque antes la hubiera callado.
-    if (sound.silencio || sound.musica === 0) onSound({ musica: sound.musica || 60, silencio: false })
+    if (sound.silencio || sound.musica === 0) onSound({ ...sound, musica: sound.musica || 60, silencio: false })
     music.play(civ, false)
   }
   return (
@@ -157,7 +157,7 @@ function Listen({ civ, music, sound, onSound }: { civ: CivId } & Listening) {
         <Sign name={playing ? 'parar' : 'sonido'} />
         {playing ? 'Parar la música' : 'Escuchar su música'}
       </button>
-      {playing && <Scale label="Volumen" low="Nada" high="Fuerte" value={sound.musica} onChange={(musica) => onSound({ musica, silencio: false })} />}
+      {playing && <Scale label="Volumen" low="Nada" high="Fuerte" value={sound.musica} onChange={(musica) => onSound({ ...sound, musica, silencio: false })} />}
     </div>
   )
 }

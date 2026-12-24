@@ -19,6 +19,10 @@ Compuesta y tocada por código en `tools/music`, sin grabaciones ni sonidos de n
 - Vikingos: «Remos en la niebla», para arpa de crin, cuernos largos, coro y tambores graves. Está en `musica-vikingos.mp3`.
 - Egipcios: «La crecida», danza para flauta de caña, laúd, arpa y darbuka. Está en `musica-egipcios.mp3`.
 
+## Sonidos
+
+Golpes, avisos, pájaros y viento salen de las recetas de `tools/sounds`, sin grabaciones de nadie. Van todos en `sonidos.mp3`.
+
 ## Texturas
 
 Proceden de [Poly Haven](https://polyhaven.com), con licencia CC0 1.0. Solo se aprovechan el relieve y el brillo, juntos en superficies.webp y alturas.webp; los colores del juego son propios.

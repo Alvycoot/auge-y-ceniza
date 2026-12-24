@@ -3,7 +3,7 @@ import { CIV_IDS, traitsOf, type CivId } from '../../sim/civs.ts'
 import { ticksOf } from '../../sim/combat/weapons.ts'
 import { VILLAGER } from '../../sim/economy/rules.ts'
 import { RESOURCES } from '../../sim/map/types.ts'
-import { MAX_UNITS, Task, UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../../sim/units.ts'
+import { CIVIL, MAX_UNITS, Task, UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../../sim/units.ts'
 import { Copies } from '../copies.ts'
 import { SHADOW_LAYER } from '../layers.ts'
 import { styled, type Livery, type TeamColors } from '../liveries.ts'
@@ -14,16 +14,16 @@ import { createUnitMaterial, packWorn } from './unit-material.ts'
 
 /** Las animaciones de andar, de la más lenta a la más rápida, y después lo que se hace en el sitio; cada modelo usa las que tenga. */
 const CLIPS = ['quieto', 'andar', 'trotar', 'correr', 'talar', 'picar', 'martillar', 'recoger', 'cortar', 'descargar', 'cruzar', 'tirar', 'lancear', 'disparar', 'caer', 'desplomarse']
-/** Qué hace un aldeano en cada oficio y con qué herramienta. */
+/** Qué hace un aldeano en cada oficio, con qué herramienta y en qué momento del movimiento da el golpe, de 0 a 1. */
 const TRADES = {
-  comida: ['recoger', ''],
-  madera: ['talar', 'hacha'],
-  oro: ['picar', 'pico'],
-  piedra: ['picar', 'pico'],
-  cultivo: ['picar', 'azada'],
-  obra: ['martillar', 'martillo'],
+  comida: ['recoger', '', 0.45],
+  madera: ['talar', 'hacha', 0.37],
+  oro: ['picar', 'pico', 0.53],
+  piedra: ['picar', 'pico', 0.53],
+  cultivo: ['picar', 'azada', 0.53],
+  obra: ['martillar', 'martillo', 0.58],
 } as const
-type Trade = keyof typeof TRADES
+export type Trade = keyof typeof TRADES
 /** Con qué movimientos golpea cada tipo, por turnos, y qué enseña al hacerlo. `ready` es lo que se le ve también cuando no pelea. */
 const STRIKES: Record<UnitType, { clips: readonly string[]; part: string; ready: boolean }> = {
   aldeano: { clips: ['martillar'], part: 'hacha', ready: false },
@@ -39,6 +39,10 @@ const STRIKES: Record<UnitType, { clips: readonly string[]; part: string; ready:
 const FALLS = ['caer', 'desplomarse']
 /** Esqueletos de quien va a pie: los demás se inclinan con el terreno. */
 const ON_FOOT = ['persona', 'guardia']
+
+/** Los que van a caballo o tirados por uno, y casillas por segundo desde las que se les oye andar. */
+const HOOVES: readonly UnitType[] = ['jinete', 'carro', 'carreta']
+const AUDIBLE = 0.5
 
 /** Unidades de recurso a partir de las que se ve la carga. */
 const VISIBLE_LOAD = 3
@@ -75,6 +79,7 @@ interface Kind {
   shadow: Copies
   frames: DataTexture
   leans: boolean
+  hooves: boolean
 }
 
 /** Alguien que ha caído. */
@@ -116,8 +121,10 @@ export interface Scene {
   /** Alto del lienzo, en píxeles. */
   pixels: number
   heightAt(x: number, z: number): number
-  /** Avisa cuando un golpe llega a su sitio. */
-  onHit?(type: UnitType, x: number, y: number, z: number): void
+  /** Avisa cuando un golpe llega a su sitio; con `wall`, a un edificio. */
+  onHit?(type: UnitType, wall: boolean, x: number, y: number, z: number): void
+  /** Avisa de cada golpe de herramienta. */
+  onWork?(trade: Trade, x: number, z: number): void
 }
 
 function tradeOf(task: number, source: number): Trade | null {
@@ -150,6 +157,8 @@ export class UnitView {
   private readonly ball = new Sphere(new Vector3(), REACH)
   private readonly pose: Pose = { row: 0, before: 0, mix: 0 }
   private readonly act: Act = { clip: 0, phase: -1, urgent: false }
+  /** Cuántos van andando a la vista, soldados y caballos, y la suma de sus sitios. Los aldeanos no hacen ruido. */
+  readonly steps = { feet: { count: 0, x: 0, z: 0 }, hooves: { count: 0, x: 0, z: 0 } }
   /** Dónde se ha dibujado cada unidad en el último fotograma. */
   readonly shown = { x: new Float32Array(MAX_UNITS), y: new Float32Array(MAX_UNITS), z: new Float32Array(MAX_UNITS) }
 
@@ -221,16 +230,18 @@ export class UnitView {
       shadow,
       frames,
       leans: !ON_FOOT.includes(model.rig),
+      hooves: HOOVES.includes(type),
     }
     this.kinds.set(name, kind)
     return kind
   }
 
   update(scene: Scene, dt: number): void {
-    const { units, shows, sources, between, stepsPerSecond, camera, pixels, heightAt, onHit } = scene
+    const { units, shows, sources, between, stepsPerSecond, camera, pixels, heightAt, onHit, onWork } = scene
     const { Unit, Position, Heading, Previous, Job, Fight } = units.data
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
     for (const level of this.drawn) level.begin()
+    for (const step of Object.values(this.steps)) step.count = step.x = step.z = 0
     /** Alto en píxeles de una unidad que está a una casilla de la cámara. */
     const tall = (HEIGHT * pixels) / (2 * Math.tan((camera.fov * Math.PI) / 360))
 
@@ -266,7 +277,9 @@ export class UnitView {
         act.phase = -1
         act.urgent = false
       }
-      this.animator.update(id, kind.clips, Math.sqrt(dx * dx + dz * dz) * stepsPerSecond, dt, this.pose, act)
+      const { animator } = this
+      const [clip, phase] = [animator.clipOf(id), animator.phaseOf(id)]
+      animator.update(id, kind.clips, Math.sqrt(dx * dx + dz * dz) * stepsPerSecond, dt, this.pose, act)
       const worn = packWorn(Unit.player[id]!, tool, Job.load[id]! >= VISIBLE_LOAD ? FIRST_LOAD + Job.kind[id]! : 0)
       this.row[id] = this.pose.row
       this.worn[id] = worn
@@ -280,7 +293,15 @@ export class UnitView {
       hz /= length
       if (onHit && swing >= kind.wind && before >= 0 && before < kind.wind) {
         const reach = Unit.radius[id]! + 0.35
-        onHit(UNIT_TYPES[Unit.type[id]!]!, x + hx * reach, y + 0.55, z + hz * reach)
+        onHit(UNIT_TYPES[Unit.type[id]!]!, Fight.foe[id]! < 0, x + hx * reach, y + 0.55, z + hz * reach)
+      }
+      // Los del oficio llevan su propio ritmo: el golpe cae cuando el movimiento pasa por su momento.
+      if (onWork && trade && act?.phase === -1 && clip === act.clip && passes(phase, animator.phaseOf(id), TRADES[trade][2])) onWork(trade, x, z)
+      if (animator.paceOf(id) > AUDIBLE && (kind.hooves || !CIVIL[Unit.type[id]!])) {
+        const step = kind.hooves ? this.steps.hooves : this.steps.feet
+        step.count++
+        step.x += x
+        step.z += z
       }
       const lean = kind.leans ? slope(heightAt, x, z, hx, hz) : 0
       this.put(kind, tall / camera.position.distanceTo(this.ball.center), x, y, z, lean, this.pose, worn, hx, hz, (id * 0.754877) % 1)
@@ -384,6 +405,9 @@ export class UnitView {
     this.group.clear()
   }
 }
+
+/** ¿Ha pasado un movimiento que se repite por un momento suyo? */
+const passes = (before: number, now: number, moment: number): boolean => (before <= now ? before < moment && now >= moment : before < moment || now >= moment)
 
 /** Lo que sube el terreno hacia delante. */
 const slope = (heightAt: Scene['heightAt'], x: number, z: number, hx: number, hz: number): number => (heightAt(x + hx * 0.4, z + hz * 0.4) - heightAt(x - hx * 0.4, z - hz * 0.4)) / 0.8

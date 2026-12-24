@@ -18,6 +18,7 @@ import { Lookout } from './lookout.ts'
 import { ALARM_TEXT, eventText, goalText, listOf, refusalText, SITE_TEXT, type Message } from './messages.ts'
 import { Selection } from './selection.ts'
 import { PLAYER, sideName, type Side } from './sides.ts'
+import type { SoundName } from './sounds.ts'
 import { Talk } from './talk.ts'
 import { weatherAt } from './weather.ts'
 
@@ -142,6 +143,8 @@ export class Match implements Stage {
   messages: readonly Message[] = []
   news: Stage['news'] = []
   onMessages: () => void = () => {}
+  /** Algo que manda quien juega, o que tiene que saber ya, y con qué suena. */
+  onCue: (sound: SoundName) => void = () => {}
   /** Se ha acabado: `outcome` dice cómo. */
   onFinish: () => void = () => {}
   /** Pasos pendientes de dar. */
@@ -547,6 +550,7 @@ export class Match implements Stage {
   private point(units: readonly number[], x: number, y: number, radius: number, foe = false): void {
     this.sent = units
     this.goals = [{ x, z: y, radius, age: 0, foe }]
+    this.onCue(foe ? 'ataque' : 'orden')
   }
 
   stop(): void {
@@ -554,19 +558,21 @@ export class Match implements Stage {
     this.simulation.order({ kind: 'stop', player: PLAYER, units: [...this.selected] })
     this.goals = []
     this.sent = []
+    this.onCue('orden')
   }
 
   private setRally(building: Building, x: number, y: number): void {
     if (!BUILDINGS[building.type].entrena) return
     this.simulation.order({ kind: 'rally', player: PLAYER, building: building.id, x, y })
     this.goals = [{ x, z: y, radius: 0.6, age: 0 }]
+    this.onCue('orden')
   }
 
   /** ¿Se puede empezar a colocar este edificio? Si no, dice por qué. */
   canPlace(type: BuildingType): boolean {
     if (this.builders.length === 0) return false
     const refusal = this.economy.refusesBuilding(PLAYER, type)
-    if (refusal) this.say(refusalText(refusal, this.me, BUILDING_COST[type], BUILDINGS[type].edad), 'mal')
+    if (refusal) this.refuse(refusalText(refusal, this.me, BUILDING_COST[type], BUILDINGS[type].edad))
     return refusal === null
   }
 
@@ -575,10 +581,11 @@ export class Match implements Stage {
     if (!this.canPlace(type)) return false
     const { problem } = this.economy.site(PLAYER, type, x, y)
     if (problem) {
-      this.say(SITE_TEXT[problem], 'mal')
+      this.refuse(SITE_TEXT[problem])
       return false
     }
     this.simulation.order({ kind: 'build', player: PLAYER, units: this.builders, type, x, y, later })
+    this.onCue('colocar')
     return true
   }
 
@@ -588,7 +595,8 @@ export class Match implements Stage {
     const index = UNIT_TYPES.indexOf(unit)
     if (!ready || !me.traits.trains[ready.type].includes(index)) return
     const refusal = this.economy.refusesTraining(PLAYER, ready, index)
-    if (refusal) return this.say(refusalText(refusal, me, UNIT_COST[index]!, UNIT_STATS[index]!.edad), 'mal')
+    if (refusal) return this.refuse(refusalText(refusal, me, UNIT_COST[index]!, UNIT_STATS[index]!.edad))
+    this.onCue('clic')
     // Las que no se puedan pagar, la simulación no las pone.
     for (let k = 0; k < count; k++) this.simulation.order({ kind: 'train', player: PLAYER, building: ready.id, unit })
   }
@@ -603,7 +611,8 @@ export class Match implements Stage {
     const { ready, me } = this
     if (!ready || !BUILDINGS[ready.type].avanza) return
     const refusal = this.economy.refusesAdvance(PLAYER, ready)
-    if (refusal) return refusal === 'ya' && !me.advancing ? undefined : this.say(refusalText(refusal, me, AGE_COST[me.age + 1] ?? []), 'mal')
+    if (refusal) return refusal === 'ya' && !me.advancing ? undefined : this.refuse(refusalText(refusal, me, AGE_COST[me.age + 1] ?? []))
+    this.onCue('orden')
     this.simulation.order({ kind: 'advance', player: PLAYER, building: ready.id })
   }
 
@@ -624,6 +633,12 @@ export class Match implements Stage {
     this.onMessages()
   }
 
+  /** Dice por qué no se puede hacer lo que se ha pedido. */
+  refuse(text: string): void {
+    this.say(text, 'mal')
+    this.onCue('error')
+  }
+
   /** Avisa de un ataque una sola vez, dure lo que dure. */
   private raiseAlarm({ what, x, y }: Extract<GameEvent, { kind: 'hurt' }>): void {
     const same = this.alarms.find((alarm) => (alarm.x - x) * (alarm.x - x) + (alarm.y - y) * (alarm.y - y) < ALARM_REACH * ALARM_REACH)
@@ -637,6 +652,7 @@ export class Match implements Stage {
     if (this.tick < this.hushed[what] || (what === 'tropa' && this.onScreen(x, y))) return
     this.hushed[what] = this.tick + HUSH[what] * TICKS
     this.say(ALARM_TEXT[what], 'mal', { x, y })
+    this.onCue('aviso')
   }
 
   /** Levanta la niebla, para mirar el mapa al acabar. */

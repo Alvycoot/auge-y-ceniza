@@ -1,0 +1,55 @@
+{
+  "tipos": {
+    "hacha": { "volumen": 0.42, "descanso": 70, "juntos": 4 },
+    "pico": { "volumen": 0.34, "descanso": 80, "juntos": 4 },
+    "azada": { "volumen": 0.34, "descanso": 90, "juntos": 3 },
+    "bayas": { "volumen": 0.18, "descanso": 650, "juntos": 2 },
+    "martillo": { "volumen": 0.38, "descanso": 80, "juntos": 4 },
+    "arbol": { "volumen": 0.5, "descanso": 350, "juntos": 3 },
+
+    "espada": { "volumen": 0.5, "descanso": 45, "juntos": 7 },
+    "arco": { "volumen": 0.42, "descanso": 50, "juntos": 6 },
+    "flecha": { "volumen": 0.3, "descanso": 55, "juntos": 5 },
+    "catapulta": { "volumen": 0.8, "descanso": 120, "juntos": 4 },
+    "piedra": { "volumen": 0.85, "descanso": 120, "juntos": 4 },
+    "derrumbe": { "volumen": 0.95, "descanso": 300, "juntos": 3 },
+    "fuego": { "volumen": 0.3, "descanso": 900, "juntos": 2 },
+    "caida": { "volumen": 0.42, "descanso": 90, "juntos": 5 },
+    "pasos": { "volumen": 0.24, "descanso": 330, "juntos": 2 },
+    "cascos": { "volumen": 0.28, "descanso": 300, "juntos": 2 },
+
+    "clic": { "volumen": 0.24, "descanso": 40, "juntos": 2 },
+    "elegir_tropa": { "volumen": 0.32, "descanso": 90, "juntos": 2 },
+    "elegir_aldeano": { "volumen": 0.28, "descanso": 90, "juntos": 2 },
+    "elegir_edificio": { "volumen": 0.34, "descanso": 90, "juntos": 2 },
+    "orden": { "volumen": 0.3, "descanso": 120, "juntos": 2 },
+    "ataque": { "volumen": 0.42, "descanso": 250, "juntos": 2 },
+    "colocar": { "volumen": 0.42, "descanso": 90, "juntos": 3 },
+    "error": { "volumen": 0.36, "descanso": 250, "juntos": 1 },
+    "mensaje": { "volumen": 0.26, "descanso": 400, "juntos": 1 },
+
+    "obra": { "volumen": 0.42, "descanso": 1500, "juntos": 1, "afinado": true },
+    "listo": { "volumen": 0.3, "descanso": 500, "juntos": 2 },
+    "edad": { "volumen": 0.7, "descanso": 3000, "juntos": 1, "afinado": true },
+    "aviso": { "volumen": 0.6, "descanso": 4000, "juntos": 1, "afinado": true },
+    "objetivo": { "volumen": 0.55, "descanso": 1000, "juntos": 1, "afinado": true },
+    "perdido": { "volumen": 0.5, "descanso": 3000, "juntos": 1, "afinado": true },
+    "victoria": { "volumen": 0.8, "descanso": 5000, "juntos": 1, "afinado": true },
+    "derrota": { "volumen": 0.75, "descanso": 5000, "juntos": 1, "afinado": true },
+
+    "pajaro": { "volumen": 0.2, "descanso": 1500, "juntos": 2 },
+    "paloma": { "volumen": 0.17, "descanso": 6000, "juntos": 1 },
+    "aguila": { "volumen": 0.2, "descanso": 9000, "juntos": 1 },
+    "viento": { "volumen": 0.27, "descanso": 3000, "juntos": 2 },
+    "orilla": { "volumen": 0.24, "descanso": 1500, "juntos": 2 },
+    "grillos": { "volumen": 0.1, "descanso": 2500, "juntos": 1 }
+  },
+  "ambiente": {
+    "llanura": { "pajaro": 8, "paloma": 38, "viento": 45 },
+    "bosque": { "pajaro": 5, "paloma": 24, "viento": 34 },
+    "desierto": { "viento": 13, "aguila": 55 },
+    "paso": { "viento": 12, "aguila": 40, "pajaro": 24 },
+    "agua": { "orilla": 4 },
+    "alba": { "grillos": 5, "pajaro": 9 }
+  }
+}
