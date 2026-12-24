@@ -6,9 +6,57 @@ La gráfica del equipo de medida rinde más o menos el doble que una de gama med
 
 ## Cómo repetir la medida
 
-Abre el juego con `?medir` al final de la dirección, cierra lo demás que use la gráfica y deja la ventana a la vista medio minuto. Juega con 500 unidades elegidas que van y vienen sin parar, a 1920 × 1080 y sin el tope de la pantalla, y espera a que la gráfica termine cada tanda. Incluye la simulación, las animaciones, las sombras, los aros de selección y las barras de vida. Al final repite la medida con una base entera de 45 edificios y en plena batalla, con 250 unidades contra otras 250.
+Abre el juego con `?medir` al final de la dirección, cierra lo demás que use la gráfica y deja la ventana a la vista hasta que termine. Juega con 500 unidades elegidas que van y vienen sin parar, a 1920 × 1080 y sin el tope de la pantalla, y espera a que la gráfica termine cada tanda. Incluye la simulación, las animaciones, las sombras, los aros de selección y las barras de vida. Al final repite la medida con una base entera de 45 edificios, en plena batalla, con 250 unidades contra otras 250, y a la orilla de un lago.
+
+Son 39 pruebas y tardan alrededor de minuto y medio. Con `?medir=efectos`, `?medir=lago` o cualquier otra palabra se hacen solo las que la lleven en el nombre.
 
 Para comparar dos versiones hay que medirlas una detrás de otra: con el equipo ocupado, los resultados pueden bajar a la mitad.
+
+## Fase 8: pulido (24 de diciembre de 2026)
+
+Se añaden los cinco efectos gráficos avanzados, uno a uno, el amanecer y los sonidos.
+
+Como en las fases 6 y 7, la ventana no estaba en primer plano y todo fue más o menos a la mitad de velocidad. Las dos versiones se midieron una detrás de otra, dos veces cada una.
+
+**Antes y después, en un bosque mediano con calidad media y 500 unidades elegidas:**
+
+| Versión | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Fase 7 | 287 y 282 | 287 y 271 | 293 y 281 |
+| **Fase 8** | **237 y 234** | **231 y 233** | **231 y 229** |
+| Fase 7, batalla de 250 contra 250 | 236 y 232 | 222 y 230 | 217 y 223 |
+| **Fase 8, batalla de 250 contra 250** | **183 y 188** | **181 y 178** | **179 y 176** |
+| Fase 7, con una base entera | 225 y 228 | 214 y 220 | 229 y 229 |
+| **Fase 8, con una base entera** | **197 y 186** | **184 y 172** | **189 y 194** |
+
+Todo junto cuesta unos 0,7 ms por imagen, y uno en plena batalla. Incluso a media velocidad, la calidad media ronda el listón en lo más cargado y lo pasa en lo demás. No ha hecho falta simplificar nada.
+
+**Imágenes por segundo en cada calidad:**
+
+| Calidad | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Baja | 495 y 496 | 525 y 494 | 527 y 505 |
+| **Media** | **237 y 234** | **231 y 233** | **231 y 229** |
+| Alta | 167 y 164 | 161 y 163 | 202 y 205 |
+
+**Cada efecto.** Milisegundos por imagen que se ganan al quitarlo:
+
+| Efecto | Calidad | Coste |
+| --- | --- | ---: |
+| Resplandor, con fuego a la vista | Media y alta | 0,4 |
+| Contorno de las unidades | Media y alta | 0,2 |
+| Luces en el fondo del agua, a la orilla de un lago | Media y alta | 0,2 |
+| Reflejo, a la orilla de un lago | Alta | 0,5 a 1,1 |
+| Niebla de los valles | Alta | Hasta 0,5 |
+| Luz a través de las hojas | Media y alta | No se nota |
+
+**Lo que se descartó o se cambió al medir:**
+
+- El resplandor empezó con el nodo oficial de Three.js, que hace doce pases, y la calidad media bajaba a 194. El de ahora hace tres, pequeños, y ninguno si no hay fuego a la vista.
+- El contorno aprovecha un pase que ya se hacía para la sombra de los rincones.
+- El agua iba en trozos de 16 casillas y desde lejos eran unos 30 envíos más a la gráfica. En una sola pieza, los mapas grandes subieron de unas 187 imágenes a unas 206. El reflejo solo se calcula si el encuadre coge la parte mojada del mapa.
+
+**Los sonidos** no entran en estas medidas. En una batalla de 125 contra 125, con 34 sonidos por segundo, ocupan 0,14 ms por imagen de media y 1 ms en la peor. Del mapa nunca suenan más de 18 a la vez.
 
 ## Fase 7: la campaña (24 de diciembre de 2026)
 

@@ -36,7 +36,7 @@ Todas comparten recursos, edades y tropas básicas. Lo que las distingue está e
 
 - Las unidades propias salen en la Edad de la Fragua, del cuartel o del establo.
 - El rival automático también las usa. Con `civs` se comprueba que ninguna civilización gane siempre a las demás: entre rivales iguales, cada una acaba con entre el 47 % y el 53 % de la riqueza.
-- La música de la civilización de quien juega suena de fondo. Es original: las partituras están en `tools/music` y un programa las convierte en sonido, sin grabaciones ni instrumentos ajenos.
+- La música de la civilización de quien juega suena de fondo.
 
 ## Colores
 
@@ -74,7 +74,7 @@ Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los coste
 | Berserker | Grupos apretados | Arqueros, legionarios y carros |
 | Carro de guerra | Berserkers | Nadie en especial, pero aguanta poco |
 
-- **Daño.** Cada arma tiene un daño, un alcance y una ventaja contra ciertas clases; las corazas restan un poco. A igual gasto gana quien lleva la ventaja, y un ejército variado gana a cualquiera de un solo tipo. Lo que promete la ficha de cada tropa se comprueba con batallas en las pruebas.
+- **Daño.** Cada arma tiene un daño, un alcance y una ventaja contra ciertas clases; las corazas restan un poco. A igual gasto gana quien lleva la ventaja, y un ejército variado gana a cualquiera de un solo tipo, también a uno grande de catapultas: no pueden disparar a quien ya tienen encima. Lo que promete la ficha de cada tropa se comprueba con batallas en las pruebas.
 - **Órdenes.** Clic derecho sobre un rival lo ataca. Con «Avanzar atacando», el grupo va hacia un sitio y se para a pelear con lo que encuentre. Andando sin más, no se detiene por nadie.
 - **Por su cuenta.** Quien está quieto ataca a los que se acercan, acude si golpean a un compañero cercano y luego vuelve a su sitio. Los aldeanos solo pelean si se lo mandan.
 - **Edificios.** Flechas y espadas les hacen poco; para derribarlos están las catapultas. Los dañados arden y los aldeanos los reparan. Las torres y el centro urbano disparan solos.
@@ -119,7 +119,7 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 - En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la propia de la civilización.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
 - Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar. Una misma tecla puede servir para una cosa con tropas y para otra con aldeanos o en un edificio.
-- Un aviso dice cuándo y dónde atacan, y con una tecla se va allí. La pausa deja mirar el mapa y dar órdenes, y cuenta cuántas esperan. Elegir una velocidad la quita.
+- Un aviso dice cuándo y dónde atacan, y con una tecla se va allí. La pausa deja mirar el mapa y dar órdenes, y cuenta cuántas esperan. Lo que se manda construir se queda dibujado en su sitio, y lo que cuesta se descuenta al momento: no se puede encargar más de lo que se puede pagar. Elegir una velocidad la quita.
 - Un grupo anda al paso del más lento y forma al llegar: infantería delante, caballería, arqueros, asedio y, detrás, aldeanos.
 - Ctrl+W cierra la pestaña en cualquier navegador. En pantalla completa, Chrome y Edge permiten evitarlo; por eso el juego la propone. Si la partida ya va avanzada, el navegador pregunta antes de cerrar y, en cualquier caso, queda guardada.
 - Escape deja lo que se esté haciendo, paso a paso: lo que se está colocando, lo elegido y, si no queda nada, abre el menú de pausa. Dentro del menú, vuelve atrás.
@@ -135,6 +135,16 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 | Pausa | Seguir, guardar, cargar, ajustes, volver a empezar y salir. |
 | Final | Victoria o derrota, las cuentas de cada bando y una gráfica con el ejército y los recursos de todos, minuto a minuto. En una misión, además, los objetivos y el paso a la siguiente. |
 | Ajustes | Gráficos, sonido y controles. Son los mismos en el menú, en la pausa y durante la partida. |
+
+## Sonido
+
+Todo es original y sale de un programa, sin grabaciones ni instrumentos ajenos. La música son partituras escritas nota a nota (`tools/music`), y los ruidos, recetas (`tools/sounds`).
+
+- **Qué se oye.** El trabajo de los aldeanos, los golpes, las flechas y las piedras, los árboles y los edificios que caen, el fuego, los pasos de la tropa, y un sonido para cada orden, aviso y final.
+- **De fondo.** Cada paisaje tiene lo suyo: pájaros en el bosque, viento en el desierto y en la montaña, la orilla cerca del agua y grillos al amanecer.
+- **Dónde.** Lo del mapa se oye más cuanto más cerca está la cámara, y por el lado en el que pasa. Lo que tapa la niebla de guerra no se oye.
+- **En una batalla** no suena todo a la vez: de cada ruido hay un máximo, y entre dos iguales, un descanso. Cada uno tiene varias versiones, para que no canse.
+- **Ajustes.** Música y efectos tienen cada uno su volumen. La música baja sola un momento cuando llega una edad nueva o se acaba la partida.
 
 ## Partidas guardadas
 
@@ -162,18 +172,24 @@ Pocos polígonos y colores propios. Modelos y texturas con licencia CC0, siempre
 
 **Con el juego ya jugable, de uno en uno y en este orden:**
 
-1. Resplandor solo en fuego y antorchas.
-2. Contorno de luz para distinguir las unidades.
-3. Agua con reflejos y destellos en el fondo.
-4. Niebla volumétrica en valles y amaneceres, distinta de la niebla de guerra.
-5. Luz que atraviesa hojas y primeros planos.
+| Efecto | Qué se ve | Calidad |
+| --- | --- | --- |
+| 1. Resplandor | Un halo alrededor de las llamas y las antorchas, y de nada más. Hay fuego encendido en los centros urbanos, los cuarteles y las torres. | Media y alta |
+| 2. Contorno | Una línea de luz fina en la cabeza y los hombros de cada unidad, con el tono de su bando. | Media y alta |
+| 3. Agua | Más transparente de frente y más espejo de lado. | Todas |
+| | La luz dibuja redes en el fondo. | Media y alta |
+| | Árboles, edificios y tropas se reflejan en ella. | Alta |
+| 4. Niebla de los valles | Tiene volumen: se posa en lo hondo, y los tejados y las copas asoman. No tapa a nadie, eso lo hace la niebla de guerra. | Alta |
+| 5. Hojas | El sol atraviesa las copas, las matas y los cultivos, y tiñe su lado en sombra. De cerca se nota más. | Media y alta |
+
+**La hora.** Cada partida empieza al amanecer, con el sol bajo, la luz dorada y niebla en los valles, y a los tres minutos y medio ya es de día. En la misión de los martillos la niebla no se levanta.
 
 ## Rendimiento
 
 - Objetivo: 500 unidades a 60 imágenes por segundo en un PC de gama media.
 - Calidad baja, media y alta; cada efecto se puede quitar por separado.
-- El reflejo del agua y la niebla volumétrica van a media resolución y solo en calidad alta.
-- Se mide antes y después de cada efecto, con 500 unidades. Si la calidad media no llega, se simplifica.
+- El reflejo del agua y la niebla de los valles van a media resolución y solo en calidad alta.
+- Se mide antes y después de cada efecto, con 500 unidades. Si la calidad media no llega, se simplifica. Los resultados están en [RENDIMIENTO.md](RENDIMIENTO.md).
 
 ## Técnica
 
@@ -183,7 +199,7 @@ La simulación va separada del dibujo y a paso fijo: con la misma semilla y las 
 
 ## Fases
 
-Cada fase termina con las pruebas pasadas, el juego publicado y una lista de qué probar.
+Cada una terminó con las pruebas pasadas, el juego publicado y una lista de qué probar. Las ocho están hechas.
 
 | Fase | Qué se puede hacer al acabarla |
 | --- | --- |
@@ -194,4 +210,4 @@ Cada fase termina con las pruebas pasadas, el juego publicado y una lista de qu�
 | 5. Civilizaciones y colores | Elegir bando, colores y música. |
 | 6. Menús | Usar todas las pantallas, guardar y cargar. |
 | 7. Misiones | Jugar la campaña. |
-| 8. Pulido | Ver los cinco efectos avanzados. |
+| 8. Pulido | Ver los cinco efectos avanzados, oír lo que pasa y jugar con la dificultad ajustada. |

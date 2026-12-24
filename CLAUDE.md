@@ -1,6 +1,8 @@
 # Auge y Ceniza: Low Poly Edition. Guía de trabajo
 
-Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases están en `docs/DISENO.md`. **Hechas: fases 1 a 7.** Al acabar una fase se publica, se explica en español sencillo qué probar y se espera respuesta antes de seguir.
+Juego de estrategia en tiempo real para navegador. El diseño está en `docs/DISENO.md`. **Las ocho fases están hechas.** Cada cambio grande se publica, se explica en español sencillo qué probar y se espera respuesta antes de seguir.
+
+Es la primera de varias ediciones sobre la misma base, cada una con su estilo gráfico. Qué es de todas y qué es solo de esta lo dice «Ediciones», en `docs/DISENO.md`: al añadir algo, ponlo en su lado.
 
 ## Órdenes
 
@@ -16,10 +18,11 @@ Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases e
 | `npm run retratos -- <carpeta de unidades>` | Dibuja a los personajes de la campaña con las piezas de las tropas |
 | `npm run edificios -- <carpeta vacía>` | Rehace `edificios.bin`: piezas de KayKit y propias |
 | `npm run musica [-- romanos …]` | Compone y graba las piezas de cada civilización: unos 45 segundos las tres |
+| `npm run sonidos` | Fabrica los efectos de sonido, `sonidos.mp3` y `cortes.json`: unos diez segundos |
 
 `tools/draw-maps.ts` y `tools/try-map.ts` dibujan mapas y buscan semillas problemáticas en cantidad. `node tools/try-marches.ts marcha` y `… revuelo` juegan 24 mapas con 500 unidades y cuentan las que se atascan: pásalos al tocar `movement.ts`, `formation.ts` o `paths/`. `node tools/try-economy.ts` juega 24 partidas de 15 minutos con un jugador automático y dice en qué minuto llega a cada meta: pásalo al tocar `economy/` o los costes. Todos los fallos tienen que salir a 0; las pruebas normales no cubren tantos casos.
 
-`node tools/try-battles.ts 1200 base` enfrenta ejércitos del mismo precio, y con `romanos`, `vikingos` o `egipcios`, a la unidad propia de cada uno: pásalo al tocar `unidades.json` o `combat/`. Con un solo presupuesto engaña: prueba también 2400. `node tools/try-matches.ts dificil-normal,normal-facil 4` juega partidas enteras entre rivales automáticos, unas veinte en veinte segundos: pásalo al tocar `ai/`, los costes o las armas. Cada dificultad tiene que ganar a la de debajo; entre iguales es normal que no acaben. Al tocar una civilización, `… civs 4 civ 24` enfrenta a todas: la parte de riqueza de cada una tiene que quedar entre el 47 % y el 53 %, y el resultado baila unos dos puntos según las semillas.
+`node tools/try-battles.ts 1200 base` enfrenta ejércitos del mismo precio, y con `romanos`, `vikingos` o `egipcios`, a la unidad propia de cada uno: pásalo al tocar `unidades.json` o `combat/`. Con un solo presupuesto engaña: prueba también 2400 y 3600. Con pocas catapultas todo parecía bien, y muchas juntas ganaban a cualquiera. `node tools/try-matches.ts dificil-normal,normal-facil 4` juega partidas enteras entre rivales automáticos, unas veinte en veinte segundos: pásalo al tocar `ai/`, los costes o las armas. Cada dificultad tiene que ganar a la de debajo; entre iguales es normal que no acaben. Al tocar una civilización, `… civs 4 civ 24` enfrenta a todas: la parte de riqueza de cada una tiene que quedar entre el 47 % y el 53 %, y el resultado baila unos dos puntos según las semillas.
 
 `node tools/try-missions.ts paso,vado facil,normal,dificil 6 detalle` juega misiones enteras, y `todas` las seis; cada dificultad la juega alguien de su nivel. Pásalo al tocar una misión, un arma o un coste. Fácil y normal se tienen que ganar casi siempre, y difícil, más de la mitad de las veces. Una persona tarda entre una vez y media y el doble.
 
@@ -30,12 +33,12 @@ Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bu
 Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 
 - `src/ui`: pantallas en React. Hablan con el juego a través de `Engine`. `App.tsx` decide cuál toca y `texts.ts` escribe horas, fechas y resúmenes.
-- `src/app`: bucle, partida en curso (`match.ts`), selección, órdenes, teclas, ajustes guardados y medición. `sides.ts` reparte civilizaciones y colores, `showcase.ts` es el pueblo de muestra, `scene.ts` el fondo del menú, `campaign.ts` lo conseguido en la campaña, `talk.ts` los diálogos, `saves.ts` las partidas guardadas y `music.ts`, la música.
-- `src/render`: Three.js. No decide nada del juego. Las unidades, en `units/`; los edificios, en `buildings/`.
+- `src/app`: bucle, partida en curso (`match.ts`), selección, órdenes, teclas, ajustes guardados y medición. `sides.ts` reparte civilizaciones y colores, `showcase.ts` es el pueblo de muestra, `scene.ts` el fondo del menú, `campaign.ts` lo conseguido en la campaña, `talk.ts` los diálogos, `saves.ts` las partidas guardadas, `weather.ts` la hora y la niebla de cada momento, `music.ts` la música, `sounds.ts` lo que hace sonar un ruido y `soundscape.ts`, qué suena y cuándo.
+- `src/render`: Three.js. No decide nada del juego. Las unidades, en `units/`; los edificios, en `buildings/`. Los efectos, cada uno en su archivo: `glow.ts` (resplandor), `units/contour.ts`, `water.ts` y `mirror.ts` (agua y reflejo), `mist.ts` (niebla de los valles), `daylight.ts` (sol y cielo) y `translucent.ts` (hojas).
 - `src/worker`: hilos aparte, para mapas, rutas y fotos de las partidas.
 - `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `paths/`, los caminos; `economy/`, recursos, edificios, aldeanos y colas; `combat/`, armas y pelea; `civs.ts`, las ventajas de cada civilización; `sight.ts`, la niebla de guerra; `missions/`, los guiones de la campaña; `ai/`, el rival automático.
 - `src/data`: JSON con el nombre del juego y su edición (`juego.json`), civilizaciones, unidades, tropas, edificios, edades, dificultades, mapas, recursos, colores, cámara, teclas y calidad, y en `misiones/`, la campaña.
-- `tools`: lo que fabrica los recursos del juego y lo que juega solo para equilibrarlo. `units/` y `buildings/` modelan; `music/` compone.
+- `tools`: lo que fabrica los recursos del juego y lo que juega solo para equilibrarlo. `units/` y `buildings/` modelan; `music/` compone, y `sounds/` fabrica los ruidos.
 
 ## Reglas
 
@@ -56,6 +59,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 
 - Para pasar de una pantalla a otra se usa `travel`, en `App.tsx`: baja el telón, hace el cambio y lo sube. Cambiar de mapa sin él se ve a tirones.
 - `engine.show` pone un mapa con su modo (`menu`, `mapa`, `bandos` o `jugar`) y `engine.resume` abre una partida guardada.
+- En pausa, las órdenes se juntan. `match.me`, `match.queueOf` y `match.site` ya cuentan con ellas: los paneles preguntan ahí y no a la economía. `me` puede ser una copia, así que hay que pedirla en cada `usePulse` y no guardarla.
 - Hay dos formas de parar el tiempo: `paused`, la de quien juega, que deja mirar y dar órdenes, y `held`, la del menú de pausa, que no deja nada. No las mezcles: al cerrar el menú tiene que quedar como estaba.
 - El menú de pausa es un `<dialog>` y va fuera de `.partida`, para que lo de detrás no reciba teclas ni clics.
 
@@ -104,10 +108,14 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Los materiales leen los colores de `TeamColors` en cada imagen: cambiar un color no rehace nada. Cambiar de civilización sí rehace el pueblo de muestra.
 - «Fuerte contra» y «Débil ante» salen de las armas y las corazas (`matchups.ts`), y `ventajas.test.ts` lo comprueba con batallas. Si cambias un arma y falla, la ficha estaría mintiendo.
 
-## Música
+## Música y sonidos
 
 - Las piezas están escritas nota a nota en `tools/music`, y los instrumentos salen de cuentas: nada de grabaciones ajenas. Un compás al que le falten o le sobren tiempos no se deja grabar.
-- El navegador no deja sonar nada hasta el primer clic; `Music` ya lo tiene en cuenta. Los efectos de sonido llegan en la fase 8.
+- El navegador no deja sonar nada hasta el primer clic; `Music` y `Sounds` ya lo tienen en cuenta.
+- Un sonido nuevo va en tres sitios con el mismo nombre: la receta en `tools/sounds/recipes.ts`, su volumen en `sonidos.json` y su corte en `cortes.json`, que lo escribe `npm run sonidos`. Una prueba los compara.
+- Lo que pasa en el mapa se pide con `sounds.noise`, que cuenta la distancia y el lado y, de los iguales de un fotograma, solo deja el más fuerte. Los avisos y los clics van con `cue`, y desde `match.ts`, con `onCue`.
+- El dibujo no sabe nada de sonidos: cuenta los golpes, tajos y disparos que enseña por `Listener`, en `view.ts`. Así cada ruido cae con su gesto.
+- El MP3 empieza 25 ms tarde; los cortes ya lo llevan descontado. En Howler, primero `stereo`, luego `rate` y al final `volume`.
 
 ## Combate y niebla
 
@@ -118,6 +126,15 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - El rival decide con `sight.known` y `sight.seesAt`. Si mira la vida o el sitio de algo que no ve, hace trampas.
 - Cuando un recurso se llena o se agota, los aldeanos pasan solos al de al lado, y puede ser de otro bando. El rival lo mira con `isForeign` antes de recoger o construir.
 - La casa (`household.ts`) y el ejército (`warband.ts`) del rival piensan por turnos; sus órdenes pasan por `refusesBuilding` y `site` como las de cualquiera.
+
+## Efectos gráficos
+
+- Uno que se pueda quitar se apunta en cuatro sitios: `SWITCHES`, en `quality.ts`; los tres niveles de `calidad.json`; `EFFECTS`, en `GraphicsSettings.tsx`, y una medida «sin …» en `benchmark.ts`.
+- Cada pase que vuelve a dibujar la escena cuesta de entrada entre 0,1 y 0,2 ms. Por eso el resplandor solo dibuja lo que arde (`GLOW_LAYER`) y no hace nada si no hay fuego a la vista, y el reflejo, si no hay agua.
+- Las señales para quien juega, como los aros y las barras de vida, van en `SIGN_LAYER`: no se reflejan.
+- El sol, el cielo y la bruma de `Daylight` son siempre los mismos objetos, y los sombreadores los leen con `uniform(objeto)`. Cámbialos por dentro, sin sustituirlos.
+- La hora y la niebla salen de `weatherAt` con los segundos de partida: toda partida empieza al amanecer. La `niebla` de una misión solo se ve; quien tapa a los rivales es la niebla de guerra.
+- El contorno compara la profundidad de cada punto con la de al lado, así que solo existe en los pases que se la dan al material (`Scenery`).
 
 ## Trampas de Three.js r188
 
@@ -131,10 +148,12 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Un número entero que llega interpolado al sombreador de píxeles puede quedarse corto por muy poco: súmale medio antes de compararlo.
 - `Scatter` es para lo que se queda quieto y `Copies` para lo que cambia en cada imagen. Las herramientas y cargas de los aldeanos son piezas de quita y pon (`PARTS`) del mismo modelo.
 - Las unidades no llevan normales: sin ese atributo las caras salen planas, que es lo que se busca.
+- Sin WebGPU, `vertexIndex` se cuenta desde el vértice más bajo que use la malla: si ninguno de sus triángulos usa el 0, las figuras salen deformadas. Pruébalo con `?webgl` al tocar los modelos.
+- `MeshSSSNodeMaterial` supone que se mira hacia la luz, y aquí el sol queda siempre detrás de la cámara. `letSunThrough` pone lo que falta.
 
 ## Rendimiento
 
-Mide con `?medir` en la versión final antes y después de cada efecto, una medida detrás de otra, y apunta el resultado en `docs/RENDIMIENTO.md`. Listón en el equipo de medida: 180 imágenes por segundo, 500 unidades, 1080p, calidad media.
+Mide con `?medir` en la versión final antes y después de cada efecto, una medida detrás de otra; `?medir=lago` hace solo las que lleven esa palabra. Cierra las demás pestañas del juego, que se quedan con la mitad de la velocidad, y apunta el resultado en `docs/RENDIMIENTO.md`. Listón en el equipo de medida: 180 imágenes por segundo, 500 unidades, 1080p, calidad media.
 
 El contador de la pantalla solo vale con la ventana a la vista: minimizada, Windows la frena a entre 1 y 4 imágenes por segundo aunque el juego vaya bien. `?medir` no depende de eso.
 
