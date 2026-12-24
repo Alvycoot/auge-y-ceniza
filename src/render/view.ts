@@ -25,6 +25,7 @@ import type { GameMap } from '../sim/map/types.ts'
 import { lerp } from '../sim/maths.ts'
 import { UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../sim/units.ts'
 import type { Assets } from './assets.ts'
+import { CROP_LIGHT } from './buildings/building-material.ts'
 import { BuildingView, type BuildingLook, type Ghost } from './buildings/building-view.ts'
 import { CameraRig, type CameraPose, type Terrain } from './camera-rig.ts'
 import { Daylight, type Weather } from './daylight.ts'
@@ -266,7 +267,8 @@ export class View {
     const terrain = createTerrain(land, assets, ambience, { relief: quality.relieve, caustics: quality.fondo })
     const mirror = quality.reflejos && land.map.hasWater ? createMirror(this.renderer, scene, this.camera, csm) : null
     const water = createWater(land, assets, ambience, light, mirror)
-    const props = createProps(land, assets, ambience, { relief: quality.relieve, detail: quality.detalle })
+    CROP_LIGHT.value = quality.hojas ? 0.6 : 0
+    const props = createProps(land, assets, ambience, { relief: quality.relieve, leaves: quality.hojas, detail: quality.detalle })
     const marks = new Marks(land.depth, land.side)
     marks.mesh.layers.set(SIGN_LAYER)
     scene.add(terrain, props.scatter.group, props.falling.group, this.buildings.group, this.units.group, this.shots.group, this.effects.group, marks.mesh, this.life.mesh)

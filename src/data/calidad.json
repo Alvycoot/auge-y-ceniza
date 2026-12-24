@@ -1,8 +1,8 @@
 {
   "niveles": {
-    "baja": { "lineas": 900, "suavizado": false, "sombras": 1, "oclusion": false, "relieve": false, "resplandor": false, "contorno": false, "fondo": false, "reflejos": false, "niebla": false, "detalle": 0 },
-    "media": { "lineas": 1440, "suavizado": true, "sombras": 2, "oclusion": true, "relieve": true, "resplandor": true, "contorno": true, "fondo": true, "reflejos": false, "niebla": false, "detalle": 0.6 },
-    "alta": { "lineas": 2160, "suavizado": true, "sombras": 3, "oclusion": true, "relieve": true, "resplandor": true, "contorno": true, "fondo": true, "reflejos": true, "niebla": true, "detalle": 1 }
+    "baja": { "lineas": 900, "suavizado": false, "sombras": 1, "oclusion": false, "relieve": false, "resplandor": false, "contorno": false, "fondo": false, "reflejos": false, "niebla": false, "hojas": false, "detalle": 0 },
+    "media": { "lineas": 1440, "suavizado": true, "sombras": 2, "oclusion": true, "relieve": true, "resplandor": true, "contorno": true, "fondo": true, "reflejos": false, "niebla": false, "hojas": true, "detalle": 0.6 },
+    "alta": { "lineas": 2160, "suavizado": true, "sombras": 3, "oclusion": true, "relieve": true, "resplandor": true, "contorno": true, "fondo": true, "reflejos": true, "niebla": true, "hojas": true, "detalle": 1 }
   },
   "sombras": [
     { "nombre": "Sin sombras", "cascadas": 0, "tamano": 0 },

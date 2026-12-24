@@ -11,6 +11,8 @@ export interface Weather {
 const HIGH = new Vector3(-0.74, 0.92, 0.34).normalize()
 /** Al amanecer está mucho más bajo, y las sombras se alargan. */
 const LOW = new Vector3(-0.92, 0.46, 0.3).normalize()
+/** Hacia dónde está el sol ahora. Es un solo objeto para que lo vean también los materiales que duran más que un mapa. */
+export const TO_SUN = new Vector3()
 /** De lado, el sol alumbra menos el suelo: se le da más fuerza para que no quede oscuro. */
 const LOW_POWER = 1.42
 
@@ -28,7 +30,6 @@ export class Daylight {
   private readonly center: Vector3
   private readonly day: { sun: Color; sky: Color; haze: Color; power: number }
   private readonly early: { sun: Color; sky: Color; haze: Color }
-  private readonly way = new Vector3()
   private dawn = -1
 
   constructor({ luz }: Ambience, size: number) {
@@ -45,9 +46,9 @@ export class Daylight {
   set(dawn: number): void {
     if (dawn === this.dawn) return
     this.dawn = dawn
-    const { sun, sky, above, haze, day, early, way } = this
-    way.lerpVectors(HIGH, LOW, dawn).normalize()
-    sun.position.copy(this.center).addScaledVector(way, 100)
+    const { sun, sky, above, haze, day, early } = this
+    TO_SUN.lerpVectors(HIGH, LOW, dawn).normalize()
+    sun.position.copy(this.center).addScaledVector(TO_SUN, 100)
     sun.color.lerpColors(day.sun, early.sun, dawn)
     sun.intensity = day.power * (1 + (LOW_POWER - 1) * dawn)
     sky.color.lerpColors(day.sky, early.sky, dawn)

@@ -140,6 +140,7 @@ export async function runBenchmark(canvas: HTMLCanvasElement, only: string, onPr
     ['sin relieve ni brillo', { relieve: false }, UNITS],
     ['sin resplandor', { resplandor: false }, UNITS],
     ['sin contorno', { contorno: false }, UNITS],
+    ['sin luz a través de las hojas', { hojas: false }, UNITS],
     ['sin suavizar bordes', { suavizado: false }, UNITS],
     ['sin hierba ni flores', { detalle: 0 }, UNITS],
     ['sin las 500 unidades', {}, 0],

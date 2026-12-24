@@ -1,6 +1,7 @@
-import { DoubleSide, FrontSide, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
-import { attribute, cos, float, Fn, int, mix, positionGeometry, select, sin, time, vec3, vec4 } from 'three/tsl'
+import { DoubleSide, FrontSide, MeshSSSNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
+import { attribute, cos, float, Fn, int, mix, positionGeometry, select, sin, time, uniform, vec3, vec4 } from 'three/tsl'
 import type { TeamColors } from '../liveries.ts'
+import { letSunThrough } from '../translucent.ts'
 import { colorList, rgb } from '../tsl.ts'
 
 /**
@@ -20,11 +21,13 @@ export type Look = 'acabado' | 'obra' | 'siembra' | 'aspas' | 'fantasma'
 const PRIMARY = 8
 const SECONDARY = 2
 const PLANT = 4
+/** Cuánta luz deja pasar la siembra. Se cambia sin rehacer nada, porque los edificios duran más que un mapa. */
+export const CROP_LIGHT = uniform(0)
 /** Vueltas por segundo de un molino, en radianes. */
 const SPIN = 0.75
 
 export function createBuildingMaterial(look: Look, teams: TeamColors): MeshStandardNodeMaterial {
-  const material = new MeshStandardNodeMaterial({ roughness: 0.85 })
+  const material = look === 'siembra' ? new MeshSSSNodeMaterial({ roughness: 0.85 }) : new MeshStandardNodeMaterial({ roughness: 0.85 })
   material.name = `Edificio ${look}`
   const paint = attribute<'vec4'>('paint', 'vec4')
   const kind = int(paint.w.mul(8).add(0.5))
@@ -51,6 +54,7 @@ export function createBuildingMaterial(look: Look, teams: TeamColors): MeshStand
   const plain = look === 'siembra' ? select(kind.equal(PLANT), green, vec3(1)) : vec3(1)
   const tint: Node<'vec3'> = select(kind.equal(PRIMARY), colorList(teams.primary)(side), select(kind.equal(SECONDARY), colorList(teams.secondary)(side), plain))
   material.colorNode = vec4(own.mul(tint), 1)
+  if (material instanceof MeshSSSNodeMaterial) letSunThrough(material, own.mul(tint), select(kind.equal(PLANT), float(1), float(0)), { deep: 0.2, strength: CROP_LIGHT })
   // Al modelo le faltan las caras que no se ven nunca, así que la sombra la dan las de fuera.
   material.shadowSide = FrontSide
 

@@ -9,6 +9,7 @@ const EFFECTS: [key: Switch, label: string, help: string][] = [
   ['fondo', 'Luces en el fondo del agua', 'La red de luz que dibujan las ondas'],
   ['reflejos', 'Reflejos en el agua', 'Árboles, edificios y tropas se ven en ella'],
   ['niebla', 'Niebla en los valles', 'Se posa en las zonas bajas; al amanecer, más'],
+  ['hojas', 'Luz a través de las hojas', 'El sol las atraviesa y tiñe el lado en sombra'],
   ['suavizado', 'Bordes suavizados', 'Quita el diente de sierra'],
 ]
 

@@ -1,5 +1,5 @@
 import { Color, type BufferGeometry, type Material } from 'three/webgpu'
-import { mix } from 'three/tsl'
+import { float, mix } from 'three/tsl'
 import { createRng } from '../sim/random.ts'
 import { RESOURCES, Suelo, type MapType, type ResourceId } from '../sim/map/types.ts'
 import type { Assets } from './assets.ts'
@@ -55,7 +55,7 @@ export interface Props {
 let ownModels: Map<string, BufferGeometry> | null = null
 
 /** Planta el mapa: árboles, minas, ruinas y vegetación menuda. */
-export function createProps(land: Landscape, assets: Assets, ambience: Ambience, options: { relief: boolean; detail: number }): Props {
+export function createProps(land: Landscape, assets: Assets, ambience: Ambience, options: { relief: boolean; leaves: boolean; detail: number }): Props {
   ownModels ??= createModels()
   const model = (name: string) => {
     const found = ownModels!.get(name) ?? assets.models.get(name)
@@ -75,10 +75,12 @@ export function createProps(land: Landscape, assets: Assets, ambience: Ambience,
   const stoneDark = rgb(new Color(ambience.suelo.roca[0]).lerp(new Color('#a59d8c'), 0.35))
   const stoneLight = rgb(new Color(ambience.suelo.roca[1]).lerp(new Color('#ddd2ba'), 0.55))
 
+  /** Lo que deja pasar cada planta: una copa entera, una mata o una brizna. */
+  const leaves = (deep: number, strength: number) => (options.leaves ? { deep, strength: float(strength) } : undefined)
   const materials = {
-    hojas: createPropMaterial({ name: 'Hojas', sway: 0.011, tint: (t) => mix(leafDark, leafLight, t) }),
-    matas: createPropMaterial({ name: 'Matas', sway: 0.03, tint: (t) => mix(leafDark, leafLight, t.mul(0.8)) }),
-    hierba: createPropMaterial({ name: 'Hierba', sway: 0.35, tint: (t) => mix(grassDark, grassLight, t).mul(1.12) }),
+    hojas: createPropMaterial({ name: 'Hojas', sway: 0.011, leaves: leaves(1.5, 0.56), tint: (t) => mix(leafDark, leafLight, t) }),
+    matas: createPropMaterial({ name: 'Matas', sway: 0.03, leaves: leaves(0.8, 0.52), tint: (t) => mix(leafDark, leafLight, t.mul(0.8)) }),
+    hierba: createPropMaterial({ name: 'Hierba', sway: 0.35, leaves: leaves(0.15, 0.55), tint: (t) => mix(grassDark, grassLight, t).mul(1.12) }),
     rigido: createPropMaterial({ name: 'Rígido', roughness: 0.85 }),
     piedra: createPropMaterial({ name: 'Piedra', roughness: 0.92, tint: (t) => mix(rockDark, rockLight, t) }),
     oro: createPropMaterial({ name: 'Oro', roughness: 0.34, metalness: 0.75 }),

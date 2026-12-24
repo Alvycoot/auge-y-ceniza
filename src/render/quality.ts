@@ -4,7 +4,7 @@ import { clamp } from '../sim/maths.ts'
 export type QualityLevel = keyof typeof calidad.niveles
 
 /** Lo que solo se puede poner o quitar. */
-export const SWITCHES = ['suavizado', 'oclusion', 'relieve', 'resplandor', 'contorno', 'fondo', 'reflejos', 'niebla'] as const
+export const SWITCHES = ['suavizado', 'oclusion', 'relieve', 'resplandor', 'contorno', 'fondo', 'reflejos', 'niebla', 'hojas'] as const
 export type Switch = (typeof SWITCHES)[number]
 
 /** Cada efecto se puede cambiar por separado; los niveles son solo puntos de partida. */

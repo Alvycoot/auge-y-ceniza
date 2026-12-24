@@ -1,6 +1,7 @@
-import { MeshStandardNodeMaterial, type Node } from 'three/webgpu'
+import { MeshSSSNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
 import { abs, attribute, cos, dFdx, dFdy, dot, float, Fn, If, int, max, mix, normalize, normalLocal, normalWorldGeometry, positionLocal, positionWorld, property, select, sin, smoothstep, texture, time, transformNormalToView, vec3, vec4 } from 'three/tsl'
 import { layerOf, type Assets } from './assets.ts'
+import { letSunThrough, type Leaves } from './translucent.ts'
 
 const place = () => attribute<'vec4'>('place', 'vec4')
 const look = () => attribute<'vec4'>('look', 'vec4')
@@ -36,15 +37,19 @@ export interface PropMaterialOptions {
   metalness?: number
   /** Multiplica la luz propia; solo para el fuego. */
   glow?: number
+  /** Las zonas teñibles son hojas que el sol atraviesa. */
+  leaves?: Leaves
 }
 
-export function createPropMaterial({ name, tint, sway = 0, roughness = 0.88, metalness = 0, glow = 0 }: PropMaterialOptions): MeshStandardNodeMaterial {
-  const material = new MeshStandardNodeMaterial({ roughness, metalness })
+export function createPropMaterial({ name, tint, sway = 0, roughness = 0.88, metalness = 0, glow = 0, leaves }: PropMaterialOptions): MeshStandardNodeMaterial {
+  const material = leaves ? new MeshSSSNodeMaterial({ roughness, metalness }) : new MeshStandardNodeMaterial({ roughness, metalness })
   material.name = name
   material.positionNode = placeInstance(sway)
   const paint = attribute<'vec4'>('color', 'vec4')
   const base = paint.xyz.mul(2)
-  material.colorNode = vec4(tint ? mix(base, base.mul(tint(look().z)), paint.w) : base, 1)
+  const color = tint ? mix(base, base.mul(tint(look().z)), paint.w) : base
+  material.colorNode = vec4(color, 1)
+  if (material instanceof MeshSSSNodeMaterial) letSunThrough(material, color, paint.w, leaves!)
   if (glow > 0) {
     // El fuego no recibe luz: la da.
     material.colorNode = vec4(0, 0, 0, 1)
