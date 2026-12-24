@@ -1,8 +1,7 @@
-import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGFormat, UnsignedByteType } from 'three/webgpu'
+import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGFormat, UnsignedByteType, type Color, type Node } from 'three/webgpu'
 import { cameraPosition, dot, Fn, mix, output, positionWorld, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import type { Assets } from './assets.ts'
 import { BORDER } from './landscape.ts'
-import type { Ambience } from './terrain.ts'
 import { rgb } from './tsl.ts'
 
 /** Lo que ve un bando: 1 en las casillas que ve ahora y en las que ha visto alguna vez. */
@@ -99,11 +98,17 @@ export class WarFog {
     }
   }
 
+  /** Para lo que se dibuja encima: si se ha visto alguna vez cada punto del mapa y si se ve ahora, de 0 a 1. */
+  seen(p: Node<'vec2'>): Node<'vec2'> {
+    const spot = texture(this.map, p.div(this.size), 0)
+    return mix(vec2(1), vec2(smoothstep(0.55, 0.95, spot.y), smoothstep(0.2, 0.8, spot.x)), this.amount)
+  }
+
   /**
    * Lo último que se aplica a cada punto dibujado: la niebla de guerra y, encima, la bruma que
    * se traga el paisaje fuera del mapa y deja claro dónde acaba.
    */
-  node(assets: Assets, ambience: Ambience) {
+  node(assets: Assets, haze: Color) {
     const { size } = this
     const half = size / 2
     return Fn(() => {
@@ -131,7 +136,7 @@ export class WarFog {
       const drift = wide.x.mul(0.6).add(fine.y.mul(0.4))
       const distance = out.x.max(out.y).add(drift.sub(0.5).mul(9))
       const mist = smoothstep(-1.5, BORDER * 0.66, distance)
-      return vec4(mix(mix(lit, veiled, this.amount), rgb(ambience.luz.bruma), mist), output.w)
+      return vec4(mix(mix(lit, veiled, this.amount), rgb(haze), mist), output.w)
     })()
   }
 

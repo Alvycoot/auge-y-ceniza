@@ -138,6 +138,8 @@ export interface Mission {
   /** Minutos que suele durar. */
   minutos: number
   mapa: MapSettings
+  /** La niebla que no se levanta en toda la misión: 1 es la de un amanecer, y con más sube hasta las lomas. Solo se ve: no tapa a nadie. */
+  niebla?: number
   /** La del mapa que da esa semilla: si cambia, los sitios ya no valen. */
   huella: string
   /** Sube cuando cambia algo que impide seguir una misión guardada. */

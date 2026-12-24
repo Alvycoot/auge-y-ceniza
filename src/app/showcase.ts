@@ -8,6 +8,7 @@ import { Simulation, TICKS } from '../sim/simulation.ts'
 import { UNIT_STATS, UNIT_TYPES } from '../sim/units.ts'
 import { crowdOf } from './crowd.ts'
 import { PLAYER, type Side } from './sides.ts'
+import { NOON } from './weather.ts'
 
 /** El pueblo de muestra: qué edificios lleva y dónde quedaría su centro, en casillas desde el centro urbano. */
 const TOWN: readonly [type: BuildingType, x: number, y: number][] = [
@@ -44,6 +45,7 @@ export class Showcase implements Stage {
   readonly buildings: Stage['buildings']
   readonly player = PLAYER
   readonly veil = null
+  readonly weather: Stage['weather']
   readonly news: Stage['news'] = []
   readonly stepsPerSecond = TICKS
   readonly selected: readonly number[] = []
@@ -59,8 +61,9 @@ export class Showcase implements Stage {
   private debt = 0
   private readonly mission: boolean
 
-  constructor(map: GameMap, sides: readonly Side[], mission: MissionRules | null = null) {
+  constructor(map: GameMap, sides: readonly Side[], weather: Stage['weather'] = NOON, mission: MissionRules | null = null) {
     this.sides = sides
+    this.weather = weather
     this.mission = mission !== null
     this.simulation = new Simulation(map, (grid) => new InstantPaths(grid), { civs: map.bases.map(({ jugador }) => sides[jugador]?.civ ?? null), mission })
     this.buildings = this.simulation.economy.buildings

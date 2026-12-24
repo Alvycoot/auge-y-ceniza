@@ -14,9 +14,10 @@ import { Music } from './music.ts'
 import { PathClient } from './path-client.ts'
 import { Photographer } from './photo.ts'
 import { Keeper, Saves, type Card, type SavedGame } from './saves.ts'
-import { SCENE_SIDES, sceneFlight } from './scene.ts'
+import { SCENE_SIDES, SCENE_WEATHER, sceneFlight } from './scene.ts'
 import { Showcase, townOf } from './showcase.ts'
 import { PLAYER, resolveSides, type Choice, type Side } from './sides.ts'
+import { weatherAt } from './weather.ts'
 
 /** Milisegundos entre dos avisos a los paneles de que el tiempo pasa: reservas, colas y obras. */
 const PULSE = 150
@@ -228,7 +229,11 @@ export class Engine {
 
   private openShowcase(): void {
     const map = this.view.landscape?.map
-    if (map) this.view.stage = this.showcase = new Showcase(map, this.sides, this.plan?.mission)
+    if (!map) return
+    // Los colores se eligen con luz de día; el campamento de una misión se ve como empezará.
+    const { mission = null } = this.plan ?? {}
+    const weather = this.mode === 'menu' ? SCENE_WEATHER : mission ? weatherAt(0, mission) : undefined
+    this.view.stage = this.showcase = new Showcase(map, this.sides, weather, mission)
   }
 
   setKeys(keys: KeyMap): void {

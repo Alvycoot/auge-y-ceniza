@@ -1,4 +1,5 @@
 import type { Terrain } from '../render/camera-rig.ts'
+import type { Weather } from '../render/daylight.ts'
 import { Flight, type Waypoint } from '../render/flight.ts'
 import { normalizeSettings } from '../sim/map/settings.ts'
 import type { Base, GameMap } from '../sim/map/types.ts'
@@ -11,6 +12,9 @@ export const SCENE_SIDES: readonly Side[] = [
   { civ: 'vikingos', primary: '#2f62d6', secondary: '#f2ece0' },
   { civ: 'egipcios', primary: '#17b3ad', secondary: '#edbd2e' },
 ]
+
+/** Amanece, y queda niebla en las hondonadas. */
+export const SCENE_WEATHER: Weather = { dawn: 0.8, mist: 0 }
 
 /** Casillas por segundo a las que vuela la cámara. */
 const SPEED = 1.5

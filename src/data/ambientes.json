@@ -11,7 +11,11 @@
     "sotobosque": "#3c4722",
     "hojas": ["#3f6e2c", "#86a03f"],
     "agua": { "orilla": "#3f9c95", "fondo": "#0f3f58" },
-    "luz": { "sol": "#ffdfae", "intensidad": 3.5, "cielo": "#b9d3f2", "rebote": "#8a7550", "ambiente": 1.25, "bruma": "#c3ccca" }
+    "luz": {
+      "sol": "#ffdfae", "intensidad": 3.5, "cielo": "#b9d3f2", "rebote": "#8a7550", "ambiente": 1.25, "bruma": "#c3ccca",
+      "alba": { "sol": "#ffb673", "cielo": "#a9b6ea", "bruma": "#e3c5ab" }
+    },
+    "niebla": { "dia": 0.3, "alba": 0.85 }
   },
   "bosque": {
     "suelo": {
@@ -25,7 +29,11 @@
     "sotobosque": "#2d3a1f",
     "hojas": ["#33632c", "#7c9c3a"],
     "agua": { "orilla": "#35857b", "fondo": "#0e323f" },
-    "luz": { "sol": "#ffe3b8", "intensidad": 3.3, "cielo": "#aecbe0", "rebote": "#6d6a45", "ambiente": 1.25, "bruma": "#aebbb4" }
+    "luz": {
+      "sol": "#ffe3b8", "intensidad": 3.3, "cielo": "#aecbe0", "rebote": "#6d6a45", "ambiente": 1.25, "bruma": "#aebbb4",
+      "alba": { "sol": "#ffb877", "cielo": "#a3b5e0", "bruma": "#d8c2ab" }
+    },
+    "niebla": { "dia": 0.45, "alba": 1 }
   },
   "desierto": {
     "suelo": {
@@ -39,7 +47,11 @@
     "sotobosque": "#75653a",
     "hojas": ["#58802f", "#9bab49"],
     "agua": { "orilla": "#38aa9d", "fondo": "#0b5063" },
-    "luz": { "sol": "#ffd79a", "intensidad": 3.8, "cielo": "#c4d6ee", "rebote": "#b98a58", "ambiente": 1.15, "bruma": "#e0c9a4" }
+    "luz": {
+      "sol": "#ffd79a", "intensidad": 3.8, "cielo": "#c4d6ee", "rebote": "#b98a58", "ambiente": 1.15, "bruma": "#e0c9a4",
+      "alba": { "sol": "#ffa968", "cielo": "#b4b4ea", "bruma": "#efc3a0" }
+    },
+    "niebla": { "dia": 0, "alba": 0.5 }
   },
   "paso": {
     "suelo": {
@@ -53,6 +65,10 @@
     "sotobosque": "#3a4329",
     "hojas": ["#2f5a37", "#5f8442"],
     "agua": { "orilla": "#418fa3", "fondo": "#0f3a58" },
-    "luz": { "sol": "#fff0d6", "intensidad": 3.5, "cielo": "#b4cff5", "rebote": "#77787a", "ambiente": 1.35, "bruma": "#c5d0dc" }
+    "luz": {
+      "sol": "#fff0d6", "intensidad": 3.5, "cielo": "#b4cff5", "rebote": "#77787a", "ambiente": 1.35, "bruma": "#c5d0dc",
+      "alba": { "sol": "#ffbd8c", "cielo": "#a6bcf2", "bruma": "#dcc8c4" }
+    },
+    "niebla": { "dia": 0.45, "alba": 1 }
   }
 }

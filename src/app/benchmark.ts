@@ -164,6 +164,8 @@ export async function runBenchmark(canvas: HTMLCanvasElement, only: string, onPr
     ['media, con reflejos', { ...media, reflejos: true }],
     ['alta', alta],
     ['alta, sin reflejos', { ...alta, reflejos: false }],
+    ['alta, sin niebla', { ...alta, niebla: false }],
+    ['alta, sin reflejos ni niebla', { ...alta, reflejos: false, niebla: false }],
   ]
   for (const [prueba, quality] of waters) all.push({ grupo: 'A la orilla de un lago', prueba, quality, count: UNITS, distance: 40, map: lake, shore: true })
   for (const tipo of ['llanura', 'bosque', 'desierto', 'paso'] as const) {

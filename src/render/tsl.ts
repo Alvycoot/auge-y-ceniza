@@ -16,8 +16,8 @@ export function colorList(values: readonly ColorRepresentation[]) {
   return (index: Node<'int'>) => vec3(list.element(index) as unknown as Node<'vec3'>)
 }
 
-/** Un color fijo, listo para mezclarlo con otros. */
-export const rgb = (color: string | Color) => vec3(uniform(new Color(color)) as unknown as Node<'vec3'>)
+/** Un color listo para mezclarlo con otros. Si se le da uno ya hecho y luego se toca, el cambio se ve en la imagen siguiente. */
+export const rgb = (color: string | Color) => vec3(uniform(color instanceof Color ? color : new Color(color)) as unknown as Node<'vec3'>)
 
 /** Lo que un pase cuenta a los materiales: la profundidad de lo que se ve, que ya está dibujada. */
 export interface Scenery {

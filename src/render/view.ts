@@ -1,8 +1,5 @@
 import {
   ACESFilmicToneMapping,
-  Color,
-  DirectionalLight,
-  HemisphereLight,
   Matrix4,
   PCFShadowMap,
   PerspectiveCamera,
@@ -12,6 +9,7 @@ import {
   Vector2,
   Vector3,
   WebGPURenderer,
+  type DirectionalLight,
   type Mesh,
   type Object3D,
   type OrthographicCamera,
@@ -24,16 +22,19 @@ import type { Shot } from '../sim/combat/combat.ts'
 import { BUILDINGS } from '../sim/economy/rules.ts'
 import type { GameEvent } from '../sim/events.ts'
 import type { GameMap } from '../sim/map/types.ts'
+import { lerp } from '../sim/maths.ts'
 import { UNIT_STATS, UNIT_TYPES, type Units, type UnitType } from '../sim/units.ts'
 import type { Assets } from './assets.ts'
 import { BuildingView, type BuildingLook, type Ghost } from './buildings/building-view.ts'
 import { CameraRig, type CameraPose, type Terrain } from './camera-rig.ts'
+import { Daylight, type Weather } from './daylight.ts'
 import { Effects } from './effects.ts'
 import { createLandscape, type Landscape } from './landscape.ts'
 import { CUT_LAYER, SHADOW_LAYER, SIGN_LAYER } from './layers.ts'
 import { LifeBars } from './life-bars.ts'
 import { TeamColors, type Livery } from './liveries.ts'
 import { createMirror } from './mirror.ts'
+import { createMist } from './mist.ts'
 import { createPipeline, type Pipeline } from './pipeline.ts'
 import { createProps, type Props } from './props.ts'
 import { ShotView } from './shots.ts'
@@ -60,6 +61,7 @@ export interface Stage {
   sees(x: number, z: number): boolean
   /** Lo que ve quien juega, o `null` si lo ve todo. */
   veil: Veil | null
+  weather: Weather
   /** Lo que ha pasado a la vista en los últimos pasos. Es otra lista cada vez que hay algo nuevo. */
   news: readonly GameEvent[]
   /** Lo que va por el aire, y el paso de simulación por el que va la partida. */
@@ -107,8 +109,8 @@ const FOE: Tone = [1, 0.1, 0.05, 0.95]
 const FREE: Tone = [0.32, 0.85, 0.2, 0.42]
 const TAKEN: Tone = [1, 0.12, 0.05, 0.6]
 
-/** El sol viene de la izquierda y un poco por detrás de la cámara: lo que mira al jugador queda iluminado. */
-const SUN = new Vector3(-0.74, 0.92, 0.34).normalize()
+/** De día, para cuando se ve el mapa sin partida. */
+const CALM: Weather = { dawn: 0, mist: 0 }
 
 /** Todo lo que depende del mapa y de la calidad; se rehace entero cuando cambian. */
 interface World {
@@ -117,6 +119,9 @@ interface World {
   props: Props
   marks: Marks
   fog: WarFog
+  light: Daylight
+  /** La niebla de los valles que hay de día y al amanecer, de 0 a 1. */
+  mist: Ambience['niebla']
   /** Lo que ya se ha apartado del paisaje: recursos agotados y suelo de los edificios. */
   cleared: { version: number; gone: number; buildings: Set<number> }
   csm: CSMShadowNode | null
@@ -251,20 +256,16 @@ export class View {
     const { quality, assets } = this
     const ambience = ambientes[land.map.settings.tipo] as Ambience
     const scene = new Scene()
-    scene.background = new Color(ambience.luz.bruma)
+    const light = new Daylight(ambience, land.map.size)
+    scene.background = light.haze
     const fog = new WarFog(land.map.size)
-    scene.fogNode = fog.node(assets, ambience)
-
-    const sun = new DirectionalLight(ambience.luz.sol, ambience.luz.intensidad)
-    const center = new Vector3(land.map.size / 2, 0, land.map.size / 2)
-    sun.position.copy(center).addScaledVector(SUN, 100)
-    sun.target.position.copy(center)
-    scene.add(sun, sun.target, new HemisphereLight(ambience.luz.cielo, ambience.luz.rebote, ambience.luz.ambiente))
-    const csm = this.setupShadows(sun, quality.sombras)
+    scene.fogNode = fog.node(assets, light.haze)
+    scene.add(light.sun, light.sun.target, light.sky)
+    const csm = this.setupShadows(light.sun, quality.sombras)
 
     const terrain = createTerrain(land, assets, ambience, { relief: quality.relieve, caustics: quality.fondo })
     const mirror = quality.reflejos && land.map.hasWater ? createMirror(this.renderer, scene, this.camera, csm) : null
-    const water = createWater(land, assets, ambience, mirror)
+    const water = createWater(land, assets, ambience, light, mirror)
     const props = createProps(land, assets, ambience, { relief: quality.relieve, detail: quality.detalle })
     const marks = new Marks(land.depth, land.side)
     marks.mesh.layers.set(SIGN_LAYER)
@@ -272,13 +273,15 @@ export class View {
     if (water) scene.add(water)
     if (mirror) for (const piece of water!.children) piece.frustumCulled = false
 
-    const pipeline = createPipeline(this.renderer, scene, this.camera, quality)
+    const pipeline = createPipeline(this.renderer, scene, this.camera, quality, quality.niebla ? (depth) => createMist(land.map, assets, this.camera, fog, light, csm, depth) : null)
     this.world = {
       land,
       scene,
       props,
       marks,
       fog,
+      light,
+      mist: ambience.niebla,
       cleared: { version: -1, gone: 0, buildings: new Set() },
       csm,
       water: water?.children ?? [],
@@ -287,7 +290,7 @@ export class View {
         pipeline.dispose()
         mirror?.dispose()
         disposeShadows(csm)
-        sun.dispose()
+        light.dispose()
         props.dispose()
         marks.dispose()
         fog.dispose()
@@ -362,6 +365,8 @@ export class View {
     if (world.csm) adjustShadowBias(world.csm)
     this.seconds += dt
     world.fog.update(this.stage?.veil ?? null, dt)
+    const { dawn, mist } = this.stage?.weather ?? CALM
+    world.light.set(dawn)
     this.clearScenery(world)
     world.props.falling.update(dt)
     world.props.scatter.update(camera)
@@ -372,7 +377,7 @@ export class View {
     this.placeLife(passed)
     this.placeShots(world)
     this.effects.update(passed)
-    world.pipeline.render(this.buildings.burning || this.effects.burning)
+    world.pipeline.render(this.buildings.burning || this.effects.burning, Math.max(lerp(world.mist.dia, world.mist.alba, dawn), mist), pose.position.y)
     for (const piece of world.water) piece.frustumCulled = true
   }
 

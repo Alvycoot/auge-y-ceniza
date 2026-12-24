@@ -1,6 +1,7 @@
 import { Color, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, type Node } from 'three/webgpu'
 import { cameraPosition, exp, float, Fn, max, mix, normalize, positionWorld, property, reflect, smoothstep, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import type { Assets } from './assets.ts'
+import type { Daylight } from './daylight.ts'
 import { BORDER, SUBDIV, type Landscape } from './landscape.ts'
 import type { Mirror } from './mirror.ts'
 import type { Ambience } from './terrain.ts'
@@ -16,9 +17,9 @@ const THIN = 0.58
 const FRESNEL = { sky: 0.07, mirror: 0.16, more: 0.75, power: 2.2 }
 
 /** Color según la profundidad, ondas, espuma en la orilla y el cielo reflejado. Con `mirror` se refleja además todo lo que hay cerca. */
-export function createWater(land: Landscape, assets: Assets, ambience: Ambience, mirror: Mirror | null): Group | null {
+export function createWater(land: Landscape, assets: Assets, ambience: Ambience, light: Daylight, mirror: Mirror | null): Group | null {
   if (!land.map.hasWater) return null
-  const material = createWaterMaterial(land, assets, ambience, mirror)
+  const material = createWaterMaterial(land, assets, ambience, light, mirror)
   const plane = new PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2)
   const group = new Group()
   group.name = 'Agua'
@@ -44,7 +45,7 @@ function isWet({ heights, side }: Landscape, x: number, y: number): boolean {
   return false
 }
 
-function createWaterMaterial(land: Landscape, assets: Assets, ambience: Ambience, mirror: Mirror | null): MeshStandardNodeMaterial {
+function createWaterMaterial(land: Landscape, assets: Assets, ambience: Ambience, light: Daylight, mirror: Mirror | null): MeshStandardNodeMaterial {
   const { total } = land
   const shallow = uniform(new Color(ambience.agua.orilla))
   const deep = uniform(new Color(ambience.agua.fondo))
@@ -82,7 +83,7 @@ function createWaterMaterial(land: Landscape, assets: Assets, ambience: Ambience
     const bounce = reflect(eye.negate(), normalize(vec3(slope.x.mul(0.3), 1, slope.y.mul(0.3)))).toVar()
     const above = p.add(bounce.xz.div(max(bounce.y, 0.15)).mul(CLOUDS))
     const clouds = texture(assets.noise, above.mul(1 / 71).add(vec2(drift.mul(0.35), drift.mul(0.2)))).x
-    const seen = mix(rgb(ambience.luz.cielo).mul(0.65), vec3(1), smoothstep(0.45, 1, clouds).mul(0.3)).toVar()
+    const seen = mix(rgb(light.above).mul(0.65), vec3(1), smoothstep(0.45, 1, clouds).mul(0.3)).toVar()
     if (mirror) {
       const near = mirror.sample((mirror.uvNode as Node<'vec2'>).add(slope.mul(0.09)))
       seen.assign(seen.mul(near.a.oneMinus()).add(near.rgb))

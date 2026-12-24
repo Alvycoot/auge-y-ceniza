@@ -11,6 +11,7 @@
   },
   "minutos": 25,
   "mapa": { "semilla": "niebla", "tipo": "bosque", "tamano": "mediano", "jugadores": 2, "agua": 40, "bosques": 55, "riqueza": 60 },
+  "niebla": 1.8,
   "huella": "7715-3EE9",
   "version": 1,
   "bandos": [

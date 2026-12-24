@@ -19,6 +19,7 @@ import { ALARM_TEXT, eventText, goalText, listOf, refusalText, SITE_TEXT, type M
 import { Selection } from './selection.ts'
 import { PLAYER, sideName, type Side } from './sides.ts'
 import { Talk } from './talk.ts'
+import { weatherAt } from './weather.ts'
 
 /** Pasos de simulación que se recuperan como mucho tras un parón. */
 const CATCH_UP = 4
@@ -291,6 +292,10 @@ export class Match implements Stage {
 
   get veil(): Stage['veil'] {
     return this.lookout.veil
+  }
+
+  get weather(): Stage['weather'] {
+    return weatherAt((this.tick + this.between) / TICKS, this.mission)
   }
 
   get shots(): Stage['shots'] {
