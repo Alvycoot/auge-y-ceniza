@@ -152,7 +152,7 @@
     "vida": 90,
     "vista": 9,
     "defensa": { "filo": 0, "flecha": 3, "piedra": 0 },
-    "arma": { "tipo": "piedra", "dano": 20, "alcance": 10, "minimo": 2.5, "cadencia": 5, "golpe": 0.5, "vuelo": 8, "area": 1.3, "ventaja": { "edificio": 5.5 } }
+    "arma": { "tipo": "piedra", "dano": 16, "alcance": 10, "minimo": 4, "cadencia": 5, "golpe": 0.5, "vuelo": 8, "area": 1.3, "ventaja": { "edificio": 6.9 } }
   },
   "carreta": {
     "nombre": "Carreta",

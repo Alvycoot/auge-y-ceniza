@@ -48,10 +48,10 @@
     { "salen": { "soldado": [3, 4, 6], "arquero": [1, 2, 3] }, "bando": 1, "grupo": "guardia1", "en": ["camino", 5, 4], "hacia": "cruce" },
     { "pon": "taller", "bando": 1, "grupo": "taller2", "en": "ruinas" },
     { "pon": "torre", "cuantos": [0, 1, 1], "bando": 1, "grupo": "torre2", "en": ["ruinas", 4, -5] },
-    { "salen": { "soldado": [3, 5, 7], "arquero": [2, 3, 4] }, "bando": 1, "grupo": "guardia2", "en": ["ruinas", 6, -2], "hacia": "cruce" },
+    { "salen": { "soldado": [3, 5, 6], "arquero": [2, 3, 3] }, "bando": 1, "grupo": "guardia2", "en": ["ruinas", 6, -2], "hacia": "cruce" },
     { "pon": "taller", "bando": 1, "grupo": "taller3", "en": "claro" },
     { "pon": "torre", "cuantos": [0, 1, 1], "bando": 1, "grupo": "torre3", "en": ["claro", 4, 4] },
-    { "salen": { "legionario": [3, 5, 7], "arquero": [2, 4, 5] }, "bando": 1, "grupo": "guardia3", "en": ["claro", 5, -2], "hacia": "cruce" },
+    { "salen": { "legionario": [3, 5, 5], "arquero": [2, 4, 4] }, "bando": 1, "grupo": "guardia3", "en": ["claro", 5, -2], "hacia": "cruce" },
     { "pon": "molino", "bando": 1, "grupo": "molino", "en": "molino" },
     { "pon": "cultivo", "bando": 1, "grupo": "huerta", "en": ["molino", 0, -4] },
     { "salen": { "soldado": [2, 2, 3] }, "bando": 1, "grupo": "guardia-molino", "en": ["molino", 0, -7], "hacia": "cruce" },
@@ -89,7 +89,7 @@
       "secundario": true,
       "texto": "Acaba antes de que salgan las catapultas",
       "ayuda": "Cuando venza el plazo, cada taller que siga en pie mandará una catapulta tras otra contra tu base.",
-      "antes": [1320, 1080, 960],
+      "antes": [1320, 1080, 1080],
       "hecho": { "hecho": ["taller1", "taller2", "taller3"] }
     },
     {
@@ -112,13 +112,14 @@
       "id": "mapa",
       "cuando": { "hecho": "taller1" },
       "hacer": [
+        { "da": { "madera": 300, "oro": 300 } },
         { "objetivo": "taller2" },
         { "objetivo": "taller3" },
         { "objetivo": "molino" },
         { "descubre": "ruinas", "radio": 7 },
         { "descubre": "claro", "radio": 7 },
         { "descubre": "molino", "radio": 5 },
-        { "dice": "nebet", "texto": "Entre las virutas había un plano con los otros dos talleres: uno en las ruinas del sur y otro en un claro del oeste.", "mira": "ruinas" },
+        { "dice": "nebet", "texto": "Entre las virutas había un plano con los otros dos talleres: uno en las ruinas del sur y otro en un claro del oeste. Y 300 de madera y 300 de oro que ya no gastarán ellos.", "mira": "ruinas" },
         { "dice": "haldor", "texto": "Y un molino bien lleno, camino de su base. Lo digo por si a alguien le entra hambre.", "mira": "molino" }
       ]
     },
@@ -139,7 +140,7 @@
     },
     {
       "id": "prisa",
-      "cuando": { "segundos": [1140, 900, 780], "no": { "hecho": "plazo" } },
+      "cuando": { "segundos": [1140, 900, 900], "no": { "hecho": "plazo" } },
       "hacer": [{ "dice": "nebet", "texto": "Los martillos suenan más deprisa. Nos quedan tres minutos." }]
     },
     {
@@ -150,20 +151,20 @@
     {
       "id": "catapultas1",
       "cuando": { "fallado": "plazo", "no": { "hecho": "taller1" } },
-      "repite": [260, 180, 150],
-      "hacer": [{ "salen": { "catapulta": 1, "soldado": [1, 2, 3] }, "bando": 1, "grupo": "columna1", "en": ["camino", 5, 4], "orden": { "ataca": "base0" } }]
+      "repite": [320, 240, 220],
+      "hacer": [{ "salen": { "catapulta": 1, "soldado": [1, 2, 2] }, "bando": 1, "grupo": "columna1", "en": ["camino", 5, 4], "orden": { "ataca": "base0" } }]
     },
     {
       "id": "catapultas2",
       "cuando": { "fallado": "plazo", "no": { "hecho": "taller2" } },
-      "repite": [290, 200, 170],
-      "hacer": [{ "salen": { "catapulta": 1, "soldado": [1, 2, 3] }, "bando": 1, "grupo": "columna2", "en": ["ruinas", 6, -2], "orden": { "ataca": "base0", "por": ["cruce"] } }]
+      "repite": [340, 260, 240],
+      "hacer": [{ "salen": { "catapulta": 1, "soldado": [1, 2, 2] }, "bando": 1, "grupo": "columna2", "en": ["ruinas", 6, -2], "orden": { "ataca": "base0", "por": ["cruce"] } }]
     },
     {
       "id": "catapultas3",
       "cuando": { "fallado": "plazo", "no": { "hecho": "taller3" } },
-      "repite": [320, 220, 190],
-      "hacer": [{ "salen": { "catapulta": 1, "soldado": [1, 2, 3] }, "bando": 1, "grupo": "columna3", "en": ["claro", 5, -2], "orden": { "ataca": "base0", "por": ["cruce"] } }]
+      "repite": [360, 280, 260],
+      "hacer": [{ "salen": { "catapulta": 1, "soldado": [1, 2, 2] }, "bando": 1, "grupo": "columna3", "en": ["claro", 5, -2], "orden": { "ataca": "base0", "por": ["cruce"] } }]
     }
   ]
 }

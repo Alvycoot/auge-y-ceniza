@@ -47,11 +47,11 @@
     { "salen": { "carreta": 1 }, "grupo": "carretas", "en": "granja", "hacia": "levante" },
     { "salen": { "arquero": [3, 2, 2] }, "en": ["granja", -2, -2], "hacia": "salida" },
     { "salen": { "soldado": [2, 2, 3], "jinete": [1, 2, 2] }, "bando": 1, "grupo": "ladrones-granja", "en": ["granja", 11, -2], "hacia": "granja" },
-    { "salen": { "soldado": [2, 3, 3], "arquero": [1, 2, 3] }, "bando": 1, "grupo": "bajada", "en": ["bajada", 4, 7], "hacia": "bajada" },
+    { "salen": { "soldado": [2, 3, 3], "arquero": [1, 2, 2] }, "bando": 1, "grupo": "bajada", "en": ["bajada", 4, 7], "hacia": "bajada" },
     { "pon": "torre", "cuantos": [0, 0, 1], "bando": 1, "grupo": "torre", "en": ["poniente", -4, 5] },
-    { "salen": { "soldado": [2, 3, 4], "arquero": [2, 2, 3] }, "bando": 1, "grupo": "poniente", "en": ["poniente", 2, 3], "hacia": "puerta" },
+    { "salen": { "soldado": [2, 3, 3], "arquero": [2, 2, 2] }, "bando": 1, "grupo": "poniente", "en": ["poniente", 2, 3], "hacia": "puerta" },
     { "pon": "almacen", "bando": 1, "grupo": "carcel", "en": "ruinas" },
-    { "salen": { "soldado": [2, 2, 3] }, "bando": 1, "grupo": "carceleros", "en": ["ruinas", -3, 4], "hacia": "poniente" },
+    { "salen": { "soldado": [2, 2, 2] }, "bando": 1, "grupo": "carceleros", "en": ["ruinas", -3, 4], "hacia": "poniente" },
     { "salen": { "jinete": [2, 3, 4] }, "bando": 1, "grupo": "levante", "en": ["levante", 0, 7], "hacia": "levante" },
     { "salen": { "arquero": [3, 4, 5], "soldado": [2, 3, 3] }, "bando": 1, "grupo": "cruce", "en": "cruce", "hacia": "agua" },
     { "salen": { "soldado": [3, 5, 6], "jinete": [1, 2, 2] }, "bando": 1, "grupo": "ultima", "en": [74, 101], "hacia": "campamento" },
@@ -181,7 +181,7 @@
       "id": "libres",
       "cuando": { "hecho": "presos" },
       "hacer": [
-        { "salen": { "berserker": [5, 4, 4], "arquero": [3, 3, 2] }, "en": "ruinas", "grupo": "libres", "hacia": "poniente" },
+        { "salen": { "berserker": [5, 4, 4], "arquero": [3, 3, 3] }, "en": "ruinas", "grupo": "libres", "hacia": "poniente" },
         { "dice": "haldor", "texto": "¡Pero si es mi primo! Te debo una cerveza, comandante. Y él te debe tres.", "mira": "ruinas" }
       ]
     },

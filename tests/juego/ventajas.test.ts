@@ -12,11 +12,13 @@ const priceOf = (type: UnitType) => Object.values(UNIT_STATS[UNIT_TYPES.indexOf(
 /** Las que se entrenan: las carretas solo salen en la campaña. */
 const TRAINED = UNIT_TYPES.filter((type) => priceOf(type) > 0)
 
-/** Dos ejércitos que cuestan lo mismo se lanzan uno contra otro. ¿Gana el primero? */
-function wins(a: UnitType, b: UnitType, gap: number): boolean {
+const crowd = (type: UnitType, budget = BUDGET) => squad(Math.round(budget / priceOf(type)), type)
+
+/** Dos ejércitos se lanzan uno contra otro. ¿Gana el primero? */
+function wins(a: UnitType[], b: UnitType[], gap: number): boolean {
   const sim = simulate(flatMap(SIZE, [], [], [{ x: 4, y: 4 }, { x: SIZE - 4, y: SIZE - 4 }]))
   const mid = SIZE / 2
-  const line = [a, b].map((type, player) => sim.spawn(player, squad(Math.round(BUDGET / priceOf(type)), type), mid + (player ? gap : -gap) / 2, mid))
+  const line = [a, b].map((army, player) => sim.spawn(player, army, mid + (player ? gap : -gap) / 2, mid))
   for (const [player, units] of line.entries()) sim.order({ kind: 'assault', player, units, x: mid + (player ? -gap : gap) / 2, y: mid })
   const alive = (player: number) => sim.units.all.some((id) => sim.units.data.Unit.player[id] === player)
   while (sim.tick < 120 * TICKS && alive(0) && alive(1)) sim.step()
@@ -41,10 +43,17 @@ describe('ventajas que se enseñan', () => {
   it('lo que promete la ficha se cumple con ejércitos del mismo precio', { timeout: 60_000 }, () => {
     for (const a of TRAINED) {
       for (const b of against(a).strong.filter((type) => TRAINED.includes(type))) {
-        const won = [14, -14, 18, -18, 22, -22].filter((gap) => wins(a, b, gap))
+        const won = [14, -14, 18, -18, 22, -22].filter((gap) => wins(crowd(a), crowd(b), gap))
         expect(won.length, `${a} contra ${b}`).toBeGreaterThanOrEqual(5)
       }
     }
+  })
+
+  it('un ejército solo de catapultas pierde contra uno variado, por grande que sea', { timeout: 60_000 }, () => {
+    const budget = 3000
+    const mixed = [...crowd('soldado', budget / 2), ...crowd('arquero', budget / 4), ...crowd('jinete', budget / 4)]
+    const won = [14, -14, 18, -18, 22, -22].filter((gap) => wins(mixed, crowd('catapulta', budget), gap))
+    expect(won.length).toBeGreaterThanOrEqual(5)
   })
 
   it('quien no lleva armas no es fuerte contra nadie', () => {
