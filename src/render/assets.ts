@@ -1,7 +1,7 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, type BufferGeometry, type DataTexture } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import materiales from '../data/materiales.json'
-import { createNoiseTexture } from './noise-texture.ts'
+import { createCausticsTexture, createNoiseTexture } from './noise-texture.ts'
 import { unpackLists } from './lists.ts'
 import type { BuildingFile } from './buildings/building-file.ts'
 import type { UnitFile } from './units/unit-file.ts'
@@ -10,6 +10,8 @@ export interface Assets {
   /** Una capa por superficie: relieve (rg), rugosidad (b) y altura (a). */
   surfaces: DataArrayTexture
   noise: DataTexture
+  /** Las luces del fondo del agua. */
+  caustics: DataTexture
   models: Map<string, BufferGeometry>
   units: UnitFile
   buildings: BuildingFile
@@ -72,6 +74,7 @@ export function loadAssets(): Promise<Assets> {
     units: units as UnitFile,
     buildings: buildings as BuildingFile,
     noise: createNoiseTexture(),
+    caustics: createCausticsTexture(),
   }))
   pending.catch(() => (pending = null))
   return pending

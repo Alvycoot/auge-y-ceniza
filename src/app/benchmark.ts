@@ -6,7 +6,7 @@ import mapas from '../data/mapas.json'
 import tropas from '../data/tropas.json'
 import { isWalkable, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
 import { normalizeSettings } from '../sim/map/settings.ts'
-import { RESOURCES, type MapSettings } from '../sim/map/types.ts'
+import { RESOURCES, type GameMap, type MapSettings } from '../sim/map/types.ts'
 import { InstantPaths } from '../sim/paths/service.ts'
 import { UNIT_STATS } from '../sim/units.ts'
 import { MapClient } from './map-client.ts'
@@ -66,6 +66,8 @@ interface Step {
   town?: boolean
   /** Peleando, mitad contra mitad. */
   battle?: boolean
+  /** A la orilla de un lago. */
+  shore?: boolean
 }
 
 const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1]!
@@ -90,16 +92,17 @@ export async function runBenchmark(canvas: HTMLCanvasElement, only: string, onPr
   let shown: MapSettings | null = null
   /** Las que pelean de cada bando, o ninguna si solo se anda. */
   let sides: number[][] = []
-  const prepare = async ({ quality, count, map, town, battle }: Step) => {
+  const prepare = async ({ quality, count, map, town, battle, shore }: Step) => {
     if (map !== shown) {
       const generated = await client.generate(map)
       view.setMap(generated!.map)
       const base = generated!.map.bases[0]!
-      spot = { x: base.x + 0.5, z: base.y + 0.5 }
+      spot = shore ? lakeOf(generated!.map) : { x: base.x + 0.5, z: base.y + 0.5 }
       shown = map
     }
     view.setQuality(quality)
-    match = view.stage = new Match(view.landscape!.map, (grid) => new InstantPaths(grid), { sides: SIDES.slice(0, map.jugadores), army: battle ? count / 2 : count })
+    match = view.stage = new Match(view.landscape!.map, (grid) => new InstantPaths(grid), { sides: SIDES.slice(0, map.jugadores), army: shore ? 0 : battle ? count / 2 : count })
+    if (shore) match.simulation.spawn(PLAYER, composeArmy(count, tropas.ejercito), spot.x, spot.z)
     if (town) settle(match)
     const mine = match.units.all.filter(match.isMine)
     sides = battle ? [mine, match.simulation.spawn(1, composeArmy(count / 2, tropas.ejercito), spot.x + 14, spot.z + 7)] : []
@@ -153,6 +156,16 @@ export async function runBenchmark(canvas: HTMLCanvasElement, only: string, onPr
   for (const [prueba, distance] of [['cámara de juego', 40], ['lejos', 96], ['cerca', 16]] as const) {
     all.push({ grupo: 'En plena batalla, 250 contra 250, en calidad media', prueba, quality: media, count: UNITS, distance, map: forest, battle: true })
   }
+  const lake = normalizeSettings({ semilla: 'medida', tipo: 'llanura', tamano: 'mediano', jugadores: 2, agua: 75 })
+  const alta = qualityOf('alta')
+  const waters: [string, Quality][] = [
+    ['media', media],
+    ['media, sin luces en el fondo', { ...media, fondo: false }],
+    ['media, con reflejos', { ...media, reflejos: true }],
+    ['alta', alta],
+    ['alta, sin reflejos', { ...alta, reflejos: false }],
+  ]
+  for (const [prueba, quality] of waters) all.push({ grupo: 'A la orilla de un lago', prueba, quality, count: UNITS, distance: 40, map: lake, shore: true })
   for (const tipo of ['llanura', 'bosque', 'desierto', 'paso'] as const) {
     const map = normalizeSettings({ semilla: 'medida', tipo, tamano: 'grande', jugadores: 4 })
     all.push({ grupo: 'Mapas grandes desde lejos, en calidad media', prueba: mapas.tipos[tipo].nombre, quality: media, count: UNITS, distance: 96, map })
@@ -217,6 +230,19 @@ export async function runBenchmark(canvas: HTMLCanvasElement, only: string, onPr
   view.dispose()
   const info = device.adapterInfo
   return { equipo: [info.vendor, info.architecture].filter(Boolean).join(' ') || 'desconocido', resolucion: `${WIDTH} × ${HEIGHT}`, unidades: UNITS, paso, pasoPelea, muestras: samples }
+}
+
+/** El punto más hondo cerca de la primera base: ahí la cámara tiene el agua en medio. */
+function lakeOf({ size, heights, bases }: GameMap): { x: number; z: number } {
+  const { x, y } = bases[0]!
+  let best = { x, z: y, worth: -Infinity }
+  for (let j = 0; j <= size; j++) {
+    for (let i = 0; i <= size; i++) {
+      const worth = -heights[j * (size + 1) + i]! * 12 - Math.hypot(i - x, j - y)
+      if (heights[j * (size + 1) + i]! < -0.4 && worth > best.worth) best = { x: i, z: j, worth }
+    }
+  }
+  return best
 }
 
 /** Levanta una base entera alrededor del centro urbano, con obras a medias, y pone a cada aldeano a trabajar. */

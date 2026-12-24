@@ -13,6 +13,7 @@ import {
   Vector3,
   WebGPURenderer,
   type Mesh,
+  type Object3D,
   type OrthographicCamera,
 } from 'three/webgpu'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
@@ -29,9 +30,10 @@ import { BuildingView, type BuildingLook, type Ghost } from './buildings/buildin
 import { CameraRig, type CameraPose, type Terrain } from './camera-rig.ts'
 import { Effects } from './effects.ts'
 import { createLandscape, type Landscape } from './landscape.ts'
-import { CUT_LAYER, SHADOW_LAYER } from './layers.ts'
+import { CUT_LAYER, SHADOW_LAYER, SIGN_LAYER } from './layers.ts'
 import { LifeBars } from './life-bars.ts'
 import { TeamColors, type Livery } from './liveries.ts'
+import { createMirror } from './mirror.ts'
 import { createPipeline, type Pipeline } from './pipeline.ts'
 import { createProps, type Props } from './props.ts'
 import { ShotView } from './shots.ts'
@@ -118,6 +120,8 @@ interface World {
   /** Lo que ya se ha apartado del paisaje: recursos agotados y suelo de los edificios. */
   cleared: { version: number; gone: number; buildings: Set<number> }
   csm: CSMShadowNode | null
+  /** Los trozos de agua. Los reflejos hay que prepararlos en la primera imagen, aunque no se vean. */
+  water: readonly Object3D[]
   pipeline: Pipeline
   dispose(): void
 }
@@ -161,6 +165,8 @@ export class View {
     this.units = new UnitView(assets.units, this.teams)
     this.buildings = new BuildingView(assets.buildings, this.teams)
     this.camera.layers.enable(CUT_LAYER)
+    this.camera.layers.enable(SIGN_LAYER)
+    this.life.mesh.layers.set(SIGN_LAYER)
     // Con «?webgl» en la dirección se fuerza el modo de compatibilidad, para poder probarlo.
     const forceWebGL = new URLSearchParams(location.search).has('webgl')
     this.renderer = new WebGPURenderer({ canvas, powerPreference: 'high-performance', alpha: false, forceWebGL })
@@ -256,12 +262,15 @@ export class View {
     scene.add(sun, sun.target, new HemisphereLight(ambience.luz.cielo, ambience.luz.rebote, ambience.luz.ambiente))
     const csm = this.setupShadows(sun, quality.sombras)
 
-    const terrain = createTerrain(land, assets, ambience, { relief: quality.relieve })
-    const water = createWater(land, assets, ambience)
+    const terrain = createTerrain(land, assets, ambience, { relief: quality.relieve, caustics: quality.fondo })
+    const mirror = quality.reflejos && land.map.hasWater ? createMirror(this.renderer, scene, this.camera, csm) : null
+    const water = createWater(land, assets, ambience, mirror)
     const props = createProps(land, assets, ambience, { relief: quality.relieve, detail: quality.detalle })
     const marks = new Marks(land.depth, land.side)
+    marks.mesh.layers.set(SIGN_LAYER)
     scene.add(terrain, props.scatter.group, props.falling.group, this.buildings.group, this.units.group, this.shots.group, this.effects.group, marks.mesh, this.life.mesh)
     if (water) scene.add(water)
+    if (mirror) for (const piece of water!.children) piece.frustumCulled = false
 
     const pipeline = createPipeline(this.renderer, scene, this.camera, quality)
     this.world = {
@@ -272,16 +281,18 @@ export class View {
       fog,
       cleared: { version: -1, gone: 0, buildings: new Set() },
       csm,
+      water: water?.children ?? [],
       pipeline,
       dispose() {
         pipeline.dispose()
+        mirror?.dispose()
         disposeShadows(csm)
         sun.dispose()
         props.dispose()
         marks.dispose()
         fog.dispose()
         const materials = new Set<{ dispose(): void }>()
-        for (const object of [...terrain.children, ...(water ? [water] : [])] as Mesh[]) {
+        for (const object of [...terrain.children, ...(water?.children ?? [])] as Mesh[]) {
           object.geometry.dispose()
           materials.add(object.material as unknown as { dispose(): void })
         }
@@ -362,6 +373,7 @@ export class View {
     this.placeShots(world)
     this.effects.update(passed)
     world.pipeline.render(this.buildings.burning || this.effects.burning)
+    for (const piece of world.water) piece.frustumCulled = true
   }
 
   /** Quita del paisaje los recursos agotados y los adornos que quedan debajo de un edificio. */

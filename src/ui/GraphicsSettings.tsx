@@ -6,6 +6,8 @@ const EFFECTS: [key: Switch, label: string, help: string][] = [
   ['relieve', 'Relieve y brillo', 'Detalle en suelo, roca y piedra'],
   ['resplandor', 'Resplandor del fuego', 'Un halo alrededor de llamas y antorchas'],
   ['contorno', 'Contorno de las unidades', 'Luz en los bordes, con el tono de su bando'],
+  ['fondo', 'Luces en el fondo del agua', 'La red de luz que dibujan las ondas'],
+  ['reflejos', 'Reflejos en el agua', 'Árboles, edificios y tropas se ven en ella'],
   ['suavizado', 'Bordes suavizados', 'Quita el diente de sierra'],
 ]
 

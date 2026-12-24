@@ -4,6 +4,7 @@ import {
   dFdx,
   dFdy,
   dot,
+  exp,
   float,
   floor,
   Fn,
@@ -11,6 +12,7 @@ import {
   If,
   int,
   max,
+  min,
   mix,
   normalWorldGeometry,
   normalize,
@@ -20,6 +22,7 @@ import {
   sin,
   smoothstep,
   texture,
+  time,
   transformNormalToView,
   uniform,
   vec2,
@@ -40,9 +43,13 @@ const TILE_SPAN = [7, 5.5, 9, 6, 9]
 /** Cuánto se marca el relieve de cada superficie. */
 const RELIEF = [1.5, 1.5, 0.95, 1.25, 1.1]
 const ROCK = layerOf('roca')
+/** Tamaño de las dos redes de luz del fondo del agua. */
+const NET = [1 / 6, 1 / 4.6] as const
 
 export interface TerrainOptions {
   relief: boolean
+  /** Luces en el fondo del agua. */
+  caustics: boolean
 }
 
 export function createTerrain(land: Landscape, assets: Assets, ambience: Ambience, options: TerrainOptions): Group {
@@ -115,7 +122,7 @@ function createChunks(land: Landscape): BufferGeometry[] {
   return chunks
 }
 
-function createGroundMaterial(land: Landscape, assets: Assets, ambience: Ambience, { relief }: TerrainOptions): MeshStandardNodeMaterial {
+function createGroundMaterial(land: Landscape, assets: Assets, ambience: Ambience, { relief, caustics }: TerrainOptions): MeshStandardNodeMaterial {
   const dark = colorList(TONES.map((id) => ambience.suelo[id][0]!))
   const light = colorList(TONES.map((id) => ambience.suelo[id][1]!))
   const forestFloor = uniform(new Color(ambience.sotobosque))
@@ -256,6 +263,18 @@ function createGroundMaterial(land: Landscape, assets: Assets, ambience: Ambienc
       const wet = smoothstep(0.34, 0.04, world.y.add(mid.w.mul(0.12))).toVar()
       color.mulAssign(mix(1, 0.58, wet))
       rough.assign(mix(rough, 0.5, wet.mul(0.8)))
+      if (caustics) {
+        const ddx = dFdx(world).xz.toVar()
+        const ddy = dFdy(world).xz.toVar()
+        If(world.y.lessThan(0), () => {
+          // Dos redes de luz que se cruzan: solo brilla donde coinciden, y por eso el dibujo cambia sin parar.
+          const drift = time.mul(0.045)
+          const sway = fine.xy.sub(0.5).mul(0.05)
+          const one = texture(assets.caustics, p.mul(NET[0]).add(sway).add(vec2(drift, drift.mul(0.4)))).grad(ddx.mul(NET[0]), ddy.mul(NET[0])).r
+          const two = texture(assets.caustics, vec2(p.y, p.x.negate()).mul(NET[1]).sub(sway).add(vec2(drift.mul(-0.7), drift))).grad(ddx.yx.mul(NET[1]), ddy.yx.mul(NET[1])).g
+          color.mulAssign(min(one, two).mul(smoothstep(-0.03, -0.35, world.y)).mul(exp(world.y)).mul(4.8).add(1))
+        })
+      }
     }
 
     groundNormal.assign(transformNormalToView(normalize(faceted.add(bump.sub(faceted.mul(dot(bump, faceted)))))))

@@ -10,6 +10,9 @@ export const CUT_LAYER = 2
 /** Da luz: además de verse, se dibuja aparte para hacer su resplandor. */
 export const GLOW_LAYER = 3
 
+/** Señales para quien juega, como los aros y las barras de vida: no se reflejan en el agua. */
+export const SIGN_LAYER = 4
+
 /** Lo que sí entra en el cálculo de los rincones. */
 export const WHOLE = new Layers()
 /** Solo lo que da luz. */
