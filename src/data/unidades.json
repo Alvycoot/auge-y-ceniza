@@ -1,0 +1,6 @@
+{
+  "aldeano": { "nombre": "Aldeano", "plural": "Aldeanos", "radio": 0.28, "alto": 1.1, "velocidad": 2.1, "giro": 1.6, "fila": 3 },
+  "soldado": { "nombre": "Soldado", "plural": "Soldados", "radio": 0.31, "alto": 1.1, "velocidad": 2.2, "giro": 1.6, "fila": 0 },
+  "jinete": { "nombre": "Jinete", "plural": "Jinetes", "radio": 0.46, "alto": 1.55, "velocidad": 3.9, "giro": 0.9, "fila": 1 },
+  "arquero": { "nombre": "Arquero", "plural": "Arqueros", "radio": 0.28, "alto": 1.1, "velocidad": 2.35, "giro": 1.6, "fila": 2 }
+}

@@ -12,7 +12,7 @@ describe('licencias', () => {
   })
 
   it('no hay recursos publicados sin explicar de dónde salen', () => {
-    const known = ['alturas.webp', 'modelos.glb', 'superficies.webp']
+    const known = ['alturas.webp', 'modelos.glb', 'superficies.webp', 'unidades.bin']
     expect(readdirSync(new URL('../public/assets', import.meta.url)).sort()).toEqual(known)
   })
 })

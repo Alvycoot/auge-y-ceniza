@@ -1,0 +1,115 @@
+import { useEffect, useState } from 'react'
+import { ACTION_NAMES, assignKey, canAssign, defaultKeys, keyLabel, SECTIONS, SLOTS, type Action, type KeyMap } from '../app/keys.ts'
+import { useLayoutMap } from './Key.tsx'
+
+const SECTION_NAMES: Record<(typeof SECTIONS)[number]['id'], string> = { camara: 'Cámara', unidades: 'Tropas' }
+const MOUSE: [how: string, what: string][] = [
+  ['Clic o recuadro', 'Elegir tropas'],
+  ['Doble clic', 'Elegir a todas las de ese tipo que se vean'],
+  ['Mayús + clic', 'Añadir o quitar'],
+  ['Clic derecho', 'Mandarlas a ese punto, también en el minimapa'],
+  ['Rueda', 'Acercar y alejar'],
+  ['Ctrl + 1 a 9', 'Guardar lo elegido como grupo'],
+  ['1 a 9', 'Elegir ese grupo; dos veces, además, ir a él'],
+]
+
+interface Slot {
+  action: Action
+  slot: number
+}
+
+/** Todos los controles. Las teclas se cambian pulsando sobre ellas. */
+export function KeysPanel({ keys, onChange }: { keys: KeyMap; onChange(keys: KeyMap): void }) {
+  const letters = useLayoutMap()
+  const [waiting, setWaiting] = useState<Slot | null>(null)
+  const [note, setNote] = useState('')
+
+  useEffect(() => {
+    if (!waiting) return
+    const listen = (event: KeyboardEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      const { action, slot } = waiting
+      const { code } = event
+      const label = keyLabel(code, letters)
+      // Escape sirve para arrepentirse, salvo en la acción que lo trae de fábrica.
+      if (code === 'Escape' && !defaultKeys()[action].includes(code)) return setWaiting(null)
+      if (!canAssign(code)) return setNote(`${label} no se puede usar: elige otra.`)
+      const owner = (Object.keys(keys) as Action[]).find((id) => id !== action && keys[id].includes(code))
+      setNote(owner ? `${label} era de «${ACTION_NAMES[owner]}». Ahora es de «${ACTION_NAMES[action]}».` : '')
+      setWaiting(null)
+      onChange(assignKey(keys, action, slot, code))
+    }
+    const giveUp = () => setWaiting(null)
+    const onPointer = ({ target }: PointerEvent) => {
+      if (!(target instanceof Element) || !target.closest('[data-espera]')) giveUp()
+    }
+    // En la fase de captura, para que el juego no reciba también la tecla.
+    window.addEventListener('keydown', listen, { capture: true })
+    window.addEventListener('pointerdown', onPointer, { capture: true })
+    window.addEventListener('blur', giveUp)
+    return () => {
+      window.removeEventListener('keydown', listen, { capture: true })
+      window.removeEventListener('pointerdown', onPointer, { capture: true })
+      window.removeEventListener('blur', giveUp)
+    }
+  }, [waiting, keys, letters, onChange])
+
+  return (
+    <section className="panel lateral controles" data-panel aria-label="Controles">
+      <h2>Controles</h2>
+      <dl>
+        {MOUSE.map(([how, what]) => (
+          <div key={how}>
+            <dt>{how}</dt>
+            <dd>{what}</dd>
+          </div>
+        ))}
+      </dl>
+      {SECTIONS.map(({ id, actions }) => (
+        <fieldset key={id}>
+          <legend>{SECTION_NAMES[id]}</legend>
+          {actions.map((action) => (
+            <div key={action} className="accion">
+              <span>{ACTION_NAMES[action]}</span>
+              {Array.from({ length: SLOTS }, (_, slot) => {
+                const code = keys[action][slot]
+                const active = waiting?.action === action && waiting.slot === slot
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    className="tecla"
+                    aria-label={`${ACTION_NAMES[action]}: ${code ? keyLabel(code, letters) : 'sin tecla'}. Cambiar`}
+                    data-espera={active || undefined}
+                    onClick={() => {
+                      setNote('')
+                      setWaiting(active ? null : { action, slot })
+                    }}
+                  >
+                    {active ? 'Pulsa…' : code ? keyLabel(code, letters) : '+'}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </fieldset>
+      ))}
+      <div className="pie">
+        <p className="nota" role="status">
+          {note || 'Pulsa sobre una tecla para cambiarla.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setWaiting(null)
+            setNote('')
+            onChange(defaultKeys())
+          }}
+        >
+          Volver a las de fábrica
+        </button>
+      </div>
+    </section>
+  )
+}

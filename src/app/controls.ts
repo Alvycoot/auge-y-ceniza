@@ -1,13 +1,13 @@
 import camara from '../data/camara.json'
-import teclas from '../data/teclas.json'
 import type { View } from '../render/view.ts'
+import { type Action, defaultKeys, type KeyMap } from './keys.ts'
 
-type Direction = keyof typeof teclas.camara
+const DIRECTIONS = ['arriba', 'abajo', 'izquierda', 'derecha'] as const satisfies Action[]
 
 const NOT_TEXT = new Set(['radio', 'checkbox', 'range', 'button', 'submit'])
 
 /** Si se está escribiendo, las letras son texto y no órdenes. */
-const isTyping = (target: EventTarget | null) =>
+export const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !NOT_TEXT.has(target.type)) || (target instanceof HTMLElement && target.isContentEditable)
 
 /** Los desplegables y las opciones se manejan con las flechas: se les dejan. */
@@ -20,6 +20,7 @@ const usesArrows = (target: EventTarget | null) => target instanceof HTMLSelectE
 export class CameraControls {
   /** Con `false` no se mueve nada; se usa mientras se ajusta el mapa. */
   enabled = false
+  keys: KeyMap = defaultKeys()
   private readonly held = new Set<string>()
   private pointer: { x: number; y: number } | null = null
   private readonly abort = new AbortController()
@@ -41,7 +42,7 @@ export class CameraControls {
 
   private onKeyDown(event: KeyboardEvent): void {
     if (!this.enabled || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return
-    if (!Object.values(teclas.camara).some((codes) => codes.includes(event.code))) return
+    if (!DIRECTIONS.some((direction) => this.keys[direction].includes(event.code))) return
     if (event.code.startsWith('Arrow') && usesArrows(event.target)) return
     this.held.add(event.code)
     event.preventDefault()
@@ -73,7 +74,7 @@ export class CameraControls {
   update(dt: number): void {
     const { rig } = this.view
     if (!this.enabled || !rig) return
-    const pressed = (direction: Direction) => (teclas.camara[direction].some((code) => this.held.has(code)) ? 1 : 0)
+    const pressed = (direction: (typeof DIRECTIONS)[number]) => (this.keys[direction].some((code) => this.held.has(code)) ? 1 : 0)
     let right = pressed('derecha') - pressed('izquierda')
     let down = pressed('abajo') - pressed('arriba')
     if (this.pointer && document.hasFocus()) {

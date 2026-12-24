@@ -1,8 +1,15 @@
 {
   "camara": {
-    "arriba": ["KeyW", "ArrowUp"],
-    "abajo": ["KeyS", "ArrowDown"],
-    "izquierda": ["KeyA", "ArrowLeft"],
-    "derecha": ["KeyD", "ArrowRight"]
+    "arriba": { "nombre": "Vista arriba", "teclas": ["KeyW", "ArrowUp"] },
+    "abajo": { "nombre": "Vista abajo", "teclas": ["KeyS", "ArrowDown"] },
+    "izquierda": { "nombre": "Vista a la izquierda", "teclas": ["KeyA", "ArrowLeft"] },
+    "derecha": { "nombre": "Vista a la derecha", "teclas": ["KeyD", "ArrowRight"] },
+    "base": { "nombre": "Ir a tu base", "teclas": ["KeyH"] }
+  },
+  "unidades": {
+    "parar": { "nombre": "Parar", "teclas": ["KeyX"] },
+    "centrar": { "nombre": "Ir a lo elegido", "teclas": ["Space"] },
+    "todas": { "nombre": "Elegir a todas", "teclas": ["KeyQ"] },
+    "soltar": { "nombre": "Soltar lo elegido", "teclas": ["Escape"] }
   }
 }

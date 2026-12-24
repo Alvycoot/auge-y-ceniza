@@ -1,10 +1,12 @@
 {
   "name": "auge-y-ceniza",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Juego de estrategia en tiempo real para navegador",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -12,11 +14,13 @@
     "test": "vitest run",
     "lint": "oxlint",
     "assets": "node tools/build-assets.ts",
+    "unidades": "node tools/build-units.ts",
     "licencias": "node tools/build-licences.ts"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "^5.3.1",
     "@fontsource/alegreya-sc": "^5.3.1",
+    "bitecs": "^0.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "simplex-noise": "^4.0.3",

@@ -3,6 +3,7 @@ import {
   Color,
   DirectionalLight,
   HemisphereLight,
+  Matrix4,
   MeshBasicNodeMaterial,
   PCFShadowMap,
   PerspectiveCamera,
@@ -15,7 +16,6 @@ import {
   Vector3,
   WebGPURenderer,
   type Mesh,
-  type Object3D,
   type OrthographicCamera,
 } from 'three/webgpu'
 import { builtinAOContext, fog, mrt, normalView, packNormalToRGB, pass, positionWorld, sample, screenUV, smoothstep, texture, unpackRGBToNormal, vec3 } from 'three/tsl'
@@ -25,6 +25,7 @@ import camara from '../data/camara.json' with { type: 'json' }
 import ambientes from '../data/ambientes.json'
 import { SHADOW_PRESETS, type Quality } from './quality.ts'
 import type { GameMap } from '../sim/map/types.ts'
+import type { Units } from '../sim/units.ts'
 import type { Assets } from './assets.ts'
 import { CameraRig } from './camera-rig.ts'
 import { BORDER, createLandscape, type Landscape } from './landscape.ts'
@@ -32,6 +33,29 @@ import { createProps, type Props } from './props.ts'
 import { createTerrain, type Ambience } from './terrain.ts'
 import { createWater } from './water.ts'
 import { rgb } from './tsl.ts'
+import { Marks, type Tone } from './units/marks.ts'
+import { SHADOW_LAYER, UnitView } from './units/unit-view.ts'
+
+/** Pasa un punto del mundo a píxeles de la página. Devuelve `false` si queda detrás de la cámara. */
+export type Projector = (x: number, y: number, z: number, out: { x: number; y: number; depth: number }) => boolean
+
+/** Lo que hay que enseñar de la partida en un fotograma. */
+export interface Stage {
+  units: Units
+  /** Momento entre los dos últimos pasos de simulación, de 0 a 1. */
+  between: number
+  stepsPerSecond: number
+  selected: readonly number[]
+  /** ¿Lo elegido es de otro bando? */
+  watching: boolean
+  /** Destinos de la última orden; `age` va de 0 a 1. Los pequeños son el sitio de cada unidad. */
+  goals: readonly { x: number; z: number; radius: number; age: number; small?: boolean }[]
+}
+
+const SELECTED: Tone = [1, 0.86, 0.52, 1]
+const WATCHED: Tone = [1, 0.14, 0.08, 1]
+const GOAL: Tone = [1, 0.5, 0.12, 0.95]
+const POST: Tone = [1, 0.72, 0.4, 0.6]
 
 /** El sol viene de la izquierda y un poco por detrás de la cámara: lo que mira al jugador queda iluminado. */
 const SUN = new Vector3(-0.74, 0.92, 0.34).normalize()
@@ -41,6 +65,7 @@ interface World {
   land: Landscape
   scene: Scene
   props: Props
+  marks: Marks
   csm: CSMShadowNode | null
   pipeline: RenderPipeline
   dispose(): void
@@ -51,6 +76,9 @@ export class View {
   readonly renderer: WebGPURenderer
   readonly camera = new PerspectiveCamera(camara.campoVision, 1, 1, 400)
   rig: CameraRig | null = null
+  /** La partida que se dibuja, o `null` para ver solo el mapa. */
+  stage: Stage | null = null
+  readonly units: UnitView
   private world: World | null = null
   private quality: Quality
   private readonly assets: Assets
@@ -66,6 +94,7 @@ export class View {
     this.canvas = canvas
     this.assets = assets
     this.quality = quality
+    this.units = new UnitView(assets.units)
     // Con «?webgl» en la dirección se fuerza el modo de compatibilidad, para poder probarlo.
     const forceWebGL = new URLSearchParams(location.search).has('webgl')
     this.renderer = new WebGPURenderer({ canvas, powerPreference: 'high-performance', alpha: false, forceWebGL })
@@ -102,11 +131,6 @@ export class View {
     if (this.world) this.build(this.world.land)
   }
 
-  /** Objetos añadidos desde fuera (por ahora, las figuras de la prueba de rendimiento). */
-  add(object: Object3D): void {
-    this.world?.scene.add(object)
-  }
-
   get landscape(): Landscape | null {
     return this.world?.land ?? null
   }
@@ -129,7 +153,8 @@ export class View {
     const terrain = createTerrain(land, assets, ambience, { relief: quality.relieve })
     const water = createWater(land, assets, ambience)
     const props = createProps(land, assets, ambience, { relief: quality.relieve, detail: quality.detalle })
-    scene.add(terrain, props.scatter.group)
+    const marks = new Marks(land.depth, land.side)
+    scene.add(terrain, props.scatter.group, this.units.group, marks.mesh)
     if (water) scene.add(water)
 
     const { pipeline, dispose: disposePipeline } = this.setupPipeline(scene, quality)
@@ -137,6 +162,7 @@ export class View {
       land,
       scene,
       props,
+      marks,
       csm,
       pipeline,
       dispose() {
@@ -144,6 +170,7 @@ export class View {
         disposeShadows(csm)
         sun.dispose()
         props.dispose()
+        marks.dispose()
         const materials = new Set<{ dispose(): void }>()
         for (const object of [...terrain.children, ...(water ? [water] : [])] as Mesh[]) {
           object.geometry.dispose()
@@ -163,6 +190,7 @@ export class View {
     sun.shadow.mapSize.set(tamano, tamano)
     sun.shadow.camera.near = 0.5
     sun.shadow.camera.far = 320
+    sun.shadow.camera.layers.enable(SHADOW_LAYER)
     sun.shadow.bias = -0.00025
     sun.shadow.radius = 2.2
     const csm = new CSMShadowNode(sun, { cascades: cascadas, maxFar: 1000, mode: 'practical', lightMargin: 60 })
@@ -241,10 +269,71 @@ export class View {
     }
     if (world.csm) adjustShadowBias(world.csm)
     world.props.scatter.update(camera)
+    this.placeUnits(world, dt)
     world.pipeline.render()
   }
 
-  /** Punto del suelo bajo una posición de la pantalla (de 0 a 1). */
+  private placeUnits({ land, marks }: World, dt: number): void {
+    const { stage, units } = this
+    units.group.visible = stage !== null
+    marks.begin()
+    if (stage) {
+      units.update(stage.units, stage.between, stage.stepsPerSecond, dt, this.camera, this.renderer.domElement.height, land.heightAt)
+      const { radius } = stage.units.data.Unit
+      const tone = stage.watching ? WATCHED : SELECTED
+      for (const id of stage.selected) marks.ring(units.shown.x[id]!, units.shown.z[id]!, radius[id]! * 1.22, tone)
+      for (const { x, z, radius: size, age, small } of stage.goals) {
+        if (small) marks.dot(x, z, size, age, POST)
+        else marks.goal(x, z, size, age, GOAL)
+      }
+    }
+    marks.end()
+  }
+
+  /** Punto del terreno que se ve en una posición de la pantalla (de 0 a 1), contando montes y laderas. */
+  terrainAt(u: number, v: number): { x: number; y: number; z: number } | null {
+    const land = this.world?.land
+    if (!land) return null
+    this.raycaster.setFromCamera(new Vector2(u * 2 - 1, 1 - v * 2), this.camera)
+    const { origin, direction } = this.raycaster.ray
+    if (direction.y >= -0.01) return null
+    const at = (t: number) => ({ x: origin.x + direction.x * t, y: origin.y + direction.y * t, z: origin.z + direction.z * t })
+    const below = (t: number) => {
+      const { x, y, z } = at(t)
+      return y <= Math.max(0, land.heightAt(x, z))
+    }
+    // Se avanza a pasos cortos desde la cima más alta y se afina al cruzar el suelo.
+    let near = Math.max(0, (origin.y - land.maxHeight) / -direction.y)
+    const end = origin.y / -direction.y
+    let far = near
+    while (far < end && !below(far)) {
+      near = far
+      far += 0.4
+    }
+    far = Math.min(far, end)
+    for (let k = 0; k < 8; k++) {
+      const middle = (near + far) / 2
+      if (below(middle)) far = middle
+      else near = middle
+    }
+    return at(far)
+  }
+
+  /** Función que pasa puntos del mundo a píxeles de la página. Vale para el fotograma actual. */
+  projector(): Projector {
+    const e = new Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).elements
+    const { left, top, width, height } = this.canvas.getBoundingClientRect()
+    return (x, y, z, out) => {
+      const w = e[3]! * x + e[7]! * y + e[11]! * z + e[15]!
+      if (w <= 0) return false
+      out.x = left + (((e[0]! * x + e[4]! * y + e[8]! * z + e[12]!) / w) * 0.5 + 0.5) * width
+      out.y = top + (0.5 - ((e[1]! * x + e[5]! * y + e[9]! * z + e[13]!) / w) * 0.5) * height
+      out.depth = w
+      return true
+    }
+  }
+
+  /** Punto a nivel del mar bajo una posición de la pantalla (de 0 a 1). */
   groundAt(u: number, v: number): { x: number; z: number } | null {
     this.raycaster.setFromCamera(new Vector2(u * 2 - 1, 1 - v * 2), this.camera)
     const hit = this.raycaster.ray.intersectPlane(this.ground, new Vector3())
@@ -259,6 +348,7 @@ export class View {
     this.world?.dispose()
     this.world?.land.dispose()
     this.world = null
+    this.units.dispose()
     this.renderer.dispose()
   }
 }

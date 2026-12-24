@@ -1,6 +1,7 @@
 import { Color, type BufferGeometry, type Material } from 'three/webgpu'
 import { int, mix } from 'three/tsl'
 import bandos from '../data/bandos.json'
+import campamento from '../data/campamento.json'
 import { createRng } from '../sim/random.ts'
 import { RESOURCES, Suelo, type MapType, type ResourceId } from '../sim/map/types.ts'
 import type { Assets } from './assets.ts'
@@ -160,22 +161,10 @@ export function createProps(land: Landscape, assets: Assets, ambience: Ambience,
 
   function buildCamps() {
     for (const base of map.bases) {
-      const cx = base.x + 0.5
-      const cz = base.y + 0.5
-      const at = (dx: number, dz: number, extra: Partial<Placement> & { scale: number }) => ({ x: cx + dx, z: cz + dz, turn: 0, tint: 0, stretch: 1, ...extra })
-      put('estandarte', materials.tela, at(0, -0.9, { scale: 1.15, tint: base.jugador }))
-      put('hoguera', materials.rigido, at(0, 1.1, { scale: 1.05, turn: spin() }))
-      put('llama', materials.fuego, at(0, 1.1, { scale: 1.05, turn: spin() }), false)
-      put('tent', materials.rigido, at(-2.5, -0.5, { scale: 3.9, turn: 1.15 }))
-      put('tent', materials.rigido, at(2.6, -0.3, { scale: 3.9, turn: -1.05 }))
-      put('tent', materials.rigido, at(-1.5, 3, { scale: 3.6, turn: 2.5 }))
-      put('weaponrack', materials.rigido, at(1.9, 2.3, { scale: 4.2, turn: -0.6 }))
-      put('barrel', materials.rigido, at(1.3, -2.1, { scale: 3, turn: spin() }))
-      put('barrel', materials.rigido, at(1.85, -2.35, { scale: 3, turn: spin() }))
-      put('crate_A_big', materials.rigido, at(-1.2, -2.3, { scale: 3, turn: 0.4 }))
-      put('crate_B_small', materials.rigido, at(-1.75, -2.75, { scale: 3, turn: 1 }))
-      put('resource_lumber', materials.rigido, at(3.3, 1.6, { scale: 2.4, turn: 0.5 }))
-      put('sack', materials.rigido, at(-0.75, -2.75, { scale: 4, turn: spin() }))
+      for (const { modelo, material, x, y, tamano, giro } of campamento) {
+        const tint = modelo === 'estandarte' ? base.jugador : 0
+        put(modelo, materials[material as 'tela' | 'rigido' | 'fuego'], { x: base.x + 0.5 + x, z: base.y + 0.5 + y, scale: tamano, turn: giro, tint, stretch: 1 }, material !== 'fuego')
+      }
     }
   }
 

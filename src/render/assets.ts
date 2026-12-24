@@ -2,12 +2,14 @@ import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatW
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import materiales from '../data/materiales.json'
 import { createNoiseTexture } from './noise-texture.ts'
+import { decodeUnits, type UnitFile } from './units/unit-file.ts'
 
 export interface Assets {
   /** Una capa por superficie: relieve (rg), rugosidad (b) y altura (a). */
   surfaces: DataArrayTexture
   noise: DataTexture
   models: Map<string, BufferGeometry>
+  units: UnitFile
 }
 
 export type SurfaceId = keyof typeof materiales.texturas
@@ -51,11 +53,17 @@ async function loadModels(): Promise<Map<string, BufferGeometry>> {
   return models
 }
 
+async function loadUnits(): Promise<UnitFile> {
+  const res = await fetch(url('unidades.bin'))
+  if (!res.ok) throw new Error(`No se pudo cargar unidades.bin (${res.status})`)
+  return decodeUnits(await res.arrayBuffer())
+}
+
 let pending: Promise<Assets> | null = null
 
 /** Carga los materiales una sola vez, aunque se pidan varias. */
 export function loadAssets(): Promise<Assets> {
-  pending ??= Promise.all([loadSurfaces(), loadModels()]).then(([surfaces, models]) => ({ surfaces, models, noise: createNoiseTexture() }))
+  pending ??= Promise.all([loadSurfaces(), loadModels(), loadUnits()]).then(([surfaces, models, units]) => ({ surfaces, models, units, noise: createNoiseTexture() }))
   pending.catch(() => (pending = null))
   return pending
 }

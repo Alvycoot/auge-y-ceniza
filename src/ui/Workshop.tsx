@@ -19,10 +19,10 @@ interface Props {
   error: string | null
   busy: boolean
   onChange(change: Partial<MapSettings>): void
-  onExplore(): void
+  onEnter(): void
 }
 
-export function Workshop({ engine, settings, result, error, busy, onChange, onExplore }: Props) {
+export function Workshop({ engine, settings, result, error, busy, onChange, onEnter }: Props) {
   const left = useRef<HTMLElement>(null)
   const right = useRef<HTMLElement>(null)
 
@@ -67,8 +67,8 @@ export function Workshop({ engine, settings, result, error, busy, onChange, onEx
         <Scale label="Bosques" low="Claros" high="Espesura" value={settings.bosques} onChange={(bosques) => onChange({ bosques })} />
         <Scale label="Riqueza de recursos" low="Escasos" high="Abundantes" value={settings.riqueza} onChange={(riqueza) => onChange({ riqueza })} />
         <div className="acciones">
-          <button type="button" className="principal" onClick={onExplore} disabled={!result || busy || error !== null}>
-            Explorar el mapa
+          <button type="button" className="principal" onClick={onEnter} disabled={!result || busy || error !== null}>
+            Entrar en el mapa
           </button>
           <CopyLink />
           <a href={`${import.meta.env.BASE_URL}licencias.txt`} target="_blank" rel="noreferrer">

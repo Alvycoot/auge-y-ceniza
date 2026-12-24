@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import { STEP, UNREACHED, walkDistance } from '../../src/sim/grid.ts'
+import { NO_STEP, PathFinder, STEP_X, STEP_Y } from '../../src/sim/paths/finder.ts'
+import { clearLine, labelRegions, nearestInRegion, NORMAL, type WalkGrid } from '../../src/sim/paths/walk-grid.ts'
+import { createRng } from '../../src/sim/random.ts'
+import { draw } from './ayudas.ts'
+
+/** Rejilla al azar, con la semilla que se diga. */
+function noisy(seed: string, size: number, share: number): WalkGrid {
+  const rng = createRng(seed)
+  return { size, blocked: Uint8Array.from({ length: size * size }, () => (rng.next() < share ? 1 : 0)), cost: new Uint8Array(size * size).fill(NORMAL) }
+}
+
+const RADIUS = 0.3
+
+describe('rutas', () => {
+  it('el mapa de flechas mide lo mismo que la búsqueda completa y siempre baja hacia la meta', () => {
+    for (const seed of ['a', 'b', 'c']) {
+      const grid = noisy(seed, 48, 0.28)
+      const goal = grid.blocked.indexOf(0, 48 * 24)
+      const { dist, next } = new PathFinder(grid).field(goal)
+      const exact = walkDistance(grid.blocked, 48, [goal])
+      for (let i = 0; i < dist.length; i++) {
+        expect(dist[i]).toBe(exact[i] === UNREACHED ? UNREACHED : (exact[i]! / STEP) * NORMAL)
+        if (dist[i] === UNREACHED || i === goal) expect(next[i]).toBe(NO_STEP)
+        else expect(dist[i + STEP_X[next[i]!]! + STEP_Y[next[i]!]! * 48]).toBeLessThan(dist[i]!)
+      }
+    }
+  })
+
+  it('A* encuentra caminos tan cortos como los mejores posibles', () => {
+    const grid = noisy('atajos', 48, 0.25)
+    const finder = new PathFinder(grid)
+    const rng = createRng('parejas')
+    const free = [...grid.blocked.keys()].filter((i) => !grid.blocked[i])
+    let compared = 0
+    for (let k = 0; k < 60; k++) {
+      const from = free[rng.int(0, free.length - 1)]!
+      const to = free[rng.int(0, free.length - 1)]!
+      const best = walkDistance(grid.blocked, 48, [to])[from]!
+      const found = finder.path(from, to, RADIUS)
+      expect(found.complete).toBe(best !== UNREACHED)
+      if (!found.complete) continue
+      expect(found.corners.at(-1)).toBe(to)
+      // En línea recta entre giros nunca se anda más que por casillas.
+      let length = 0
+      let at = from
+      for (const corner of found.corners) {
+        length += Math.hypot((corner % 48) - (at % 48), Math.floor(corner / 48) - Math.floor(at / 48))
+        at = corner
+      }
+      expect(length).toBeLessThanOrEqual(best / STEP + 0.05 * (best / STEP))
+      compared++
+    }
+    expect(compared).toBeGreaterThan(30)
+  })
+
+  it('los tramos rectos no atraviesan nada', () => {
+    const grid = noisy('recto', 40, 0.22)
+    const finder = new PathFinder(grid)
+    const free = [...grid.blocked.keys()].filter((i) => !grid.blocked[i])
+    const rng = createRng('tramos')
+    for (let k = 0; k < 40; k++) {
+      let at = free[rng.int(0, free.length - 1)]!
+      const start = at
+      for (const corner of finder.path(at, free[rng.int(0, free.length - 1)]!, RADIUS).corners) {
+        const step = Math.max(Math.abs((corner % 40) - (at % 40)), Math.abs(Math.floor(corner / 40) - Math.floor(at / 40)))
+        if (step > 1) expect({ start, at, corner, clear: clearLine(grid, (at % 40) + 0.5, Math.floor(at / 40) + 0.5, (corner % 40) + 0.5, Math.floor(corner / 40) + 0.5, RADIUS) }).toMatchObject({ clear: true })
+        at = corner
+      }
+    }
+  })
+
+  it('si no se puede llegar, se acerca todo lo posible', () => {
+    const grid = draw('.......', '.......', '...###.', '...#.#.', '...###.', '.......', '.......')
+    const { corners, complete } = new PathFinder(grid).path(0, 3 * 7 + 4, RADIUS)
+    expect(complete).toBe(false)
+    const end = corners.at(-1)!
+    expect(Math.max(Math.abs((end % 7) - 4), Math.abs(Math.floor(end / 7) - 3))).toBe(2)
+  })
+
+  it('prefiere dejar aire con las paredes si no hay que dar un rodeo', () => {
+    const grid = draw(...Array.from({ length: 9 }, () => '.........'))
+    for (let x = 0; x < 9; x++) grid.cost[x] = 13
+    const { dist } = new PathFinder(grid).field(8)
+    // Ir y volver a la fila de al lado cuesta menos que recorrer todo el borde.
+    expect(dist[0]).toBeLessThan(8 * 13)
+  })
+})
+
+describe('línea de paso', () => {
+  const grid = draw('......', '......', '..##..', '..##..', '......', '......')
+
+  it('tiene en cuenta el grosor', () => {
+    expect(clearLine(grid, 0.5, 1.8, 5.5, 1.8, 0.1)).toBe(true)
+    expect(clearLine(grid, 0.5, 1.8, 5.5, 1.8, 0.3)).toBe(false)
+    expect(clearLine(grid, 0.5, 0.5, 5.5, 5.5, 0.3)).toBe(false)
+    expect(clearLine(grid, 0.5, 4.5, 5.5, 4.5, 0.3)).toBe(true)
+  })
+
+  it('fuera del mapa no hay paso', () => expect(clearLine(grid, 0.5, 0.5, 0.5, -1, 0.1)).toBe(false))
+})
+
+describe('zonas', () => {
+  const grid = draw('..#..', '..#..', '###..', '.....', '.....')
+  const region = labelRegions(grid)
+
+  it('separa lo que no está unido', () => {
+    expect(region[0]).toBe(region[6])
+    expect(region[0]).not.toBe(region[3])
+    expect(region[3]).toBe(region[15])
+    expect(region[2]).toBe(0)
+  })
+
+  it('busca la casilla alcanzable más cercana', () => {
+    expect(nearestInRegion(region, 5, region[3]!, 1.5, 1.6)).toBe(3 * 5 + 1)
+    expect(nearestInRegion(region, 5, region[0]!, 4.5, 0.5)).toBe(1)
+    expect(nearestInRegion(region, 5, 99, 2, 2)).toBe(-1)
+  })
+})

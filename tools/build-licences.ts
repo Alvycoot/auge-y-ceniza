@@ -17,6 +17,8 @@ interface Library {
   name: string
   version: string
   license: string
+  /** Dónde está su código: la licencia de bitECS (MPL 2.0) obliga a decirlo. */
+  source: string
   text: string
 }
 
@@ -28,7 +30,10 @@ function libraries(): Library[] {
     .map(([path, info]) => {
       const file = ['LICENSE', 'LICENSE.md', 'license', 'LICENSE.txt'].map((name) => `${path}/${name}`).find((name) => existsSync(new URL(name, root)))
       if (!file) throw new Error(`No encuentro la licencia de ${path}`)
-      return { name: path.slice('node_modules/'.length), version: info.version ?? '', license: info.license ?? '', text: read(file).trim() }
+      const { repository } = JSON.parse(read(`${path}/package.json`)) as { repository?: { url: string } }
+      const source = repository?.url.replace(/^git\+/, '').replace(/\.git$/, '')
+      if (!source) throw new Error(`No encuentro el código de ${path}`)
+      return { name: path.slice('node_modules/'.length), version: info.version ?? '', license: info.license ?? '', source, text: read(file).trim() }
     })
 }
 
@@ -52,7 +57,7 @@ export function buildLicences(): { txt: string; md: string } {
     'CC0 1.0 significa dominio público: https://creativecommons.org/publicdomain/zero/1.0/deed.es',
     '',
     'TIPOGRAFÍAS Y PROGRAMAS',
-    ...libs.map((lib) => `- ${lib.name} ${lib.version} (${lib.license})`),
+    ...libs.map((lib) => `- ${lib.name} ${lib.version} (${lib.license}). Código: ${lib.source}`),
     '',
     'Sus licencias completas:',
     ...libs.flatMap((lib) => ['', rule, `${lib.name} ${lib.version}`, rule, '', lib.text]),
@@ -70,7 +75,7 @@ export function buildLicences(): { txt: string; md: string } {
     '| --- | --- | --- | --- |',
     ...creditos.modelos.map((m) => `| [${m.nombre}](${m.web}) | ${m.autor} | ${m.licencia} | ${m.uso} |`),
     '',
-    'Los robles, palmeras, cactus, minas, ruinas, estandartes y demás modelos están hechos por código en `src/render/models.ts`.',
+    'Los robles, palmeras, cactus, minas, ruinas, estandartes y demás modelos están hechos por código en `src/render/models.ts`. Los caballos y el equipo propio de las unidades, en `tools/units`.',
     '',
     '## Texturas',
     '',
@@ -84,13 +89,13 @@ export function buildLicences(): { txt: string; md: string } {
     '',
     '| Paquete | Versión | Licencia |',
     '| --- | --- | --- |',
-    ...fonts.map((lib) => `| ${lib.name} | ${lib.version} | ${lib.license} |`),
+    ...fonts.map((lib) => `| [${lib.name}](${lib.source}) | ${lib.version} | ${lib.license} |`),
     '',
     '## Programas que van dentro del juego',
     '',
     '| Paquete | Versión | Licencia |',
     '| --- | --- | --- |',
-    ...code.map((lib) => `| ${lib.name} | ${lib.version} | ${lib.license} |`),
+    ...code.map((lib) => `| [${lib.name}](${lib.source}) | ${lib.version} | ${lib.license} |`),
     '',
   ].join('\n')
 

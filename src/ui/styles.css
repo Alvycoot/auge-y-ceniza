@@ -152,7 +152,8 @@ small {
 }
 
 .ajustes,
-.ficha {
+.ficha,
+.lateral {
   overflow-y: auto;
   scrollbar-color: var(--ceniza-4) transparent;
   scrollbar-width: thin;
@@ -460,10 +461,11 @@ tfoot td {
   background: rgb(226 105 44 / 0.18);
 }
 
-/* ---------- Explorar ---------- */
+/* ---------- Partida ---------- */
 
-.explorar {
+.partida {
   height: 100%;
+  user-select: none;
 }
 
 .barra {
@@ -498,16 +500,16 @@ tfoot td {
   font-variant-numeric: tabular-nums;
 }
 
-.graficos {
+.lateral {
   position: absolute;
+  z-index: 1;
   top: 5.1rem;
   right: 1rem;
   display: grid;
   gap: 0.75rem;
-  width: min(21rem, 100vw - 2rem);
+  width: min(23rem, 100vw - 2rem);
   max-height: calc(100% - 6.1rem);
   padding: 1rem 1.1rem 1.1rem;
-  overflow-y: auto;
   border-radius: var(--radio);
 }
 
@@ -544,21 +546,6 @@ h2 {
   display: block;
 }
 
-.pista {
-  position: absolute;
-  bottom: 2rem;
-  left: 50%;
-  padding: 0.55rem 1rem;
-  border-radius: var(--radio);
-  background: var(--panel);
-  transform: translateX(-50%);
-  transition: opacity 600ms;
-}
-
-.pista.oculta {
-  opacity: 0;
-}
-
 kbd {
   display: inline-block;
   min-width: 1.6em;
@@ -569,6 +556,218 @@ kbd {
   font: inherit;
   font-weight: 700;
   text-align: center;
+}
+
+button kbd {
+  margin: 0 0 0 0.3rem;
+  border-color: transparent;
+  background: rgb(0 0 0 / 0.28);
+  color: var(--humo);
+}
+
+.recuadro {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  border: 1.5px solid #ffe9c2;
+  background: rgb(255 214 140 / 0.13);
+  box-shadow: 0 0 0 1px rgb(27 26 25 / 0.55);
+}
+
+/* Franja de abajo: minimapa, tropas elegidas y tropas de prueba. */
+.tablero {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.8rem;
+}
+
+/* La lista de controles ocupa toda la altura: el tablero le deja su sitio. */
+.partida:has(.controles) .tablero {
+  right: 25rem;
+}
+
+.marco-minimapa {
+  padding: 0.35rem;
+  border-radius: var(--radio);
+}
+
+.minimapa {
+  display: block;
+  width: 12.5rem;
+  height: 12.5rem;
+  border-radius: 2px;
+  cursor: crosshair;
+}
+
+.tropas {
+  display: grid;
+  justify-self: center;
+  gap: 0.4rem;
+  max-width: 44rem;
+}
+
+.tropas ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grupos {
+  pointer-events: auto;
+}
+
+.grupos button {
+  min-height: 2rem;
+  padding: 0.15rem 0.65rem;
+  background: var(--panel);
+  color: var(--humo);
+  font-variant-numeric: tabular-nums;
+}
+
+.grupos strong {
+  margin-right: 0.2rem;
+  color: var(--hueso);
+}
+
+.grupos button[aria-pressed='true'] {
+  border-color: var(--brasa);
+  color: var(--hueso);
+}
+
+.elegidas {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--radio);
+}
+
+.vacio,
+.ordenes p,
+.rival {
+  color: var(--humo);
+}
+
+.tipos-elegidos button {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  gap: 0 0.55rem;
+  min-width: 6.6rem;
+  padding: 0.35rem 0.8rem 0.4rem 0.55rem;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.tipos-elegidos svg {
+  grid-row: span 2;
+  width: 2rem;
+  height: 2rem;
+  color: var(--laton);
+}
+
+.tipos-elegidos strong {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tipos-elegidos span {
+  color: var(--humo);
+  font-size: 0.88rem;
+}
+
+.tipos-elegidos button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.ordenes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ordenes p {
+  flex: 1 1 14rem;
+}
+
+.rival i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+}
+
+.ejercito {
+  padding: 0.6rem 0.8rem 0.8rem;
+  border-radius: var(--radio);
+}
+
+.controles {
+  padding-bottom: 0;
+}
+
+/* Siempre a la vista: ahí se dice qué ha pasado con la tecla que se acaba de cambiar. */
+.controles .pie {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 0.5rem;
+  margin-inline: -1.1rem;
+  padding: 0.6rem 1.1rem 0.9rem;
+  background: var(--ceniza-1);
+}
+
+.controles dl {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.controles dl > div {
+  display: grid;
+  grid-template-columns: 7.4rem 1fr;
+  gap: 0.6rem;
+}
+
+.controles dt {
+  font-weight: 700;
+}
+
+.controles dd {
+  color: var(--humo);
+}
+
+.controles fieldset {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.accion {
+  display: grid;
+  grid-template-columns: 1fr 5.4rem 5.4rem;
+  align-items: center;
+  gap: 0.35rem;
+  line-height: 1.15;
+}
+
+.tecla {
+  min-height: 2.1rem;
+  padding: 0.1rem 0.3rem;
+  font-weight: 700;
+}
+
+.tecla[data-espera] {
+  border-color: var(--brasa);
+  background: rgb(226 105 44 / 0.22);
 }
 
 /* ---------- Portada de carga ---------- */
@@ -615,6 +814,21 @@ kbd {
 
   .ficha {
     display: none;
+  }
+
+  .tablero {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .ejercito {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .minimapa {
+    width: 10.5rem;
+    height: 10.5rem;
   }
 }
 

@@ -6,6 +6,13 @@
       "web": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
       "licencia": "CC0 1.0",
       "uso": "Coníferas, rocas, plantas de agua, tiendas y enseres de los campamentos. Se agrupan en modelos.glb con los colores guardados en cada vértice."
+    },
+    {
+      "nombre": "KayKit : Adventurers Character Pack (1.0)",
+      "autor": "Kay Lousberg",
+      "web": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "licencia": "CC0 1.0",
+      "uso": "Cuerpos, tonos de piel y cuero y movimientos de aldeanos, soldados, arqueros y jinetes. Los caballos, los penachos, las lanzas, los arcos y los sombreros son propios. Van juntos en unidades.bin."
     }
   ],
   "texturas": {

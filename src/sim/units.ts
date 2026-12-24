@@ -1,0 +1,121 @@
+import { addComponent, addComponents, addEntity, createWorld, entityExists, hasComponent, query, removeComponent, removeEntity } from 'bitecs'
+import unidades from '../data/unidades.json' with { type: 'json' }
+
+export type UnitType = keyof typeof unidades
+export const UNIT_TYPES = Object.keys(unidades) as UnitType[]
+export const UNIT_STATS = UNIT_TYPES.map((type) => unidades[type])
+
+/** Tope de unidades vivas a la vez, entre todos los bandos. */
+export const MAX_UNITS = 4096
+
+const floats = () => new Float32Array(MAX_UNITS)
+
+/** Los datos de cada unidad, en listas paralelas: el número de la unidad es la posición en todas. */
+const createComponents = () => ({
+  Unit: { type: new Uint8Array(MAX_UNITS), player: new Uint8Array(MAX_UNITS), radius: floats() },
+  /** En casillas; la `y` crece hacia el sur. */
+  Position: { x: floats(), y: floats() },
+  /** Hacia dónde mira, como vector de longitud 1. */
+  Heading: { x: floats(), y: floats() },
+  /** Casillas por segundo en la dirección en la que mira. */
+  Speed: { now: floats() },
+  /** Cómo estaba en el paso anterior: el dibujo muestra los momentos intermedios. */
+  Previous: { x: floats(), y: floats(), headingX: floats(), headingY: floats() },
+  /** El sitio que le toca en reposo, hacia dónde vigila y con qué grupo llegó. */
+  Post: { x: floats(), y: floats(), faceX: floats(), faceY: floats(), group: new Uint32Array(MAX_UNITS), calm: new Uint8Array(MAX_UNITS) },
+  /** Solo lo llevan las que van de camino. */
+  Moving: {
+    /** Punto hacia el que anda ahora mismo. */
+    aimX: floats(),
+    aimY: floats(),
+    /** 1 si el punto es ya el destino. */
+    direct: new Uint8Array(MAX_UNITS),
+    pace: floats(),
+    /** Carril dentro del grupo: de 0, a la izquierda del todo, a 1. */
+    lane: floats(),
+    /** Ancho que ocupa el grupo si el terreno lo permite. */
+    span: floats(),
+    /** Ruta que sigue, o 0 si va en línea recta. */
+    route: new Int32Array(MAX_UNITS),
+    /** Giro de la ruta por el que va. */
+    corner: new Uint16Array(MAX_UNITS),
+    /** Lo que le queda, para que en los atascos pase antes quien va delante. */
+    left: floats(),
+    /** Última posición de control y cuántas veces seguidas apenas ha avanzado. */
+    markX: floats(),
+    markY: floats(),
+    stuck: new Uint8Array(MAX_UNITS),
+  },
+})
+
+/** Las unidades de una partida. */
+export class Units {
+  readonly data = createComponents()
+  private readonly world = createWorld()
+  private list: number[] = []
+  private stale = false
+
+  add(type: UnitType, player: number, x: number, y: number, faceX = 0, faceY = 1): number {
+    const { Unit, Position, Heading, Speed, Previous, Post } = this.data
+    const id = addEntity(this.world)
+    if (id >= MAX_UNITS) {
+      removeEntity(this.world, id)
+      throw new Error(`No caben más de ${MAX_UNITS - 1} unidades`)
+    }
+    addComponents(this.world, id, Unit, Position, Heading, Speed, Previous, Post)
+    Unit.type[id] = UNIT_TYPES.indexOf(type)
+    Unit.player[id] = player
+    Unit.radius[id] = unidades[type].radio
+    Position.x[id] = Previous.x[id] = Post.x[id] = x
+    Position.y[id] = Previous.y[id] = Post.y[id] = y
+    Heading.x[id] = Previous.headingX[id] = Post.faceX[id] = faceX
+    Heading.y[id] = Previous.headingY[id] = Post.faceY[id] = faceY
+    Speed.now[id] = 0
+    Post.group[id] = 0
+    Post.calm[id] = 0
+    this.stale = true
+    return id
+  }
+
+  remove(id: number): void {
+    removeEntity(this.world, id)
+    this.stale = true
+  }
+
+  has(id: number): boolean {
+    return entityExists(this.world, id)
+  }
+
+  /**
+   * Todas las unidades, de menor a mayor número. bitECS las devuelve en un orden
+   * que depende de las altas y bajas anteriores; así una partida cargada sigue
+   * exactamente igual que la original.
+   */
+  get all(): readonly number[] {
+    if (this.stale) {
+      this.list = Array.from(query(this.world, [this.data.Unit])).sort((a, b) => a - b)
+      this.stale = false
+    }
+    return this.list
+  }
+
+  isMoving(id: number): boolean {
+    return hasComponent(this.world, id, this.data.Moving)
+  }
+
+  startMoving(id: number): void {
+    addComponent(this.world, id, this.data.Moving)
+  }
+
+  stopMoving(id: number): void {
+    removeComponent(this.world, id, this.data.Moving)
+  }
+
+  copyToPrevious(): void {
+    const { Position, Heading, Previous } = this.data
+    Previous.x.set(Position.x)
+    Previous.y.set(Position.y)
+    Previous.headingX.set(Heading.x)
+    Previous.headingY.set(Heading.y)
+  }
+}

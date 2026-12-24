@@ -1,0 +1,47 @@
+import { PathFinder, type FlowField, type FoundPath } from './finder.ts'
+import type { WalkGrid } from './walk-grid.ts'
+
+export type PathQuery = { kind: 'field'; goal: number } | { kind: 'path'; from: number; to: number; radius: number }
+export type PathAnswer = ({ kind: 'field' } & FlowField) | ({ kind: 'path' } & FoundPath)
+
+export function solve(finder: PathFinder, query: PathQuery): PathAnswer {
+  return query.kind === 'field' ? { kind: 'field', ...finder.field(query.goal) } : { kind: 'path', ...finder.path(query.from, query.to, query.radius) }
+}
+
+/**
+ * Quien resuelve las rutas. En el juego es un hilo aparte y tarda lo que tarde;
+ * la simulación siempre recoge cada respuesta en el mismo paso, así que el
+ * resultado no depende de lo rápido que sea el equipo.
+ */
+export interface PathSource {
+  request(id: number, query: PathQuery): void
+  /** ¿Está lista la respuesta? */
+  has(id: number): boolean
+  /** Entrega la respuesta y la olvida. */
+  take(id: number): PathAnswer
+}
+
+/** Responde al momento, en el mismo hilo. Para pruebas y herramientas. */
+export class InstantPaths implements PathSource {
+  private readonly finder: PathFinder
+  private readonly answers = new Map<number, PathAnswer>()
+
+  constructor(grid: WalkGrid) {
+    this.finder = new PathFinder(grid)
+  }
+
+  request(id: number, query: PathQuery): void {
+    this.answers.set(id, solve(this.finder, query))
+  }
+
+  has(id: number): boolean {
+    return this.answers.has(id)
+  }
+
+  take(id: number): PathAnswer {
+    const answer = this.answers.get(id)
+    if (!answer) throw new Error(`No hay respuesta para la ruta ${id}`)
+    this.answers.delete(id)
+    return answer
+  }
+}

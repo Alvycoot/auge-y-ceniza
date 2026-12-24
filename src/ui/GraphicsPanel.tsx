@@ -11,7 +11,7 @@ export function GraphicsPanel({ quality, onChange }: { quality: Quality; onChang
   const level = levelOf(quality)
   const set = (change: Partial<Quality>) => onChange({ ...quality, ...change })
   return (
-    <section className="panel graficos" data-panel aria-label="Gráficos">
+    <section className="panel lateral" data-panel aria-label="Gráficos">
       <h2>Gráficos</h2>
       <fieldset className="opciones">
         <legend>Calidad{level ? '' : ' (a tu gusto)'}</legend>

@@ -1,20 +1,23 @@
 import { GPUTimer, Vector2 } from 'three/webgpu'
 import { loadAssets } from '../render/assets.ts'
-import { createFigures, type Figures } from '../render/figures.ts'
-import { View } from '../render/view.ts'
-import { normalizeSettings } from '../sim/map/settings.ts'
-import mapas from '../data/mapas.json'
-import type { MapSettings } from '../sim/map/types.ts'
-import { MapClient } from './map-client.ts'
 import { QUALITY_LEVELS, qualityOf, type Quality } from '../render/quality.ts'
+import { View } from '../render/view.ts'
+import mapas from '../data/mapas.json'
+import { normalizeSettings } from '../sim/map/settings.ts'
+import type { MapSettings } from '../sim/map/types.ts'
+import { InstantPaths } from '../sim/paths/service.ts'
+import { MapClient } from './map-client.ts'
+import { Match } from './match.ts'
 
 /** Unidades en pantalla que fija el encargo. */
-export const FIGURES = 500
+export const UNITS = 500
 const WIDTH = 1920
 const HEIGHT = 1080
 /** Fotogramas seguidos por lote, y lotes de los que se toma el valor central. */
 const BATCH = 48
 const BATCHES = 5
+/** Fotogramas entre dos órdenes: el ejército va y viene sin llegar a pararse. */
+const TURN = 150
 
 export interface Sample {
   grupo: string
@@ -32,7 +35,9 @@ export interface Sample {
 export interface Report {
   equipo: string
   resolucion: string
-  figuras: number
+  unidades: number
+  /** Milisegundos de cada paso de simulación con todas las unidades en marcha. */
+  paso: number
   muestras: Sample[]
 }
 
@@ -40,7 +45,7 @@ interface Step {
   grupo: string
   prueba: string
   quality: Quality
-  /** Figuras en pantalla. */
+  /** Unidades en marcha. */
   count: number
   /** Distancia de la cámara. */
   distance: number
@@ -51,8 +56,9 @@ const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.len
 const round = (value: number, digits = 2) => Number(value.toFixed(digits))
 
 /**
- * Mide el dibujo con 500 figuras en movimiento. Dibuja por lotes y espera a que la
- * gráfica termine, así que el resultado no depende de los hercios de la pantalla.
+ * Mide el juego con 500 unidades elegidas y en marcha: simulación y dibujo. Dibuja por
+ * lotes y espera a que la gráfica termine, así que el resultado no depende de los
+ * hercios de la pantalla.
  */
 export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done: number, total: number) => void): Promise<Report> {
   const view = await View.create(canvas, await loadAssets(), qualityOf('media'))
@@ -63,11 +69,10 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
 
   const client = new MapClient()
   let spot = { x: 0, z: 0 }
-  let figures: Figures | null = null
+  let match: Match | null = null
   let clock = 0
   let shown: MapSettings | null = null
   const prepare = async ({ quality, count, map }: Step) => {
-    figures?.dispose()
     if (map !== shown) {
       const generated = await client.generate(map)
       view.setMap(generated!.map)
@@ -76,12 +81,15 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
       shown = map
     }
     view.setQuality(quality)
-    figures = count > 0 ? createFigures(count, spot, view.landscape!.heightAt) : null
-    if (figures) view.add(figures.mesh)
+    match = view.stage = new Match(view.landscape!.map, (grid) => new InstantPaths(grid), count)
+    match.selection.set(match.units.all.filter(match.isMine))
+    view.units.forget()
+    clock = 0
   }
   const frame = () => {
-    clock += 1 / 60
-    figures?.animate(clock)
+    if (clock % TURN === 0) match!.move(spot.x + (clock % (2 * TURN) === 0 ? 8 : -8), spot.z + 6)
+    clock++
+    match!.advance(1 / 60)
     view.render(1 / 60)
   }
 
@@ -90,25 +98,28 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
   const names = { baja: 'Baja', media: 'Media', alta: 'Alta' }
   for (const level of QUALITY_LEVELS) {
     for (const [name, distance] of [['cámara de juego', 40], ['lejos', 96], ['cerca', 16]] as const) {
-      steps.push({ grupo: `Calidad ${names[level].toLowerCase()}`, prueba: name, quality: qualityOf(level), count: FIGURES, distance, map: forest })
+      steps.push({ grupo: `Calidad ${names[level].toLowerCase()}`, prueba: name, quality: qualityOf(level), count: UNITS, distance, map: forest })
     }
   }
   const media = qualityOf('media')
   const variants: [string, Partial<Quality>, number][] = [
-    ['todo puesto', {}, FIGURES],
-    ['sin sombras', { sombras: 0 }, FIGURES],
-    ['sin sombra en los rincones', { oclusion: false }, FIGURES],
-    ['sin relieve ni brillo', { relieve: false }, FIGURES],
-    ['sin suavizar bordes', { suavizado: false }, FIGURES],
-    ['sin hierba ni flores', { detalle: 0 }, FIGURES],
-    ['sin las 500 figuras', {}, 0],
+    ['todo puesto', {}, UNITS],
+    ['sin sombras', { sombras: 0 }, UNITS],
+    ['sin sombra en los rincones', { oclusion: false }, UNITS],
+    ['sin relieve ni brillo', { relieve: false }, UNITS],
+    ['sin suavizar bordes', { suavizado: false }, UNITS],
+    ['sin hierba ni flores', { detalle: 0 }, UNITS],
+    ['sin las 500 unidades', {}, 0],
   ]
   for (const [prueba, change, count] of variants) {
     steps.push({ grupo: 'Efectos, en calidad media', prueba, quality: { ...media, ...change }, count, distance: 40, map: forest })
   }
+  for (const count of [100, 250, 1000]) {
+    steps.push({ grupo: 'Más y menos unidades, en calidad media', prueba: `${count} unidades`, quality: media, count, distance: 40, map: forest })
+  }
   for (const tipo of ['llanura', 'bosque', 'desierto', 'paso'] as const) {
     const map = normalizeSettings({ semilla: 'medida', tipo, tamano: 'grande', jugadores: 4 })
-    steps.push({ grupo: 'Mapas grandes desde lejos, en calidad media', prueba: mapas.tipos[tipo].nombre, quality: media, count: FIGURES, distance: 96, map })
+    steps.push({ grupo: 'Mapas grandes desde lejos, en calidad media', prueba: mapas.tipos[tipo].nombre, quality: media, count: UNITS, distance: 96, map })
   }
 
   const samples: Sample[] = []
@@ -159,8 +170,18 @@ export async function runBenchmark(canvas: HTMLCanvasElement, onProgress: (done:
     })
   }
   onProgress(steps.length, steps.length)
+  const paso = round(timeSteps(match!), 3)
   client.dispose()
   view.dispose()
   const info = device.adapterInfo
-  return { equipo: [info.vendor, info.architecture].filter(Boolean).join(' ') || 'desconocido', resolucion: `${WIDTH} × ${HEIGHT}`, figuras: FIGURES, muestras: samples }
+  return { equipo: [info.vendor, info.architecture].filter(Boolean).join(' ') || 'desconocido', resolucion: `${WIDTH} × ${HEIGHT}`, unidades: UNITS, paso, muestras: samples }
+}
+
+/** Media de milisegundos por paso en una marcha de diez segundos hasta el centro del mapa. */
+function timeSteps(match: Match): number {
+  const { simulation } = match
+  match.move(simulation.map.size / 2, simulation.map.size / 2)
+  const start = performance.now()
+  for (let k = 0; k < 200; k++) simulation.step()
+  return (performance.now() - start) / 200
 }

@@ -1,0 +1,15 @@
+[
+  { "modelo": "estandarte", "material": "tela", "x": 0, "y": -0.9, "tamano": 1.15, "giro": 0 },
+  { "modelo": "hoguera", "material": "rigido", "x": 0, "y": 1.1, "tamano": 1.05, "giro": 0.7, "estorba": 0.5 },
+  { "modelo": "llama", "material": "fuego", "x": 0, "y": 1.1, "tamano": 1.05, "giro": 2.1 },
+  { "modelo": "tent", "material": "rigido", "x": -2.5, "y": -0.5, "tamano": 3.9, "giro": 1.15, "estorba": 0.9 },
+  { "modelo": "tent", "material": "rigido", "x": 2.6, "y": -0.3, "tamano": 3.9, "giro": -1.05, "estorba": 0.9 },
+  { "modelo": "tent", "material": "rigido", "x": -1.5, "y": 3, "tamano": 3.6, "giro": 2.5, "estorba": 0.9 },
+  { "modelo": "weaponrack", "material": "rigido", "x": 1.9, "y": 2.3, "tamano": 4.2, "giro": -0.6, "estorba": 0.5 },
+  { "modelo": "barrel", "material": "rigido", "x": 1.3, "y": -2.1, "tamano": 3, "giro": 0.4, "estorba": 0.5 },
+  { "modelo": "barrel", "material": "rigido", "x": 1.85, "y": -2.35, "tamano": 3, "giro": 3.3, "estorba": 0.5 },
+  { "modelo": "crate_A_big", "material": "rigido", "x": -1.2, "y": -2.3, "tamano": 3, "giro": 0.4, "estorba": 0.5 },
+  { "modelo": "crate_B_small", "material": "rigido", "x": -1.75, "y": -2.75, "tamano": 3, "giro": 1, "estorba": 0.5 },
+  { "modelo": "resource_lumber", "material": "rigido", "x": 3.3, "y": 1.6, "tamano": 2.4, "giro": 0.5, "estorba": 0.5 },
+  { "modelo": "sack", "material": "rigido", "x": -0.75, "y": -2.75, "tamano": 4, "giro": 5.2, "estorba": 0.5 }
+]

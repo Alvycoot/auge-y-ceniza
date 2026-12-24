@@ -6,7 +6,52 @@ La gráfica del equipo de medida rinde más o menos el doble que una de gama med
 
 ## Cómo repetir la medida
 
-Abre el juego con `?medir` al final de la dirección y deja la ventana a la vista unos 25 segundos. Dibuja 500 figuras en movimiento a 1920 × 1080, sin el tope de la pantalla, y espera a que la gráfica termine cada tanda.
+Abre el juego con `?medir` al final de la dirección, cierra lo demás que use la gráfica y deja la ventana a la vista medio minuto. Juega con 500 unidades elegidas que van y vienen sin parar, a 1920 × 1080 y sin el tope de la pantalla, y espera a que la gráfica termine cada tanda. Incluye la simulación, las animaciones, las sombras y los aros de selección.
+
+Para comparar dos versiones hay que medirlas una detrás de otra: con el equipo ocupado, los resultados pueden bajar a la mitad.
+
+## Fase 2: unidades y movimiento (24 de diciembre de 2026)
+
+Las 500 figuras de la fase 1 andaban en el sitio. Ahora son unidades de verdad: buscan camino, se esquivan, forman y cambian de paso según la velocidad.
+
+**Antes y después, medidas seguidas en un bosque mediano con calidad media:**
+
+| Versión | Cámara de juego | Lejos | Cerca | Sin unidades |
+| --- | ---: | ---: | ---: | ---: |
+| Fase 1, 500 figuras | 690 | 525 | 805 | 829 |
+| **Fase 2, 500 unidades** | **607** | **501** | **549** | **829** |
+
+Las 500 unidades cuestan 0,47 ms por imagen; las figuras costaban 0,24.
+
+**Imágenes por segundo en cada calidad:**
+
+| Calidad | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Baja | 1.356 | 1.124 | 1.468 |
+| **Media** | **607** | **501** | **549** |
+| Alta | 512 | 425 | 487 |
+
+**Según el número de unidades, en calidad media con la cámara de juego:**
+
+| Ninguna | 100 | 250 | 500 | 1.000 |
+| ---: | ---: | ---: | ---: | ---: |
+| 829 | 725 | 699 | 595 | 580 |
+
+**Mapas grandes vistos desde lejos, en calidad media:**
+
+| Llanura | Bosque | Desierto | Paso de montaña |
+| ---: | ---: | ---: | ---: |
+| 607 | 473 | 613 | 634 |
+
+La simulación gasta 0,6 ms en cada paso con las 500 en marcha y da 20 pasos por segundo: algo más del 1 % del tiempo.
+
+El peor caso va a 473, muy por encima del listón. En otra medida, con el equipo ocupado, la calidad media bajó a entre 237 y 314 imágenes por segundo y también lo superó.
+
+**Lo que más ha ayudado:**
+
+- Tres niveles de detalle por unidad, elegidos por su tamaño en pantalla, y sombras hechas siempre con el más sencillo.
+- Los datos de todas las copias viajan juntos a la gráfica, en una sola lista por tipo.
+- La lista de unidades elegidas se ordena al cambiar la selección y no en cada imagen.
 
 ## Fase 1: terreno y cámara (24 de diciembre de 2026)
 

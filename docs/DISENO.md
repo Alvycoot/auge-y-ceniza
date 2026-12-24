@@ -15,9 +15,10 @@ Juego de estrategia en tiempo real para navegador de PC. Se inspira en el géner
 
 ## Controles
 
-- Selección con clic y recuadro; órdenes con clic derecho.
+- Selección con clic y recuadro; doble clic elige a todas las de ese tipo que se vean y mayúsculas añade o quita. Órdenes con clic derecho, también en el minimapa.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
-- Grupos con Ctrl+1 a Ctrl+9. Todas las teclas se pueden cambiar.
+- Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar.
+- Un grupo anda al paso del más lento y forma al llegar: infantería delante, caballería, arqueros y, detrás, aldeanos.
 - Ctrl+W cierra la pestaña en cualquier navegador. En pantalla completa, Chrome y Edge permiten evitarlo; por eso el juego la propone. Además habrá guardado automático y aviso antes de salir.
 
 ## Pantallas

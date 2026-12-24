@@ -1,0 +1,85 @@
+/** Grupos que se pueden guardar: del 1 al 9. */
+export const GROUPS = 9
+
+/** Unidades elegidas y grupos guardados. Solo maneja números: no sabe dónde están ni de quién son. */
+export class Selection {
+  private chosen: ReadonlySet<number> = new Set()
+  /** Las elegidas, de menor a mayor número. */
+  ids: readonly number[] = []
+  private readonly groups: (readonly number[])[] = Array.from({ length: GROUPS }, () => [])
+  private readonly listeners = new Set<() => void>()
+
+  get size(): number {
+    return this.chosen.size
+  }
+
+  has(id: number): boolean {
+    return this.chosen.has(id)
+  }
+
+  set(ids: Iterable<number>): void {
+    this.replace(new Set(ids))
+  }
+
+  /** Con mayúsculas: añade las que falten y, si ya estaban todas, las quita. */
+  toggle(ids: readonly number[]): void {
+    const next = new Set(this.chosen)
+    if (ids.every((id) => next.has(id))) for (const id of ids) next.delete(id)
+    else for (const id of ids) next.add(id)
+    this.replace(next)
+  }
+
+  private replace(next: Set<number>): void {
+    if (next.size === this.chosen.size && [...next].every((id) => this.chosen.has(id))) return
+    this.keep(next)
+    this.changed()
+  }
+
+  private keep(next: Set<number>): void {
+    this.chosen = next
+    this.ids = [...next].sort((a, b) => a - b)
+  }
+
+  /** `n` va de 1 a 9. */
+  group(n: number): readonly number[] {
+    return this.groups[n - 1] ?? []
+  }
+
+  saveGroup(n: number): void {
+    if (this.chosen.size === 0 || n < 1 || n > GROUPS) return
+    this.groups[n - 1] = this.ids
+    this.changed()
+  }
+
+  /** Elige el grupo entero. Devuelve `false` si está vacío. */
+  recall(n: number, add = false): boolean {
+    const group = this.group(n)
+    if (group.length === 0) return false
+    this.set(add ? [...this.chosen, ...group] : group)
+    return true
+  }
+
+  /** Olvida a las unidades que ya no existen. */
+  prune(exists: (id: number) => boolean): void {
+    const next = new Set([...this.chosen].filter(exists))
+    let lost = next.size !== this.chosen.size
+    this.groups.forEach((group, i) => {
+      const left = group.filter(exists)
+      if (left.length === group.length) return
+      this.groups[i] = left
+      lost = true
+    })
+    if (!lost) return
+    this.keep(next)
+    this.changed()
+  }
+
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) listener()
+  }
+}
