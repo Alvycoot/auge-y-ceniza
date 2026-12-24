@@ -9,6 +9,7 @@ import { SCENE_MAP } from '../app/scene.ts'
 import { randomSeed } from '../app/seeds.ts'
 import { PLAYER, resolveSides, type Choice } from '../app/sides.ts'
 import { loadDifficulty, loadMap, loadProgress, saveChoices, saveDifficulty, saveKeys, saveMap, saveProgress, saveQuality, saveSound } from '../app/storage.ts'
+import juego from '../data/juego.json'
 import type { Quality } from '../render/quality.ts'
 import type { Difficulty } from '../sim/ai/levels.ts'
 import type { CivId } from '../sim/civs.ts'
@@ -355,7 +356,7 @@ export function App({ engine, initialQuality, initialKeys, initialChoices, initi
         />
       )}
       <div className="cortina" data-echada={curtain || undefined}>
-        {screen === null ? <Notice title="Auge y Ceniza">Preparando el terreno…</Notice> : <p>Preparando el terreno…</p>}
+        {screen === null ? <Notice title={juego.nombre}>Preparando el terreno…</Notice> : <p>Preparando el terreno…</p>}
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-# Auge y Ceniza: guía de trabajo
+# Auge y Ceniza: Low Poly Edition. Guía de trabajo
 
 Juego de estrategia en tiempo real para navegador. El diseño y las ocho fases están en `docs/DISENO.md`. **Hechas: fases 1 a 7.** Al acabar una fase se publica, se explica en español sencillo qué probar y se espera respuesta antes de seguir.
 
@@ -34,7 +34,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - `src/render`: Three.js. No decide nada del juego. Las unidades, en `units/`; los edificios, en `buildings/`.
 - `src/worker`: hilos aparte, para mapas, rutas y fotos de las partidas.
 - `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `paths/`, los caminos; `economy/`, recursos, edificios, aldeanos y colas; `combat/`, armas y pelea; `civs.ts`, las ventajas de cada civilización; `sight.ts`, la niebla de guerra; `missions/`, los guiones de la campaña; `ai/`, el rival automático.
-- `src/data`: JSON con civilizaciones, unidades, tropas, edificios, edades, dificultades, mapas, recursos, colores, cámara, teclas y calidad, y en `misiones/`, la campaña.
+- `src/data`: JSON con el nombre del juego y su edición (`juego.json`), civilizaciones, unidades, tropas, edificios, edades, dificultades, mapas, recursos, colores, cámara, teclas y calidad, y en `misiones/`, la campaña.
 - `tools`: lo que fabrica los recursos del juego y lo que juega solo para equilibrarlo. `units/` y `buildings/` modelan; `music/` compone.
 
 ## Reglas

@@ -1,3 +1,4 @@
+import juego from '../data/juego.json'
 import { normalizeQuality, type Quality } from '../render/quality.ts'
 import { DIFFICULTIES, type Difficulty } from '../sim/ai/levels.ts'
 import { normalizeSettings } from '../sim/map/settings.ts'
@@ -7,13 +8,13 @@ import { normalizeKeys, type KeyMap } from './keys.ts'
 import { normalizeSound, type Sound } from './music.ts'
 import { normalizeChoices, type Choice } from './sides.ts'
 
-const QUALITY_KEY = 'auge-y-ceniza/graficos'
-const KEYS_KEY = 'auge-y-ceniza/teclas'
-const DIFFICULTY_KEY = 'auge-y-ceniza/dificultad'
-const SIDES_KEY = 'auge-y-ceniza/bandos'
-const SOUND_KEY = 'auge-y-ceniza/sonido'
-const MAP_KEY = 'auge-y-ceniza/mapa'
-const CAMPAIGN_KEY = 'auge-y-ceniza/campana'
+const QUALITY_KEY = `${juego.clave}/graficos`
+const KEYS_KEY = `${juego.clave}/teclas`
+const DIFFICULTY_KEY = `${juego.clave}/dificultad`
+const SIDES_KEY = `${juego.clave}/bandos`
+const SOUND_KEY = `${juego.clave}/sonido`
+const MAP_KEY = `${juego.clave}/mapa`
+const CAMPAIGN_KEY = `${juego.clave}/campana`
 
 /** Los ajustes se guardan en el navegador. Si está bloqueado, se juega igual con los de fábrica. */
 function load<T>(key: string, normalize: (raw: unknown) => T): T {

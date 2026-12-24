@@ -9,6 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import civilizaciones from '../src/data/civilizaciones.json' with { type: 'json' }
 import creditos from '../src/data/creditos.json' with { type: 'json' }
+import juego from '../src/data/juego.json' with { type: 'json' }
 import materiales from '../src/data/materiales.json' with { type: 'json' }
 
 const root = new URL('../', import.meta.url)
@@ -46,7 +47,8 @@ export function buildLicences(): { txt: string; md: string } {
   const rule = '='.repeat(72)
 
   const txt = [
-    'AUGE Y CENIZA: CRÉDITOS Y LICENCIAS',
+    `${juego.nombre}: ${juego.edicion}`.toUpperCase(),
+    'CRÉDITOS Y LICENCIAS',
     '',
     'MODELOS',
     ...creditos.modelos.map((m) => `- ${m.nombre}, de ${m.autor}. ${m.licencia}. ${m.web}\n  ${m.uso}`),

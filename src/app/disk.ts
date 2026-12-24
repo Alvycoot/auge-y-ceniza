@@ -1,7 +1,8 @@
+import juego from '../data/juego.json'
 import type { Card, SavedGame, Shelf } from './saves.ts'
 
-/** El almacén se llama como el juego: en GitHub Pages comparten sitio todas las páginas de una misma cuenta. */
-const NAME = 'auge-y-ceniza'
+/** El almacén lleva la clave de esta edición: en GitHub Pages comparten sitio todas las páginas de una misma cuenta. */
+const NAME = juego.clave
 const CARDS = 'fichas'
 const GAMES = 'partidas'
 

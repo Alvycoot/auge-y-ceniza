@@ -3,6 +3,7 @@ import { version } from '../../package.json'
 import { missionsWon, nextMission, type Progress } from '../app/campaign.ts'
 import type { Engine } from '../app/engine.ts'
 import { canOpen, type Card } from '../app/saves.ts'
+import juego from '../data/juego.json'
 import { MISSION_IDS, MISSIONS } from '../sim/missions/mission.ts'
 import { FullscreenButton } from './FullscreenButton.tsx'
 import { SavesPanel, useCards } from './SavesPanel.tsx'
@@ -56,6 +57,7 @@ export function MainMenu({ engine, preferences, progress, error, onOpen, onQuick
       <div className="indice" data-panel>
         <h1>
           Auge <span>y Ceniza</span>
+          <small lang="en">{juego.edicion}</small>
         </h1>
         <nav aria-label="Menú principal" ref={list}>
           {last && (

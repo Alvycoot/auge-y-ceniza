@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.7.1",
   "type": "module",
-  "description": "Juego de estrategia en tiempo real para navegador",
+  "description": "Auge y Ceniza: Low Poly Edition. Juego de estrategia en tiempo real para navegador",
   "engines": {
     "node": ">=24"
   },

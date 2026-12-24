@@ -1,6 +1,16 @@
 # Diseño
 
-Juego de estrategia en tiempo real para navegador de PC. Se inspira en el género, pero el nombre, el arte, los textos y los sonidos son propios.
+**Auge y Ceniza: Low Poly Edition.** Juego de estrategia en tiempo real para navegador de PC. Se inspira en el género, pero el nombre, el arte, los textos y los sonidos son propios.
+
+## Ediciones
+
+Esta es la primera. Las siguientes usarán la misma base con otro estilo artístico y gráfico, así que las reglas no saben nada de cómo se dibujan.
+
+| | Dónde está |
+| --- | --- |
+| **Base, igual en todas** | Reglas, mapas, rival automático y campaña: `src/sim` y casi todo `src/data`. Partida en curso, guardado y pantallas: `src/app` y `src/ui`. |
+| **Propio de cada edición** | El dibujo: `src/render`. Los modelos, texturas y retratos, y lo que los fabrica: `public/assets`, `src/ui/retratos`, `tools/units` y `tools/buildings`. Los colores del paisaje, los pelajes y la calidad: `ambientes.json`, `pelajes.json`, `materiales.json` y `calidad.json`. |
+| **El nombre** | `juego.json`: nombre, edición y clave. Con la clave guarda el navegador los ajustes y las partidas, y cada edición necesita la suya: en GitHub Pages, los juegos de una misma cuenta comparten sitio. |
 
 ## El juego
 

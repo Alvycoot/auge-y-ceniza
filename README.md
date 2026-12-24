@@ -1,6 +1,8 @@
-# Auge y Ceniza
+# Auge y Ceniza: Low Poly Edition
 
 Juego de estrategia en tiempo real para el navegador: recolectar, levantar una base, entrenar ejércitos y combatir con romanos, vikingos o egipcios.
+
+Esta edición está hecha con pocos polígonos y colores planos. Es la primera de una serie: sobre la misma base se harán otras con estilos artísticos y gráficos distintos.
 
 Está en construcción y se publica por fases jugables. Ahora mismo se puede jugar una partida completa contra uno, dos o tres rivales automáticos, con tres dificultades: crear un mapa, elegir la civilización y los colores de cada bando, levantar una base, entrenar un ejército y derribar los centros urbanos de los demás. También hay una campaña de seis misiones, que empieza enseñando a jugar y acaba en un asedio. Las partidas se guardan solas y a mano, en el navegador en el que se juega.
 

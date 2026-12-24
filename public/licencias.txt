@@ -1,4 +1,5 @@
-AUGE Y CENIZA: CRÉDITOS Y LICENCIAS
+AUGE Y CENIZA: LOW POLY EDITION
+CRÉDITOS Y LICENCIAS
 
 MODELOS
 - KayKit : Medieval Hexagon Pack (1.0), de Kay Lousberg. CC0 1.0. https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0
