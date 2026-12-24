@@ -1,8 +1,9 @@
 import { FrontSide, MeshStandardNodeMaterial, type DataTexture, type Node } from 'three/webgpu'
-import { attribute, float, Fn, int, mix, select, texture, uniform, vec2, vec3, vec4, vertexIndex } from 'three/tsl'
+import { attribute, float, Fn, int, mix, normalView, positionViewDirection, select, texture, uniform, vec2, vec3, vec4, vertexIndex } from 'three/tsl'
 import pelajes from '../../data/pelajes.json'
 import type { TeamColors } from '../liveries.ts'
 import { colorList } from '../tsl.ts'
+import { contour } from './contour.ts'
 
 /**
  * Datos de cada copia:
@@ -58,10 +59,14 @@ export function createUnitMaterial(name: string, frames: DataTexture, teams: Tea
   const kind = int(paint.w.mul(8).add(0.5)).toVar()
   const side = worn().bitAnd(7)
   const coat = coats(int(face().w.mul(pelajes.length)))
-  const tint = select(kind.equal(1), colorList(teams.primary)(side), select(kind.equal(2), colorList(teams.secondary)(side), select(kind.equal(3), coat, vec3(1))))
+  const primary = colorList(teams.primary)(side)
+  const tint = select(kind.equal(1), primary, select(kind.equal(2), colorList(teams.secondary)(side), select(kind.equal(3), coat, vec3(1))))
   material.colorNode = vec4(paint.xyz.mul(2).mul(tint), 1)
   const metal = select(kind.equal(4), float(1), float(0))
   material.roughnessNode = mix(float(0.82), float(0.38), metal)
   material.metalnessNode = metal.mul(0.3)
+  // El contorno tira al color del bando y brilla más donde la cara se ve de canto (Fresnel).
+  const slant = normalView.dot(positionViewDirection).saturate().oneMinus()
+  material.emissiveNode = mix(primary, vec3(1), 0.22).mul(contour()).mul(slant.mul(0.5).add(0.8))
   return material
 }

@@ -1,5 +1,5 @@
 import { MeshBasicNodeMaterial, RenderPipeline, UnsignedByteType, Vector2, type Node, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu'
-import { builtinAOContext, mrt, normalView, packNormalToRGB, pass, sample, screenUV, unpackRGBToNormal, vec4 } from 'three/tsl'
+import { context, mrt, normalView, packNormalToRGB, pass, sample, screenUV, unpackRGBToNormal, vec4 } from 'three/tsl'
 import { ssao } from 'three/addons/tsl/display/SSAONode.js'
 import { createGlow } from './glow.ts'
 import { WHOLE } from './layers.ts'
@@ -20,8 +20,8 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: P
   let image: Node<'vec4'> = color
   let depth = color.getTextureNode('depth')
 
-  if (quality.oclusion) {
-    // Primer pase barato, solo con profundidad y orientación, para saber dónde hay rincones.
+  if (quality.oclusion || quality.contorno) {
+    // Primer pase barato, solo con profundidad y orientación, para saber dónde hay bordes y rincones.
     const before = pass(scene, camera, { type: UnsignedByteType })
     before.transparent = false
     before.setLayers(WHOLE)
@@ -29,14 +29,21 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: P
     flat.name = 'Orientación'
     before.overrideMaterial = flat
     before.setMRT(mrt({ output: packNormalToRGB(normalView) }))
-    const normal = sample((uv) => unpackRGBToNormal(before.getTextureNode().sample(uv).rgb))
+    extra.push(before, flat)
     // Esta profundidad ya está lista para leerse; la de la imagen suavizada hay que descomprimirla.
     depth = before.getTextureNode('depth')
-    const ao = ssao(depth, normal as never, camera)
-    ao.radius.value = 0.9
-    ao.intensity.value = 2.1
-    color.contextNode = builtinAOContext(ao.getTextureNode().sample(screenUV).r)
-    extra.push(before, ao, flat)
+    // Lo que se cuenta aquí lo leen los materiales al dibujarse en la imagen.
+    const facts: Record<string, unknown> = {}
+    if (quality.contorno) facts.scenery = depth
+    if (quality.oclusion) {
+      const normal = sample((uv) => unpackRGBToNormal(before.getTextureNode().sample(uv).rgb))
+      const ao = ssao(depth, normal as never, camera)
+      ao.radius.value = 0.9
+      ao.intensity.value = 2.1
+      facts.ao = ao.getTextureNode().sample(screenUV).r
+      extra.push(ao)
+    }
+    color.contextNode = context(facts)
   }
 
   const glow = quality.resplandor ? createGlow(scene, camera, depth) : null

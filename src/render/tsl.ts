@@ -18,3 +18,8 @@ export function colorList(values: readonly ColorRepresentation[]) {
 
 /** Un color fijo, listo para mezclarlo con otros. */
 export const rgb = (color: string | Color) => vec3(uniform(new Color(color)) as unknown as Node<'vec3'>)
+
+/** Lo que un pase cuenta a los materiales: la profundidad de lo que se ve, que ya está dibujada. */
+export interface Scenery {
+  scenery: { sample(at: Node<'vec2'>): Node<'vec4'> }
+}
