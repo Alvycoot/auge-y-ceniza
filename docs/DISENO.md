@@ -78,7 +78,7 @@ Se empieza con un centro urbano, cinco aldeanos, un explorador y unas pocas rese
 | Carro de guerra | Berserkers | Nadie en especial, pero aguanta poco |
 
 - **Daño.** Cada arma tiene un daño, un alcance y una ventaja contra ciertas clases; las corazas restan un poco. A igual gasto gana quien lleva la ventaja, y un ejército variado gana a cualquiera de un solo tipo, también a uno grande de catapultas: no pueden disparar a quien ya tienen encima. Lo que promete la ficha de cada tropa se comprueba con batallas en las pruebas.
-- **Órdenes.** Clic derecho sobre un rival lo ataca. Con «Avanzar atacando», el grupo va hacia un sitio y se para a pelear con lo que encuentre. Andando sin más, no se detiene por nadie.
+- **Órdenes.** Clic derecho sobre un rival lo ataca. Con «Avanzar atacando», el grupo va hacia un sitio y se para a pelear con lo que encuentre. Andando sin más, no se detiene por nadie. A un edificio lo rodean y le pegan por todos los lados, también desde las esquinas; quien no cabe espera detrás.
 - **Por su cuenta.** Quien está quieto ataca a los que se acercan, acude si golpean a un compañero cercano y luego vuelve a su sitio. Los aldeanos solo pelean si se lo mandan.
 - **Edificios.** Flechas y espadas les hacen poco; para derribarlos están las catapultas. Los dañados arden y los aldeanos los reparan. Las torres y el centro urbano disparan solos.
 - **Explorador.** Corre a 5 casillas por segundo, cuando el jinete, el siguiente, va a 3,9, y ve a 18, cuando los demás ven entre 7 y 10. Así descubre una torre mucho antes de que lo alcance. No lleva armas: si se le señala a un rival, va a verlo de cerca. Cada pueblo tiene el suyo, con un estandarte de los colores de su bando para reconocerlo desde lejos.

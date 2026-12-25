@@ -121,6 +121,8 @@ class Bot {
   private quiet = 0
   private back = false
   private aim = ''
+  /** En qué momento de cada dos segundos mira la partida. Sin esto, las escoltas por el mismo camino salían todas iguales. */
+  private readonly phase: number
   private sent = 0
   /** Desde cuándo está abierto cada objetivo sin que se atreva. */
   private readonly since = new Map<string, number>()
@@ -131,6 +133,7 @@ class Bot {
   constructor(sim: Simulation, skill: Skill, seed: string) {
     this.sim = sim
     const rng = createRng(seed)
+    this.phase = Math.floor(createRng(`${seed}-fase`).next() * 2 * TICKS)
     // Dos personas que juegan igual de bien no hacen lo mismo.
     this.skill = { ...skill, rate: skill.rate * rng.range(0.85, 1.15), lag: skill.lag * rng.range(0.7, 1.3), margin: skill.margin * rng.range(0.85, 1.2) }
     this.road = ROADS[rng.next() < 0.5 ? 'poniente' : 'levante']!
@@ -162,7 +165,7 @@ class Bot {
     }
     this.rival?.step(tick, sim.events)
     if (tick === 8 * TICKS && script!.awaits('camara')) sim.order({ kind: 'signal', player: 0, what: 'camara' })
-    if (tick % (2 * TICKS)) return
+    if ((tick + this.phase) % (2 * TICKS)) return
     if (this.home) this.campaign()
     else this.escort()
   }

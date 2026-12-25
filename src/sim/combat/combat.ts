@@ -510,21 +510,27 @@ export class Combat {
     if (foe < 0) {
       const building = this.buildings.get(-foe)!
       const { ground } = this
+      const { side } = building
       const region = ground.regionAt(x, y)
-      let best = -1
+      // En la casilla de una esquina, el centro queda más lejos de la pared que en las demás: quien pelea de cerca no llegaría, y se arrima.
+      const lean = Math.min(0.5, (mine + weapon.alcance * 0.5) * Math.SQRT1_2)
       let least = Infinity
       for (const cell of this.buildings.ring(building)) {
         if (ground.regionOf(cell) !== region) continue
-        const cx = (cell % ground.size) + 0.5
-        const cy = Math.floor(cell / ground.size) + 0.5
-        const far = (cx - x) * (cx - x) + (cy - y) * (cy - y)
-        if (far >= least || (weapon.tipo === 'filo' && !this.isOpen(id, foe, cx - building.x, cy - building.y, mine))) continue
+        let offX = (cell % ground.size) + 0.5 - building.x
+        let offY = Math.floor(cell / ground.size) + 0.5 - building.y
+        if ((offX < 0 || offX > side) && (offY < 0 || offY > side)) {
+          offX = offX < 0 ? -lean : side + lean
+          offY = offY < 0 ? -lean : side + lean
+        }
+        const dx = building.x + offX - x
+        const dy = building.y + offY - y
+        const far = dx * dx + dy * dy
+        if (far >= least || (weapon.tipo === 'filo' && !this.isOpen(id, foe, offX, offY, mine))) continue
         least = far
-        best = cell
+        this.setPlace(id, offX, offY)
       }
-      if (best < 0) return false
-      this.setPlace(id, (best % ground.size) + 0.5 - building.x, Math.floor(best / ground.size) + 0.5 - building.y)
-      return true
+      return least < Infinity
     }
     const tx = Position.x[foe]!
     const ty = Position.y[foe]!

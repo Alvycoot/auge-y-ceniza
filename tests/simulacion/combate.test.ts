@@ -154,6 +154,38 @@ describe('órdenes de combate', () => {
     expect(sim.economy.players[1]!.tally.ruined).toBe(2)
   })
 
+  it('a un edificio le pega cualquiera que pelee de cerca, llegue por donde llegue', () => {
+    const missed: string[] = []
+    for (const type of UNIT_TYPES.filter((one) => statsOf(one).arma.tipo === 'filo' && statsOf(one).arma.dano > 0)) {
+      for (const kind of ['torre', 'casa', 'centro'] as const) {
+        for (let k = 0; k < 16; k++) {
+          const sim = field()
+          const { id, x, y, side, strength } = building(sim, sim.found(kind, 1, 32, 32))!
+          const angle = (k * Math.PI) / 8
+          const [one] = sim.spawn(0, [type], x + side / 2 + Math.cos(angle) * (side / 2 + 4), y + side / 2 + Math.sin(angle) * (side / 2 + 4))
+          // La torre y el centro se defienden: que aguante lo suficiente.
+          sim.units.data.Health.now[one!] = 9000
+          sim.order({ kind: 'attack', player: 0, units: [one!], foe: -id })
+          run(sim, 6)
+          if (building(sim, id)!.health === strength) missed.push(`${type} contra ${kind} desde ${k * 22.5}°`)
+        }
+      }
+    }
+    expect(missed).toEqual([])
+  })
+
+  it('alrededor de un edificio pegan todos los que caben, también los de las esquinas', () => {
+    const sim = field()
+    const { Fight, Health } = sim.units.data
+    const tower = sim.found('torre', 1, 32, 32)
+    const units = sim.spawn(0, squad(12, 'soldado'), 24, 32)
+    for (const id of units) Health.now[id] = 9000
+    sim.order({ kind: 'attack', player: 0, units, foe: -tower })
+    // Los últimos tardan en hacerse hueco entre los que ya están pegando.
+    run(sim, 30)
+    expect(units.filter((id) => Fight.swings[id] === 0)).toEqual([])
+  })
+
   it('quien ya ha caído no deja a nadie apuntando a su número', () => {
     const sim = field()
     const [foe] = sim.spawn(1, ['aldeano'], 34, 30)

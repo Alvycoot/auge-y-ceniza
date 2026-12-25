@@ -150,6 +150,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Un objetivo (`Fight.foe`) es el número de una unidad, o el de un edificio en negativo.
 - Un edificio mira a quién disparar cada cinco pasos (`WATCH`): su `cadencia` tiene que ser un número justo de cuartos de segundo. Con 1,6 disparaba en realidad cada 1,75. Una prueba lo vigila.
 - Los golpes de un paso se aplican todos juntos al final. Si no, ganaría siempre el del número más bajo.
+- Quien pelea de cerca ataca un edificio desde el centro de una casilla de alrededor, menos en las esquinas, donde se arrima (`lean`, en `findPlace`): desde ese centro, su golpe no llegaba a la pared y se quedaba parado.
 - El dibujo y los paneles preguntan a `Lookout` qué se ve, nunca a la economía: los edificios rivales se enseñan como se vieron la última vez, aunque ya no existan.
 - El rival decide con `sight.known` y `sight.seesAt`. Si mira la vida o el sitio de algo que no ve, hace trampas.
 - Cuando un recurso se llena o se agota, los aldeanos pasan solos al de al lado, y puede ser de otro bando. El rival lo mira con `isForeign` antes de recoger o construir.
