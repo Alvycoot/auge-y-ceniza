@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
+import { PerspectiveCamera } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
+import camara from '../../src/data/camara.json'
 import type { BuildingFile, BuildingModel } from '../../src/render/buildings/building-file.ts'
+import { BuildingView, type BuildingLook } from '../../src/render/buildings/building-view.ts'
+import { Effects } from '../../src/render/effects.ts'
+import { TeamColors } from '../../src/render/liveries.ts'
 import { unpackLists } from '../../src/render/lists.ts'
 import { CIV_IDS } from '../../src/sim/civs.ts'
 import { BUILDING_TYPES, BUILDINGS, isWalkable, type BuildingType } from '../../src/sim/economy/rules.ts'
@@ -74,5 +79,30 @@ describe('archivo de edificios', () => {
         }
       }
     }
+  })
+})
+
+describe('dibujo de los edificios', () => {
+  it('solo hay resplandor si alguna llama sale en la imagen, aunque el edificio se dibuje por su sombra', () => {
+    const view = new BuildingView(file, new TeamColors())
+    view.dress([{ civ: 'romanos', primary: '#c9302c', secondary: '#edbd2e' }])
+    const { lado: side, vida } = BUILDINGS.centro
+    const centre: BuildingLook = { id: 1, type: 'centro', player: 0, x: 0, y: 0, side, work: 1, effort: 1, done: true, solid: true, health: vida, strength: vida }
+    const camera = new PerspectiveCamera(camara.campoVision, 16 / 9, 1, 400)
+    const effects = new Effects()
+    /** Qué pasa mirando a tantas casillas al oeste del edificio. */
+    const look = (away: number) => {
+      const [x, z] = [side / 2 - away, side / 2]
+      camera.position.set(x, 30, z + 26)
+      camera.lookAt(x, 0, z)
+      camera.updateMatrixWorld()
+      view.update({ buildings: [centre], ghosts: [], rallies: [], seconds: 0, dt: 0, effects, onBurn() {} }, camera, 1080, () => 0)
+      return { drawn: view.group.children.some(({ name, visible }) => visible && name.startsWith('centro')), burning: view.burning }
+    }
+    const seen = Array.from({ length: 60 }, (_, away) => look(away))
+    expect(seen[0]).toEqual({ drawn: true, burning: true })
+    expect(seen.filter(({ drawn, burning }) => drawn && !burning).length).toBeGreaterThan(2)
+    expect(seen.at(-1)).toEqual({ drawn: false, burning: false })
+    view.dispose()
   })
 })

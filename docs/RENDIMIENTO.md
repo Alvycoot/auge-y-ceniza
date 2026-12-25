@@ -14,6 +14,25 @@ Para comparar dos versiones hay que medirlas una detrás de otra: con el equipo 
 
 ## Ajustes de jugabilidad (25 de diciembre de 2026)
 
+Se añaden los edificios elegidos en grupo, la ficha con las cifras, las órdenes en fila, el centro urbano de seis casillas por lado y el explorador, con su exploración automática.
+
+Otra vez la ventana no estaba en primer plano y todo fue más o menos a la mitad de velocidad. Las dos versiones se midieron una detrás de otra, dos veces cada una.
+
+**Antes y después, en un bosque mediano con calidad media y 500 unidades elegidas:**
+
+| Versión | Cámara de juego | Lejos | Cerca |
+| --- | ---: | ---: | ---: |
+| Fase 8 | 244 y 228 | 240 y 221 | 240 y 233 |
+| **Con los ajustes** | **239 y 231** | **236 y 226** | **231 y 237** |
+| Fase 8, batalla de 250 contra 250 | 201 y 194 | 193 y 187 | 193 y 186 |
+| **Con los ajustes, batalla de 250 contra 250** | **193 y 190** | **184 y 187** | **188 y 190** |
+| Fase 8, con una base entera | 193 y 192 | 185 y 188 | 198 y 202 |
+| **Con los ajustes, con una base entera** | **205 y 185** | **191 y 180** | **206 y 191** |
+
+No hay una diferencia que se pueda medir, y hasta en estas condiciones la calidad media llega al listón en lo más cargado. En calidad baja, entre 473 y 521; en alta, entre 163 y 202.
+
+**El resplandor de más.** A la orilla del lago se perdía un 14 %. El centro urbano, que ahora es más grande, quedaba fuera de la imagen, pero se dibujaba por si su sombra llegaba dentro, y sus antorchas encendían el resplandor para nada. Ahora solo se calcula si alguna llama sale en la imagen, y la diferencia se queda en un 3 %.
+
 **Buscar caminos.** Casi la mitad del tiempo se iba en preparar lo que cuesta pisar cada casilla. Ahora eso no llega a una décima, y el camino de un grupo en un mapa grande baja de 5 ms a 2,5, en el hilo de rutas.
 
 **Exploración automática.** Decidir adónde va un explorador cuesta unos 2 ms en un mapa pequeño, 2,5 en uno mediano y 6,5 en uno grande, también en el hilo de rutas, y se pregunta unas nueve veces por minuto. A la partida le suma entre 0,01 y 0,025 ms por paso.

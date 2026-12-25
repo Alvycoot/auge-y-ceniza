@@ -124,6 +124,8 @@ export class BuildingView {
   private readonly frustum = new Frustum()
   private readonly matrix = new Matrix4()
   private readonly ball = new Sphere()
+  private readonly blaze = new Sphere()
+  private lit = false
 
   constructor(file: BuildingFile, teams: TeamColors) {
     this.group.name = 'Edificios'
@@ -218,6 +220,7 @@ export class BuildingView {
   update({ buildings, ghosts, rallies, seconds, dt, effects, onBurn }: { buildings: Iterable<BuildingLook>; ghosts: readonly Ghost[]; rallies: readonly { x: number; z: number; player: number }[]; seconds: number; dt: number; effects: Effects; onBurn(x: number, z: number, fierce: number): void }, camera: PerspectiveCamera, pixels: number, heightAt: HeightAt): void {
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
     for (const copies of this.drawn) copies.begin()
+    this.lit = false
     this.smoulder += dt
     /** Píxeles que ocupa una casilla que está a una casilla de la cámara. */
     const scale = pixels / (2 * Math.tan((camera.fov * Math.PI) / 360))
@@ -239,7 +242,7 @@ export class BuildingView {
       if (building.done) {
         const near = scale / camera.position.distanceTo(this.ball.center) > NEAR
         ;(near ? kit.near : kit.far).add(cx, floor, cz, 1, player, 0, 0, 0)
-        for (const [fx, fy, fz, size] of kit.fires) this.flames.add(cx + fx, floor + fy, cz + fz, size, 1, 0, 0, 1)
+        for (const [fx, fy, fz, size] of kit.fires) this.kindle(cx + fx, floor + fy, cz + fz, size, 1, 0, 1)
         const fierce = this.burn(building, kit, cx, floor, cz, dt, effects)
         if (fierce > 0) onBurn(cx, cz, fierce)
         kit.fan?.add(cx + kit.hub[0], floor + kit.hub[1], cz + kit.hub[2], 1, player, id, 0, 0)
@@ -260,7 +263,15 @@ export class BuildingView {
 
   /** Si se ve alguna llama. */
   get burning(): boolean {
-    return this.flames.count > 0
+    return this.lit
+  }
+
+  /** Una llama. Las de un edificio que solo se dibuja por su sombra quedan fuera de la imagen, y por ellas no hace falta resplandor. */
+  private kindle(x: number, y: number, z: number, size: number, cos: number, sin: number, light: number): void {
+    this.flames.add(x, y, z, size, cos, sin, 0, light)
+    this.blaze.center.set(x, y, z)
+    this.blaze.radius = size
+    this.lit ||= this.frustum.intersectsSphere(this.blaze)
   }
 
   /** Llamas y humo, más cuanto más dañado está. Devuelve lo mucho que arde, de 0 a 1. */
@@ -273,7 +284,7 @@ export class BuildingView {
       // Cada edificio empieza a arder por un sitio.
       const [fx, fy, fz] = spots[(k + id) % spots.length]!
       const size = 0.55 + fierce * 0.6 + ((k * 0.37) % 0.25)
-      this.flames.add(cx + fx, floor + fy - 0.12, cz + fz, size, Math.cos(k * 2), Math.sin(k * 2), 0, 1.1)
+      this.kindle(cx + fx, floor + fy - 0.12, cz + fz, size, Math.cos(k * 2), Math.sin(k * 2), 1.1)
       // Unas dos bocanadas por segundo y por fuego.
       if (Math.floor(this.smoulder * 2.2 + k * 0.31) !== Math.floor((this.smoulder - dt) * 2.2 + k * 0.31)) effects.smoke(cx + fx, floor + fy + size * 0.6, cz + fz, 0.12 + fierce * 0.1)
     }
