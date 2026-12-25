@@ -12,6 +12,12 @@ Son 39 pruebas y tardan alrededor de minuto y medio. Con `?medir=efectos`, `?med
 
 Para comparar dos versiones hay que medirlas una detrás de otra: con el equipo ocupado, los resultados pueden bajar a la mitad.
 
+## Ajustes de jugabilidad (25 de diciembre de 2026)
+
+**Buscar caminos.** Casi la mitad del tiempo se iba en preparar lo que cuesta pisar cada casilla. Ahora eso no llega a una décima, y el camino de un grupo en un mapa grande baja de 5 ms a 2,5, en el hilo de rutas.
+
+**Exploración automática.** Decidir adónde va un explorador cuesta unos 2 ms en un mapa pequeño, 2,5 en uno mediano y 6,5 en uno grande, también en el hilo de rutas, y se pregunta unas nueve veces por minuto. A la partida le suma entre 0,01 y 0,025 ms por paso.
+
 ## Fase 8: pulido (24 de diciembre de 2026)
 
 Se añaden los cinco efectos gráficos avanzados, uno a uno, el amanecer y los sonidos.

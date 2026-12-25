@@ -433,6 +433,10 @@ export class Commander {
     if (action === null) return
     if (action === 'parar') match.stop()
     else if (action === 'atacar') this.aim(!this.aiming)
+    else if (action === 'explorar') {
+      // Con la tecla mantenida se pondría y se quitaría sin parar.
+      if (!event.repeat) match.explore(event.shiftKey)
+    }
     else if (action === 'pausa') this.onPause()
     else if (action === 'alarma') this.goToAlarm()
     else if (action === 'soltar') this.release(match, event.repeat)

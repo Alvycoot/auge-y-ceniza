@@ -3,6 +3,7 @@ import type { KeyMap } from '../app/keys.ts'
 import type { Match } from '../app/match.ts'
 import { GROUPS } from '../app/selection.ts'
 import { describeWork } from '../app/work.ts'
+import type { Mood } from '../sim/explorers.ts'
 import { UNIT_TYPES } from '../sim/units.ts'
 import { BuildingPanel } from './BuildingPanel.tsx'
 import { BuildingsPanel } from './BuildingsPanel.tsx'
@@ -13,6 +14,13 @@ import { useClickMode, usePulse } from './use-match.ts'
 
 const NUMBERS = Array.from({ length: GROUPS }, (_, i) => i + 1)
 const SIDES = ['arriba', 'izquierda', 'abajo', 'derecha'] as const
+/** Cómo le va a quien explora por su cuenta. */
+const MOODS: Record<Mood, string> = {
+  explora: 'Recorre el mapa por su cuenta y rodea el peligro.',
+  repasa: 'Ya ha visto todo lo que es seguro: ahora patrulla.',
+  huye: 'Se aleja del peligro y seguirá por otro lado.',
+  espera: 'No hay por dónde seguir sin peligro: espera.',
+}
 
 /** Lo que hay elegido, sus órdenes y los grupos guardados. */
 export function SelectionPanel({ engine, match, keys }: { engine: Engine; match: Match; keys: KeyMap }) {
@@ -127,6 +135,7 @@ function Orders({ engine, match, keys }: Props) {
   return (
     <div className="ordenes">
       {match.fights && <Assault engine={engine} code={match.builders.length ? undefined : keys.atacar[0]} />}
+      {match.scouts.length > 0 && <Explore engine={engine} match={match} code={match.builders.length ? undefined : keys.explorar[0]} />}
       <button type="button" onClick={() => match.stop()}>
         Parar <Key code={keys.parar[0]} />
       </button>
@@ -142,9 +151,16 @@ function Orders({ engine, match, keys }: Props) {
 
 /** Cómo mandar a la tropa elegida, o que por ahora no se puede. */
 function March({ engine, match }: Omit<Props, 'keys'>) {
-  usePulse(engine, () => `${match.isStuck} ${match.route.stops.length}`)
+  usePulse(engine, () => `${match.isStuck} ${match.route.count} ${match.mood}`)
+  const { count } = match.route
   if (match.isStuck) return <>Por ahora no se {match.selected.length === 1 ? 'puede' : 'pueden'} mover de aquí.</>
-  if (match.route.stops.length > 1) return <Ahead count={match.route.stops.length} />
+  if (match.mood)
+    return (
+      <>
+        {MOODS[match.mood]} {count > 1 ? <Ahead count={count} /> : 'Otra orden lo interrumpe.'}
+      </>
+    )
+  if (count > 1) return <Ahead count={count} />
   return (
     <>
       Clic derecho para {match.fights ? 'ir o atacar' : 'ir a un sitio'}. <Later count={match.selected.length} />
@@ -180,11 +196,27 @@ function Assault({ engine, code }: { engine: Engine; code: string | undefined })
   )
 }
 
+/** Que el explorador recorra el mapa por su cuenta, o que deje de hacerlo. */
+function Explore({ engine, match, code }: Omit<Props, 'keys'> & { code: string | undefined }) {
+  usePulse(engine, () => `${match.exploring}`)
+  const { exploring } = match
+  return (
+    <button
+      type="button"
+      aria-pressed={exploring}
+      title={exploring ? 'Deja de explorar y se queda donde esté' : 'Recorre el mapa por su cuenta y rodea lo que le puede hacer daño. Con Mayús, cuando acabe lo que ya tenga mandado'}
+      onClick={(e) => match.explore(e.shiftKey)}
+    >
+      Exploración automática <Key code={code} />
+    </button>
+  )
+}
+
 /** Qué hacen los aldeanos elegidos, si son varios; y si alguno no hace nada, cómo ponerlo a trabajar. */
 function Work({ engine, match, ids }: { engine: Engine; match: Match; ids: readonly number[] }) {
   const idle = () => ids.some((id) => match.idle.includes(id))
-  usePulse(engine, () => `${describeWork(match, ids)} ${idle()} ${match.route.stops.length}`)
-  const { length: ahead } = match.route.stops
+  usePulse(engine, () => `${describeWork(match, ids)} ${idle()} ${match.route.count}`)
+  const { count: ahead } = match.route
   if (ids.length === 1 && !idle() && ahead < 2) return null
   return (
     <p className="nota">

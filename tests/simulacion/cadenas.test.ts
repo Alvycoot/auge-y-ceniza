@@ -419,6 +419,7 @@ describe('órdenes en fila y partidas guardadas', () => {
     const kinds: UnitType[] = ['soldado', 'arquero', 'jinete', 'catapulta']
     const army = sim.spawn(0, squad(40, ...kinds), base.x + 0.5, base.y + 8)
     const foes = sim.spawn(1, squad(10, 'soldado'), 48, 48)
+    const scouts = sim.spawn(0, ['explorador'], base.x + 6, base.y)
     sim.begin()
     sim.economy.players[0]!.stock.fill(5000)
     const near = (kind: ResourceId) => {
@@ -429,6 +430,7 @@ describe('órdenes en fila y partidas guardadas', () => {
     chain(sim, villagers.slice(0, 5), { kind: 'gather', node: near('madera') }, { kind: 'gather', node: near('comida') }, { kind: 'move', x: base.x + 6, y: base.y + 6 }, { kind: 'gather', node: near('oro') })
     for (let r = 5; r < 9; r++) for (let dx = -r; dx <= r; dx++) sim.order({ kind: 'build', player: 0, units: villagers.slice(5), type: r % 2 ? 'casa' : 'almacen', x: base.x + dx, y: base.y + r, later: true })
     chain(sim, army, { kind: 'move', x: 40, y: 40 }, { kind: 'assault', x: 48, y: 48 }, { kind: 'attack', foe: foes[0]! }, { kind: 'move', x: 40, y: 56 }, { kind: 'move', x: base.x + 8, y: base.y + 8 })
+    chain(sim, scouts, { kind: 'move', x: base.x + 12, y: base.y }, { kind: 'explore' }, { kind: 'move', x: base.x + 6, y: base.y })
     return sim
   }
   /** Un paso, cuando estén las rutas que hacen falta. */

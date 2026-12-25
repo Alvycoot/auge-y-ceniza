@@ -26,6 +26,8 @@ Es la primera de varias ediciones sobre la misma base, cada una con su estilo gr
 
 `node tools/try-missions.ts paso,vado facil,normal,dificil 6 detalle` juega misiones enteras, y `todas` las seis; cada dificultad la juega alguien de su nivel. Pásalo al tocar una misión, un arma o un coste. Fácil y normal se tienen que ganar casi siempre, y difícil, más de la mitad de las veces. Una persona tarda entre una vez y media y el doble.
 
+`node tools/try-scouts.ts normal-nadie 3 5` dice cuánto mapa descubre a cada minuto quien explora solo, y `dificil-dificil 2 10`, si vuelve vivo: pásalos al tocar `explorers.ts`, `survey`, en `finder.ts`, o lo que corren, ven o alcanzan las tropas. Caídos y parado tienen que salir a cero, o casi.
+
 `localhost:5173/?prueba=cuarteles`, `ficha`, `cadena`, `centro` o `explorador` deja guardada, en «Continuar», una partida ya preparada para probar un cambio. Están en `src/app/trials.ts`, solo existen en desarrollo y conviene añadir una con cada cambio que quien juega tenga que probar.
 
 Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bucle, y `engine.match.advance(1 / 60)` seguido de `view.render(1 / 60)` avanza un fotograma. Para que se muevan también los paneles y lo que señala el cursor, añade `engine.commander.update()` y `engine.pulse(performance.now())`.
@@ -38,7 +40,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - `src/app`: bucle, partida en curso (`match.ts`), selección, órdenes, teclas, ajustes guardados y medición. `sides.ts` reparte civilizaciones y colores, `showcase.ts` es el pueblo de muestra, `scene.ts` el fondo del menú, `sheet.ts` las cifras de la ficha de una tropa, `work.ts` lo que hace y lleva cada aldeano, `route.ts` el camino de unas órdenes en fila, `campaign.ts` lo conseguido en la campaña, `talk.ts` los diálogos, `saves.ts` las partidas guardadas, `weather.ts` la hora y la niebla de cada momento, `music.ts` la música, `sounds.ts` lo que hace sonar un ruido y `soundscape.ts`, qué suena y cuándo.
 - `src/render`: Three.js. No decide nada del juego. Las unidades, en `units/`; los edificios, en `buildings/`. Los efectos, cada uno en su archivo: `glow.ts` (resplandor), `units/contour.ts`, `water.ts` y `mirror.ts` (agua y reflejo), `mist.ts` (niebla de los valles), `daylight.ts` (sol y cielo) y `translucent.ts` (hojas).
 - `src/worker`: hilos aparte, para mapas, rutas y fotos de las partidas.
-- `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `chains.ts`, las órdenes en fila; `paths/`, los caminos; `economy/`, recursos, edificios, aldeanos y colas; `combat/`, armas y pelea; `civs.ts`, las ventajas de cada civilización; `sight.ts`, la niebla de guerra; `missions/`, los guiones de la campaña; `ai/`, el rival automático.
+- `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `chains.ts`, las órdenes en fila; `explorers.ts`, quien explora por su cuenta; `paths/`, los caminos; `economy/`, recursos, edificios, aldeanos y colas; `combat/`, armas y pelea; `civs.ts`, las ventajas de cada civilización; `sight.ts`, la niebla de guerra; `missions/`, los guiones de la campaña; `ai/`, el rival automático.
 - `src/data`: JSON con el nombre del juego y su edición (`juego.json`), civilizaciones, unidades, tropas, edificios, edades, dificultades, mapas, recursos, colores, cámara, teclas y calidad, y en `misiones/`, la campaña.
 - `tools`: lo que fabrica los recursos del juego y lo que juega solo para equilibrarlo. `units/` y `buildings/` modelan; `music/` compone, y `sounds/` fabrica los ruidos.
 
@@ -89,6 +91,14 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Una orden nueva necesita tres cosas: cómo se empieza (`start`), cuándo está cumplida (`finished`) y cuándo ya no tiene sentido (`stands`).
 - Al llegar a un punto, el grupo se parte entre quien sigue y quien viene detrás, pero todos cuentan como el grupo entero (`crowd`). Sin eso, los rezagados elegían otro camino y acababan lejos.
 - Los paneles y el dibujo preguntan a `squadsOf` y a `match.route`, que ya cuentan con las órdenes que esperan en pausa.
+
+## Exploración automática
+
+- La orden `explore` la llevan los exploradores de todos, también los del rival, y `explorers.ts` decide por ellos. Solo cuenta con lo que ha visto su bando: `sight.known`, `sight.seesAt` y lo que recuerda.
+- Adónde ir lo busca el hilo de rutas (`survey`) en dos veces: primero, cómo salir del peligro; desde ahí, el mejor sitio. Buscándolo todo junto, cruzaba por delante de los arqueros para llegar antes.
+- De un sitio solo se cuenta lo que se verá seguro al llegar: `SHORT` va con `NEAR`. Si no, se queda para siempre esperando a ver algo que desde ahí no alcanza.
+- Lo que falta por ver en rincones sueltos no cuenta (`CRUMBS`). Con ello cruzaba el mapa por cuatro casillas y nunca daba el terreno por visto.
+- No es ir a un sitio: en `match.route` va en `ways`, sin parada ni número, y corta la línea de la lista. Para saber cuántas órdenes hay, `count`.
 
 ## Economía
 
@@ -144,7 +154,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Cuando un recurso se llena o se agota, los aldeanos pasan solos al de al lado, y puede ser de otro bando. El rival lo mira con `isForeign` antes de recoger o construir.
 - `CIVIL` y `ARMED` no son lo mismo. El aldeano es civil, porque no sale a pelear por su cuenta, pero puede hacer daño si se lo mandan; la carreta y el explorador, ni eso.
 - A quien ya ha llegado a donde iba no le repitas la orden. Con ochenta soldados, mandar otra vez a los que se iban parando hacía que se quitaran el puesto unos a otros, y el ataque no seguía nunca.
-- La casa (`household.ts`), el ejército (`warband.ts`) y el explorador (`scouting.ts`) del rival piensan por turnos; sus órdenes pasan por `refusesBuilding` y `site` como las de cualquiera.
+- La casa (`household.ts`) y el ejército (`warband.ts`) del rival piensan por turnos; sus órdenes pasan por `refusesBuilding` y `site` como las de cualquiera. A su explorador solo le manda explorar.
 
 ## Efectos gráficos
 

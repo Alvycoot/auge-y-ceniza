@@ -13,6 +13,8 @@ export type Step =
   | { kind: 'gather'; node: number; x: number; y: number }
   /** Trabajar en un edificio. Con `site` es una obra: si al llegarle el turno ya está hecha, se salta. */
   | { kind: 'work'; building: number; site: boolean; x: number; y: number; side: number }
+  /** Explorar por su cuenta. No tiene un sitio: `x` e `y` valen 0. */
+  | { kind: 'explore'; x: number; y: number }
 
 /** Una orden de la lista, con el número que hace en ella. Lo conserva aunque se cumplan las de antes. */
 export type Errand = Step & { readonly turn: number }
@@ -47,6 +49,8 @@ export interface Orders {
   stands(player: number, step: Step): boolean
   /** Lo que está haciendo por su cuenta y conviene que acabe antes de nada: una obra. */
   current(id: number): Extract<Step, { kind: 'work' }> | null
+  /** ¿Se ha quedado sin nada nuevo que ver quien explora? */
+  hasExplored(id: number): boolean
   /** Ya no quedaba nada que cumplir. */
   onEnd(ids: readonly number[]): void
 }
@@ -126,6 +130,11 @@ export class Chains {
   hasNext(id: number): boolean {
     const squad = this.squadOf[id]
     return squad !== undefined && this.awaits(squad)
+  }
+
+  /** Las que están explorando por su cuenta, de menor a mayor. */
+  get explorers(): number[] {
+    return [...this.squads].flatMap(({ ids, doing }) => (doing.kind === 'explore' ? ids : [])).sort((a, b) => a - b)
   }
 
   /** Los grupos en los que están unas unidades. */
@@ -210,6 +219,8 @@ export class Chains {
       return ids.some((id) => stance[id] === Stance.Strike && foe[id] === doing.foe) ? [] : ids
     }
     const more = this.awaits(squad)
+    // Como recoger, explorar no se acaba nunca si no hay nada detrás.
+    if (doing.kind === 'explore') return more ? ids.filter((id) => this.orders.hasExplored(id)) : []
     return ids.filter((id) => this.hasWorked(id, doing, more))
   }
 

@@ -133,7 +133,7 @@
       "cuando": { "tras": ["bayas", 14], "tiene": { "explorador": 1 } },
       "hacer": [
         { "dice": "marcia", "texto": "¿Ves al jinete del estandarte? Es tu explorador: no pelea, pero nadie corre más ni ve más lejos. Elígelo y haz clic derecho donde quieras mirar.", "mira": "explorador" },
-        { "dice": "marcia", "texto": "Con mayúsculas le marcas varios sitios seguidos. Solo puedes tener uno: si lo pierdes, entrena otro en el centro urbano." }
+        { "dice": "marcia", "texto": "Si pulsas «Exploración automática», o {explorar}, recorre el valle él solo y rodea los peligros. Solo puedes tener uno: si lo pierdes, entrena otro en el centro urbano." }
       ]
     },
     {

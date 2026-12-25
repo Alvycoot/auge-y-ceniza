@@ -117,6 +117,71 @@ describe('pasos estrechos', () => {
   })
 })
 
+describe('adónde va quien explora', () => {
+  const size = 32
+  const cell = (x: number, y: number) => y * size + x
+  const open = () => noisy('campo', size, 0)
+  /** Sitios con lo que se gana en cada uno; ir cuesta lo que se ande y diez casillas más. */
+  const list = (...places: [x: number, y: number, worth: number][]) => ({ places: places.map(([x, y]) => cell(x, y)), worth: places.map(([, , worth]) => worth), extra: places.map(() => 100) })
+  const survey = (grid: WalkGrid, wishes: ReturnType<typeof list>[], avoid: number[] = [], from = cell(4, 16)) => new PathFinder(grid).survey({ from, radius: RADIUS, wishes, near: 1, avoid })
+  /** Lo cerca que pasa un camino de un punto. */
+  function nearest(corners: ArrayLike<number>, x: number, y: number, from = cell(4, 16)): number {
+    let least = Infinity
+    let at = from
+    for (const corner of Array.from(corners)) {
+      const [ax, ay, bx, by] = [at % size, Math.floor(at / size), corner % size, Math.floor(corner / size)]
+      for (let k = 0; k <= 50; k++) least = Math.min(least, Math.hypot(ax + ((bx - ax) * k) / 50 + 0.5 - x, ay + ((by - ay) * k) / 50 + 0.5 - y))
+      at = corner
+    }
+    return least
+  }
+
+  it('al sitio donde más gana por lo que cuesta llegar', () => {
+    const [near, far] = [[8, 16, 100], [28, 16, 100]] as const
+    expect(survey(open(), [list([...far], [...near])])).toMatchObject({ place: cell(8, 16), list: 0, worth: 100 })
+    expect(survey(open(), [list([28, 16, 400], [...near])]).place, 'lejos, pero mucho más').toBe(cell(28, 16))
+  })
+
+  it('rodea lo peligroso, y si no hay por dónde, no va', () => {
+    const goal = [list([28, 16, 100])]
+    expect(nearest(survey(open(), goal).corners, 16, 16.5)).toBeLessThan(1)
+    const around = survey(open(), goal, [16, 16.5, 8])
+    expect(around.place).toBe(cell(28, 16))
+    expect(nearest(around.corners, 16, 16.5)).toBeGreaterThan(7.5)
+    const walled = { ...open(), blocked: Uint8Array.from({ length: size * size }, (_, k) => (k % size === 16 && Math.abs(Math.floor(k / size) - 16) > 2 ? 1 : 0)) }
+    expect(survey(walled, goal).place).toBe(cell(28, 16))
+    expect(survey(walled, goal, [18, 16.5, 5])).toMatchObject({ place: -1, list: -1 })
+  })
+
+  it('lo de la segunda lista, solo si no puede ir a nada de la primera', () => {
+    const lists = [list([28, 16, 10]), list([6, 16, 900])]
+    expect(survey(open(), lists)).toMatchObject({ place: cell(28, 16), list: 0 })
+    expect(survey(open(), lists, [28, 16.5, 6])).toMatchObject({ place: cell(6, 16), list: 1 })
+    expect(survey(open(), [list(), lists[1]!])).toMatchObject({ place: cell(6, 16), list: 1 })
+  })
+
+  it('de un mal sitio sale por lo más corto, aunque no tenga adónde ir', () => {
+    const { place, corners } = survey(open(), [list()], [6, 16.5, 8], cell(11, 16))
+    expect(place).toBe(-1)
+    expect(corners.at(-1)! % size).toBe(14)
+    expect(survey(open(), [list()]).corners, 'a salvo no se mueve').toHaveLength(0)
+  })
+
+  it('no huye pasando por delante de quien le ataca, aunque lo que quiera ver esté detrás', () => {
+    const from = cell(11, 16)
+    const { place, corners } = survey(open(), [list([28, 16, 900])], [16.5, 16.5, 9], from)
+    expect(place).toBe(cell(28, 16))
+    // Empieza a cinco casillas del medio, y de ahí solo se aleja.
+    expect(nearest(corners, 16.5, 16.5, from)).toBeGreaterThan(4.9)
+  })
+
+  it('si no hay dónde ponerse a salvo, va a donde menos peligro haya', () => {
+    const { place, corners } = survey(open(), [list([28, 16, 900])], [4.5, 16.5, 60])
+    expect(place).toBe(-1)
+    expect(corners.at(-1)! % size).toBe(size - 1)
+  })
+})
+
 describe('línea de paso', () => {
   const grid = draw('......', '......', '..##..', '..##..', '......', '......')
 

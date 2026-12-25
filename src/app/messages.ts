@@ -92,5 +92,6 @@ export function eventText(event: GameEvent, player: number, sides: readonly Side
   if (event.kind === 'aged') return { text: `Empieza la ${AGES[event.age]!.nombre}`, tone: 'bien' }
   if (event.kind === 'broke') return { text: 'Faltan recursos para seguir reparando', tone: 'mal' }
   if (event.kind === 'full') return { text: 'No hay sitio para nadie más: construye casas', tone: 'mal' }
+  if (event.kind === 'explored') return { text: 'Tu explorador ya ha visto todo lo que puede ver sin arriesgarse', tone: 'bien' }
   return null
 }

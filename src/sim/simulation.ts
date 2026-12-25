@@ -5,8 +5,9 @@ import type { CivId } from './civs.ts'
 import { Combat, type Order } from './combat/combat.ts'
 import { centerOf, cornerOf, isDamaged, seatOf, type Building } from './economy/buildings.ts'
 import { Economy, type EconomyCommand, type SavedEconomy } from './economy/economy.ts'
-import { BUILDINGS, START, VILLAGER, type BuildingType } from './economy/rules.ts'
+import { BUILDINGS, SCOUT, START, VILLAGER, type BuildingType } from './economy/rules.ts'
 import type { GameEvent } from './events.ts'
+import { Explorers, type Mood } from './explorers.ts'
 import { arrange, type Member } from './formation.ts'
 import { Ground } from './ground.ts'
 import { Suelo, type Base, type GameMap } from './map/types.ts'
@@ -41,6 +42,8 @@ export type UnitCommand =
   | (ToUnits & { kind: 'work'; building: number })
   /** Poner una obra con la esquina noroeste en esa casilla, y levantarla. */
   | (ToUnits & { kind: 'build'; type: BuildingType; x: number; y: number })
+  /** Recorrer el mapa por su cuenta. Solo lo hacen los exploradores. */
+  | (ToUnits & { kind: 'explore' })
   /** Dejar lo que se esté haciendo y olvidar lo demás. */
   | { kind: 'stop'; player: number; units: number[] }
 
@@ -99,6 +102,8 @@ export interface SavedSimulation {
   rivals: ReturnType<Rival['save']>[]
   /** Las órdenes en fila. Las partidas de antes de que las hubiera no lo llevan. */
   chains?: Squad[]
+  /** Quienes exploran por su cuenta. Las de antes, tampoco. */
+  explorers?: ReturnType<Explorers['save']>
   /** El de la misión, si es una. */
   script?: ReturnType<Script['save']>
 }
@@ -125,6 +130,7 @@ export class Simulation {
   private readonly routes: Routes
   private readonly movement: Movement
   private readonly chains: Chains
+  private readonly explorers: Explorers
   private readonly rivals: Rival[]
   private commands: Command[] = []
   private groups = 0
@@ -143,6 +149,7 @@ export class Simulation {
       begin: (player, ids, step, crowd) => this.start(player, ids, step, crowd),
       stands: (player, step) => this.stands(player, step),
       current: (id) => this.siteOf(id),
+      hasExplored: (id) => this.explorers.isDone(id, this.tick),
       onEnd: (ids) => this.economy.resume(ids),
     })
     this.economy = new Economy(map, civs, { units, movement, ground }, {
@@ -162,7 +169,8 @@ export class Simulation {
       onRazed: (building, from) => this.economy.raze(building, from),
       report,
     })
-    const board = { map, units, economy: this.economy, sight: this.sight, ground, order: (command: Command) => this.order(command), isLed: (id: number) => this.script?.leads(id) ?? false }
+    this.explorers = new Explorers({ map, units, players, sight: this.sight, ground, movement, routes, report })
+    const board = { map, units, economy: this.economy, sight: this.sight, ground, order: (command: Command) => this.order(command), isLed: (id: number) => this.script?.leads(id) ?? false, moodOf: (id: number) => this.moodOf(id) }
     this.rivals = Object.entries(rivals).map(([player, difficulty]) => new Rival(board, Number(player), difficulty))
     this.script = mission && new Script({
       ...board,
@@ -233,6 +241,7 @@ export class Simulation {
 
   private retire(id: number): void {
     this.chains.forget(id)
+    this.explorers.forget(id)
     this.economy.dismiss(id)
     this.movement.dropRoute(id)
     this.units.remove(id)
@@ -284,6 +293,16 @@ export class Simulation {
     return this.foreseen(ids).map((squad) => ({ ...squad, pending: squad.pending.filter((step) => step.kind !== 'work' || step.building === PLANNED || this.stands(squad.player, step)) }))
   }
 
+  /** Qué hace una unidad que explora por su cuenta, o `null` si no lo hace. */
+  moodOf(id: number): Mood | null {
+    return this.explorers.moodOf(id)
+  }
+
+  /** Por dónde piensa ir una que explora por su cuenta. */
+  wayOf(id: number): { x: number; y: number }[] {
+    return this.explorers.wayOf(id)
+  }
+
   private foreseen(ids: readonly number[]): Squad[] {
     const waiting = this.commands.filter(isForUnits)
     if (waiting.length === 0) return this.chains.of(ids)
@@ -292,6 +311,7 @@ export class Simulation {
       begin: (_player, members, { x, y }) => [{ ids: members, x, y, radius: 0 }],
       stands: () => true,
       current: (id) => this.siteOf(id),
+      hasExplored: () => false,
       onEnd: () => {},
     })
     plan.load(this.chains.of(ids))
@@ -318,6 +338,7 @@ export class Simulation {
     this.commands = []
     for (const command of commands) this.obey(command)
     this.chains.step(this.tick)
+    this.explorers.step(this.tick, this.chains.explorers)
     this.economy.step(this.tick)
     this.combat.step(this.tick)
     this.movement.step(this.tick)
@@ -334,12 +355,12 @@ export class Simulation {
   }
 
   save(): SavedSimulation {
-    const { tick, winner, groups, commands, units, economy, routes, sight, combat, rivals, chains } = this
-    return { tick, winner, groups, commands: structuredClone(commands), units: units.save(), economy: economy.save(), routes: routes.save(), sight: sight.save(), combat: combat.save(), rivals: rivals.map((rival) => rival.save()), chains: chains.save(), ...(this.script && { script: this.script.save() }) }
+    const { tick, winner, groups, commands, units, economy, routes, sight, combat, rivals, chains, explorers } = this
+    return { tick, winner, groups, commands: structuredClone(commands), units: units.save(), economy: economy.save(), routes: routes.save(), sight: sight.save(), combat: combat.save(), rivals: rivals.map((rival) => rival.save()), chains: chains.save(), explorers: explorers.save(), ...(this.script && { script: this.script.save() }) }
   }
 
   /** Continúa una partida guardada. Solo vale recién creada, con el mismo mapa y las mismas reglas que aquella. */
-  load({ tick, winner, groups, commands, units, economy, routes, sight, combat, rivals, chains, script }: SavedSimulation): void {
+  load({ tick, winner, groups, commands, units, economy, routes, sight, combat, rivals, chains, explorers, script }: SavedSimulation): void {
     this.tick = tick
     this.winner = winner
     this.groups = groups
@@ -352,6 +373,7 @@ export class Simulation {
     this.combat.load(combat, tick)
     for (const [k, rival] of this.rivals.entries()) rival.load(rivals[k]!)
     this.chains.load(chains ?? this.crewsOf(economy))
+    if (explorers) this.explorers.load(explorers)
     if (script) this.script?.load(script, tick)
   }
 
@@ -377,7 +399,7 @@ export class Simulation {
     const { type } = this.units.data.Unit
     const ids = this.units.owned(units, player)
     if (kind === 'stop') return ids
-    return ids.filter((id) => !this.script?.holdsBack(id) && (kind !== 'build' || type[id] === VILLAGER))
+    return ids.filter((id) => !this.script?.holdsBack(id) && (kind !== 'build' || type[id] === VILLAGER) && (kind !== 'explore' || type[id] === SCOUT))
   }
 
   /** Lo que hay que hacer para cumplir una orden, o `null` si no se puede. */
@@ -390,6 +412,8 @@ export class Simulation {
       case 'move':
       case 'assault':
         return { kind: command.kind, x: command.x, y: command.y }
+      case 'explore':
+        return { kind: 'explore', x: 0, y: 0 }
       case 'gather': {
         const { node } = command
         return nodes.has(node) ? { kind: 'gather', node, x: nodes.x[node]! + 0.5, y: nodes.y[node]! + 0.5 } : null
@@ -432,8 +456,8 @@ export class Simulation {
     else if (step.kind === 'work') this.economy.workAt(ids, this.economy.buildings.get(step.building)!)
     else {
       for (const id of ids) this.economy.dismiss(id)
-      if (step.kind !== 'attack') return this.move(ids, step.x, step.y, { assault: step.kind === 'assault', crowd })
-      this.attack(ids, step.foe, crowd)
+      if (step.kind === 'move' || step.kind === 'assault') return this.move(ids, step.x, step.y, { assault: step.kind === 'assault', crowd })
+      if (step.kind === 'attack') this.attack(ids, step.foe, crowd)
     }
     return [{ ids, x: step.x, y: step.y, radius: 0 }]
   }
@@ -621,7 +645,7 @@ export class Simulation {
     const { Position, Heading, Unit, Post } = this.units.data
     const values: number[] = []
     for (const id of this.units.all) values.push(id, Unit.type[id]! * 16 + Unit.player[id]!, Position.x[id]!, Position.y[id]!, Heading.x[id]!, Heading.y[id]!, Post.x[id]!, Post.y[id]!)
-    values.push(...this.economy.summary(), ...this.combat.summary(), ...this.chains.summary())
+    values.push(...this.economy.summary(), ...this.combat.summary(), ...this.chains.summary(), ...this.explorers.summary())
     let hash = Math.imul(0x811c9dc5 ^ this.tick, 0x01000193)
     for (const byte of new Uint8Array(Float32Array.from(values).buffer)) hash = Math.imul(hash ^ byte, 0x01000193)
     return (hash >>> 0).toString(16).toUpperCase().padStart(8, '0')

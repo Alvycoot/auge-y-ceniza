@@ -26,6 +26,11 @@ export interface Weapon {
   ventaja: Partial<Record<TargetClass, number>>
 }
 
+/** A qué distancia se lanza a por alguien quien pelea de cerca, y cuánto más allá de su alcance quien dispara. */
+const ALERT = 7.5
+const BEYOND = 2
+export const alertOf = ({ tipo, alcance }: Weapon): number => (tipo === 'filo' ? ALERT : alcance + BEYOND)
+
 /** Vida que quita un golpe. Siempre algo, por dura que sea la coraza. */
 export const damageOf = ({ tipo, dano, ventaja }: Weapon, target: TargetClass, armour: Armour, share = 1): number => Math.max(1, Math.round(dano * (ventaja[target] ?? 1) * share) - armour[tipo])
 

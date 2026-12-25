@@ -152,28 +152,29 @@ function drawUnits(pen: CanvasRenderingContext2D, match: Match, tile: number): v
   dots(match.selected, '#fff3d6', size)
 }
 
-/** El camino de las elegidas que tienen órdenes en fila: una raya fina, roja donde se va a pelear, y un punto en cada parada. */
+/** El camino de las elegidas que tienen órdenes en fila o exploran: una raya fina, roja donde se va a pelear, y un punto en cada parada. */
 function drawRoute(pen: CanvasRenderingContext2D, match: Match, tile: number): void {
-  const { starts, legs, stops } = match.route
-  if (stops.length === 0) return
+  const { starts, legs, stops, ways } = match.route
+  if (stops.length + ways.length === 0) return
   const { Position } = match.units.data
+  const spotOf = (unit: number) => ({ x: Position.x[unit]!, y: Position.y[unit]! })
   // Una señal sobre un rival va con él.
-  const placeOf = ({ unit, x, z }: Stop) => (unit < 0 ? { x, y: z } : { x: Position.x[unit]!, y: Position.y[unit]! })
-  const lines = legs.map(({ from, to }) => ({ from: placeOf(from), to }))
+  const placeOf = ({ unit, x, z }: Stop) => (unit < 0 ? { x, y: z } : spotOf(unit))
+  const colorOf = ({ foe }: { foe: boolean }) => (foe ? '#ff6a4a' : '#fff3d6')
+  const lines = legs.map(({ from, to }) => ({ points: [placeOf(from), placeOf(to)], foe: to.foe }))
   for (const { ids, to } of starts) {
     const from = match.centerOf(ids)
-    if (from) lines.push({ from, to })
+    if (from) lines.push({ points: [from, placeOf(to)], foe: to.foe })
   }
-  const colorOf = ({ foe }: Stop) => (foe ? '#ff6a4a' : '#fff3d6')
+  for (const { unit, points } of ways) lines.push({ points: [spotOf(unit), ...points.map(({ x, z }) => ({ x, y: z }))], foe: false })
   // Primero el borde oscuro de todo y luego el color, como en las tropas.
   for (const edge of [true, false]) {
     pen.lineWidth = (edge ? 3 : 1.25) * devicePixelRatio
-    for (const { from, to } of lines) {
-      const end = placeOf(to)
+    pen.lineJoin = 'round'
+    for (const line of lines) {
       pen.beginPath()
-      pen.moveTo(from.x * tile, from.y * tile)
-      pen.lineTo(end.x * tile, end.y * tile)
-      pen.strokeStyle = edge ? 'rgb(20 16 12 / 0.5)' : colorOf(to)
+      for (const { x, y } of line.points) pen.lineTo(x * tile, y * tile)
+      pen.strokeStyle = edge ? 'rgb(20 16 12 / 0.5)' : colorOf(line)
       pen.stroke()
     }
     for (const stop of stops) {

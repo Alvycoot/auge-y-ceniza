@@ -6,7 +6,6 @@ import { TICKS } from '../ticks.ts'
 import { gapBetween, worthOf, type Board, type Camp, type Self } from './camp.ts'
 import { Household } from './household.ts'
 import { LEVELS, type Difficulty } from './levels.ts'
-import { Scouting } from './scouting.ts'
 import { Warband } from './warband.ts'
 
 /** Casillas alrededor de sus edificios en las que no quiere ver a nadie, y alrededor del punto de partida. */
@@ -25,7 +24,6 @@ export class Rival {
   private readonly self: Self
   private readonly household: Household
   private readonly warband: Warband
-  private readonly scouting: Scouting
   /** Pasos entre dos decisiones. Primero piensa en la casa y, a mitad de camino, en el ejército. */
   private readonly every: number
 
@@ -41,19 +39,16 @@ export class Rival {
     // El azar solo se usa al empezar: lo que saliera de aquí más tarde no se guardaría con la partida.
     this.warband = new Warband(board, this.self, createRng(`${map.settings.semilla}-rival-${player}`).range(0.93, 1.1))
     this.household = new Household(board, this.self, this.warband)
-    this.scouting = new Scouting(board, this.self)
     this.every = level.pausa * TICKS
   }
 
   save() {
-    return { household: this.household.save(), warband: this.warband.save(), scouting: this.scouting.save() }
+    return { household: this.household.save(), warband: this.warband.save() }
   }
 
-  /** En las partidas guardadas con la versión 0.8 no había exploradores. */
-  load({ household, warband, scouting }: Omit<ReturnType<Rival['save']>, 'scouting'> & { scouting?: ReturnType<Scouting['save']> }): void {
+  load({ household, warband }: ReturnType<Rival['save']>): void {
     this.household.load(household)
     this.warband.load(warband)
-    if (scouting) this.scouting.load(scouting)
   }
 
   /** Se llama al acabar cada paso; sus órdenes se cumplen en el siguiente. */
@@ -73,7 +68,8 @@ export class Rival {
     else if (turn === this.every >> 1) {
       const camp = this.look(tick)
       this.warband.think(camp)
-      this.scouting.think(camp)
+      // El explorador se las arregla solo, como el de cualquiera al que se le mande explorar.
+      if (camp.scout >= 0 && !this.board.moodOf(camp.scout)) this.board.order({ kind: 'explore', player: this.player, units: [camp.scout] })
     }
   }
 

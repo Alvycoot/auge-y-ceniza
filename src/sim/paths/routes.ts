@@ -104,7 +104,7 @@ export class Routes {
   /** Casilla a la que lleva, o -1. */
   goalOf(id: number): number {
     const query = this.routes.get(id)?.query
-    return query === undefined ? -1 : query.kind === 'path' ? query.to : query.goal
+    return query?.kind === 'path' ? query.to : query?.kind === 'field' ? query.goal : -1
   }
 
   follow(id: number): void {

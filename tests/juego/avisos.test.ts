@@ -48,6 +48,11 @@ describe('avisos', () => {
     expect(trainingText('recursos', player, SCOUT)).toBe('Faltan 50 de comida')
   })
 
+  it('dice que ya no queda nada seguro que explorar, solo a quien explora', () => {
+    expect(told({ kind: 'explored', player: 0 })).toEqual({ text: 'Tu explorador ya ha visto todo lo que puede ver sin arriesgarse', tone: 'bien' })
+    expect(told({ kind: 'explored', player: 1 })).toBeNull()
+  })
+
   it('dice quién derriba qué, y quién deja la partida', () => {
     const razed = { kind: 'razed', building: 3, type: 'torre', x: 0, y: 0, side: 2, done: true, loot: null } as const
     expect(told({ ...razed, player: 0, from: 1 })).toEqual({ text: 'Han derribado tu torre', tone: 'mal' })

@@ -23,6 +23,8 @@ export type GameEvent =
   | { kind: 'fallen'; player: number }
   /** Un bando ha ganado: es el único que queda o lo dice la misión. */
   | { kind: 'won'; player: number }
+  /** Quien explora por su cuenta ha visto ya todo lo que podía ver sin arriesgarse. Se dice una vez. */
+  | { kind: 'explored'; player: number }
   /** Un objetivo de la misión aparece, se cumple o se pierde. */
   | { kind: 'goal'; goal: string; state: GoalState }
 

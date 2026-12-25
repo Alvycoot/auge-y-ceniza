@@ -1,12 +1,13 @@
-import { PathFinder, type FlowField, type FoundPath } from './finder.ts'
+import { PathFinder, type FlowField, type FoundPath, type FoundView, type Survey } from './finder.ts'
 import type { GridChange, WalkGrid } from './walk-grid.ts'
 
 /** `crowd` es cuántas van juntas: cuantas más, más evitan los pasos estrechos. */
-export type PathQuery = { kind: 'field'; goal: number; crowd: number } | { kind: 'path'; from: number; to: number; radius: number }
-export type PathAnswer = ({ kind: 'field' } & FlowField) | ({ kind: 'path' } & FoundPath)
+export type PathQuery = { kind: 'field'; goal: number; crowd: number } | { kind: 'path'; from: number; to: number; radius: number } | ({ kind: 'survey' } & Survey)
+export type PathAnswer = ({ kind: 'field' } & FlowField) | ({ kind: 'path' } & FoundPath) | ({ kind: 'survey' } & FoundView)
 
 export function solve(finder: PathFinder, query: PathQuery): PathAnswer {
-  return query.kind === 'field' ? { kind: 'field', ...finder.field(query.goal, query.crowd) } : { kind: 'path', ...finder.path(query.from, query.to, query.radius) }
+  if (query.kind === 'field') return { kind: 'field', ...finder.field(query.goal, query.crowd) }
+  return query.kind === 'path' ? { kind: 'path', ...finder.path(query.from, query.to, query.radius) } : { kind: 'survey', ...finder.survey(query) }
 }
 
 /**

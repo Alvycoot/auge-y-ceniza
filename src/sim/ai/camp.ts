@@ -1,6 +1,7 @@
 import type { Building } from '../economy/buildings.ts'
 import type { Economy } from '../economy/economy.ts'
 import { UNIT_COST, type BuildingType } from '../economy/rules.ts'
+import type { Mood } from '../explorers.ts'
 import type { Ground } from '../ground.ts'
 import { Suelo, type GameMap } from '../map/types.ts'
 import type { Sight } from '../sight.ts'
@@ -23,6 +24,8 @@ export interface Board {
   order(command: Command): void
   /** ¿Lleva a esta unidad, o a este edificio en negativo, el guion de una misión? Entonces el rival automático hace como si no fuera suyo. */
   isLed(id: number): boolean
+  /** Qué hace una unidad que explora por su cuenta, o `null` si no lo hace. */
+  moodOf(id: number): Mood | null
 }
 
 /** Lo que no cambia de un rival automático. */

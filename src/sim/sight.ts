@@ -9,7 +9,7 @@ const SITE_VIEW = 3
 const WIDEST = 24
 
 /** Medio ancho de cada fila de un círculo de casillas, por radio. */
-const SPANS = Array.from({ length: WIDEST + 1 }, (_, r) => Array.from({ length: r + 1 }, (_, dy) => Math.floor(Math.sqrt(r * r + r * 0.8 - dy * dy))))
+export const SPANS = Array.from({ length: WIDEST + 1 }, (_, r) => Array.from({ length: r + 1 }, (_, dy) => Math.floor(Math.sqrt(r * r + r * 0.8 - dy * dy))))
 
 /** Un edificio rival tal como se vio la última vez. */
 export type Sighting = Pick<Building, 'id' | 'type' | 'player' | 'x' | 'y' | 'side' | 'work' | 'effort' | 'done' | 'solid' | 'health' | 'strength'>

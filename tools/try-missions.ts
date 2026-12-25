@@ -138,7 +138,7 @@ class Bot {
     const isSettled = [...sim.economy.buildings.all].some(({ player, type }) => player === 0 && type === 'centro')
     this.home = isSettled ? { x: base.x + 0.5, y: base.y + 0.5 } : null
     const { map, units, economy, sight } = sim
-    const board: Board = { map, units, economy, sight, ground: Reflect.get(sim, 'ground') as Board['ground'], order: (command) => sim.order(command), isLed: (id) => this.away.has(id) }
+    const board: Board = { map, units, economy, sight, ground: Reflect.get(sim, 'ground') as Board['ground'], order: (command) => sim.order(command), isLed: (id) => this.away.has(id), moodOf: (id: number) => sim.moodOf(id) }
     this.rival = this.home && new Rival(board, 0, 'normal')
     if (!this.rival) return
     const { self, warband } = this.rival as unknown as { self: { level: Level }; warband: object }

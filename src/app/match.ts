@@ -4,9 +4,10 @@ import type { Difficulty } from '../sim/ai/levels.ts'
 import { centerOf, seatOf, type Building } from '../sim/economy/buildings.ts'
 import type { Economy, Refusal } from '../sim/economy/economy.ts'
 import type { Site } from '../sim/economy/placement.ts'
-import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, isWalkable, MAX_QUEUE, queueTicks, START, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
+import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, isWalkable, MAX_QUEUE, queueTicks, SCOUT, START, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
 import type { Player, Tally } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
+import type { Mood } from '../sim/explorers.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
 import { CAMPAIGN, rivalsOf, type MissionRules, type Objective } from '../sim/missions/mission.ts'
 import type { PathSource } from '../sim/paths/service.ts'
@@ -16,7 +17,7 @@ import { ARMED, CIVIL, Task, UNIT_TYPES, type UnitType } from '../sim/units.ts'
 import { crowdOf } from './crowd.ts'
 import { Lookout } from './lookout.ts'
 import { ALARM_TEXT, eventText, goalText, refusalText, SITE_TEXT, trainingText, type Message } from './messages.ts'
-import { routeOf } from './route.ts'
+import { NOWHERE, routeOf } from './route.ts'
 import { Selection } from './selection.ts'
 import { PLAYER, sideName, type Side } from './sides.ts'
 import type { SoundName } from './sounds.ts'
@@ -152,7 +153,7 @@ export class Match implements Stage {
   /** Se ha acabado: `outcome` dice cómo. */
   onFinish: () => void = () => {}
   /** El último camino que se ha preparado, y para qué. */
-  private traced: { tick: number; queued: number; selected: readonly number[]; route: Stage['route'] } = { tick: -1, queued: 0, selected: [], route: { starts: [], legs: [], stops: [] } }
+  private traced: { tick: number; queued: number; selected: readonly number[]; route: Stage['route'] } = { tick: -1, queued: 0, selected: [], route: NOWHERE }
   /** Pasos pendientes de dar. */
   private debt = 0
   /** A quiénes se acaba de mandar: en cuanto tengan sitio asignado, se enseña. */
@@ -449,6 +450,21 @@ export class Match implements Stage {
     return this.selected.filter((id) => this.isMine(id) && this.isVillager(id))
   }
 
+  /** Los exploradores propios que hay entre lo elegido. */
+  get scouts(): number[] {
+    return this.selected.filter((id) => this.isMine(id) && this.units.data.Unit.type[id] === SCOUT)
+  }
+
+  /** ¿Recorre alguno de ellos el mapa por su cuenta? También si se le ha mandado con el tiempo parado. */
+  get exploring(): boolean {
+    return this.simulation.squadsOf(this.scouts).some(({ doing }) => doing.kind === 'explore')
+  }
+
+  /** Cómo le va a quien explora por su cuenta, si es lo único elegido; si no, `null`. */
+  get mood(): Mood | null {
+    return this.selected.length === 1 && this.exploring ? (this.simulation.moodOf(this.selected[0]!) ?? 'explora') : null
+  }
+
   /** ¿Puede ir ese edificio con otros elegidos? Solo van juntos los propios, terminados y del mismo tipo. */
   joins(id: number, type: BuildingType): boolean {
     const building = this.economy.buildings.get(id)
@@ -481,12 +497,12 @@ export class Match implements Stage {
     return places.filter(({ x, z }, k) => places.findIndex((other) => other.x === x && other.z === z) === k)
   }
 
-  /** El camino de las elegidas que tienen órdenes en fila. Se rehace cuando cambian ellas, las órdenes o el paso. */
+  /** El camino de las elegidas que tienen órdenes en fila o que exploran por su cuenta. Se rehace cuando cambian ellas, las órdenes o el paso. */
   get route(): Stage['route'] {
     const { tick, queued, selected, traced } = this
     if (tick !== traced.tick || queued !== traced.queued || selected !== traced.selected) {
       const { radius } = this.units.data.Unit
-      this.traced = { tick, queued, selected, route: routeOf(this.commands ? this.simulation.squadsOf(selected) : [], selected, (id) => (this.shows(id) ? radius[id]! * 1.35 : null)) }
+      this.traced = { tick, queued, selected, route: routeOf(this.commands ? this.simulation.squadsOf(selected) : [], selected, (id) => (this.shows(id) ? radius[id]! * 1.35 : null), (id) => this.simulation.wayOf(id)) }
     }
     return this.traced.route
   }
@@ -611,6 +627,20 @@ export class Match implements Stage {
   stop(): void {
     if (!this.commands) return
     this.simulation.order({ kind: 'stop', player: PLAYER, units: [...this.selected] })
+    this.unpoint()
+  }
+
+  /** Los exploradores elegidos se ponen a recorrer el mapa por su cuenta o, si ya están en ello, lo dejan. */
+  explore(later = false): void {
+    const { scouts: units, exploring } = this
+    if (units.length === 0 || (exploring && later)) return
+    if (exploring) this.simulation.order({ kind: 'stop', player: PLAYER, units })
+    else this.simulation.order({ kind: 'explore', player: PLAYER, units, later })
+    this.unpoint()
+  }
+
+  /** Lo que se acaba de mandar no va a ningún sitio en concreto. */
+  private unpoint(): void {
     this.goals = []
     this.sent = []
     this.onCue('orden')

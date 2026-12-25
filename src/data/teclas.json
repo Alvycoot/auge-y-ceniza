@@ -18,7 +18,8 @@
     "alarma": { "nombre": "Ir a donde te atacan", "teclas": ["KeyJ"] }
   },
   "tropas": {
-    "atacar": { "nombre": "Avanzar atacando", "teclas": ["KeyF"] }
+    "atacar": { "nombre": "Avanzar atacando", "teclas": ["KeyF"] },
+    "explorar": { "nombre": "Exploración automática", "teclas": ["KeyV"] }
   },
   "construir": {
     "casa": { "nombre": "Casa", "teclas": ["KeyC"] },

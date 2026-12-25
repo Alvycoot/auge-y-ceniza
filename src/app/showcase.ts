@@ -7,6 +7,7 @@ import { InstantPaths } from '../sim/paths/service.ts'
 import { Simulation, TICKS } from '../sim/simulation.ts'
 import { UNIT_STATS, UNIT_TYPES } from '../sim/units.ts'
 import { crowdOf } from './crowd.ts'
+import { NOWHERE } from './route.ts'
 import { PLAYER, type Side } from './sides.ts'
 import { NOON } from './weather.ts'
 
@@ -51,7 +52,7 @@ export class Showcase implements Stage {
   readonly selected: readonly number[] = []
   readonly watching = false
   readonly goals: Stage['goals'] = []
-  readonly route: Stage['route'] = { starts: [], legs: [], stops: [] }
+  readonly route = NOWHERE
   readonly beacons: Stage['beacons'] = []
   readonly pace = 1
   readonly hover = null

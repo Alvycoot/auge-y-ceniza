@@ -8,15 +8,12 @@ import type { March, Movement } from '../movement.ts'
 import type { Routes } from '../paths/routes.ts'
 import type { Sight } from '../sight.ts'
 import { CIVIL, MAX_UNITS, Stance, UNIT_STATS, UNIT_TYPES, type Civilian, type Units, type UnitStats, type UnitType } from '../units.ts'
-import { damageOf, ticksOf, type Weapon } from './weapons.ts'
+import { alertOf, damageOf, ticksOf, type Weapon } from './weapons.ts'
 
 /** Lado de las celdas con las que se busca a los rivales cercanos. */
 const CELL = 4
 /** Cada cuántos pasos mira alrededor cada unidad. Se turnan. */
 const LOOK = 8
-/** A qué distancia se lanza a por alguien quien pelea de cerca, y cuánto más allá de su alcance quien dispara. */
-const ALERT = 7.5
-const BEYOND = 2
 /** Lo que se aleja de su sitio quien lo guarda: por su cuenta y cuando acude a una llamada. */
 const LEASH = 10
 const LONG_LEASH = 22
@@ -357,7 +354,7 @@ export class Combat {
     const player = Unit.player[id]!
     const x = Position.x[id]!
     const y = Position.y[id]!
-    const alert = arma.tipo === 'filo' ? ALERT : arma.alcance + BEYOND
+    const alert = alertOf(arma)
     const guard = Fight.stance[id] === Stance.Guard
     let best = 0
     let least = Infinity

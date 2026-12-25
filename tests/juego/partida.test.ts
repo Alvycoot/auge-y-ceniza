@@ -506,6 +506,65 @@ describe('el explorador', () => {
     play(match, 0.2)
     expect([Fight.foe[scout!], Fight.foe[soldier!]]).toEqual([0, foe])
   })
+
+  it('un botón lo pone a explorar por su cuenta, y pulsado otra vez lo para', () => {
+    const match = start()
+    const { Position } = match.units.data
+    const [scout] = scoutsOf(match)
+    const [hand] = villagersOf(match)
+    match.selection.set([hand!])
+    match.explore()
+    expect([match.scouts, match.exploring, match.queued], 'los demás no saben').toEqual([[], false, 0])
+    // Con más gente elegida solo va él.
+    match.selection.set([hand!, scout!])
+    match.explore()
+    play(match, 6)
+    expect([match.exploring, match.mood]).toEqual([true, null])
+    expect(match.route.ways.map(({ unit }) => unit)).toEqual([scout])
+    expect([Math.hypot(Position.x[scout!]! - bx, Position.y[scout!]! - by) > 12, Math.hypot(Position.x[hand!]! - bx, Position.y[hand!]! - by) < 12]).toEqual([true, true])
+    match.selection.set([scout!])
+    expect(match.mood).toBe('explora')
+    match.explore(true)
+    expect(match.queued, 'ya estaba en ello').toBe(0)
+    match.explore()
+    play(match, 1)
+    expect([match.exploring, match.mood, match.route.ways]).toEqual([false, null, []])
+    const at = Position.x[scout!]
+    play(match, 2)
+    expect(Position.x[scout!]).toBe(at)
+  })
+
+  it('en pausa, el botón ya se ve pulsado, y se puede uno arrepentir', () => {
+    const match = start()
+    const [scout] = scoutsOf(match)
+    match.selection.set([scout!])
+    match.paused = true
+    match.explore()
+    expect([match.exploring, match.mood, match.route.ways]).toEqual([true, 'explora', []])
+    match.explore()
+    expect([match.exploring, match.mood]).toEqual([false, null])
+    match.explore()
+    match.paused = false
+    play(match, 1)
+    expect(match.exploring).toBe(true)
+    match.paused = true
+    match.move(bx + 6, by + 6)
+    expect(match.exploring, 'otra orden lo interrumpe').toBe(false)
+  })
+
+  it('después de ir a donde se le diga, o antes de volver', () => {
+    const match = start()
+    const [scout] = scoutsOf(match)
+    match.selection.set([scout!])
+    match.paused = true
+    match.move(bx + 6, by + 6)
+    match.explore(true)
+    match.move(bx + 6, by, true)
+    expect([match.exploring, match.route.count, match.route.stops.length]).toEqual([false, 3, 2])
+    match.paused = false
+    play(match, 6)
+    expect([match.exploring, match.mood, match.route.count]).toEqual([true, 'explora', 2])
+  })
 })
 
 describe('combate', () => {

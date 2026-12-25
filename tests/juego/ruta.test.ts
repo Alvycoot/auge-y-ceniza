@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { routeOf } from '../../src/app/route.ts'
+import { NOWHERE, routeOf } from '../../src/app/route.ts'
 import { drawDigits } from '../../src/render/units/digits.ts'
 import type { Marks } from '../../src/render/units/marks.ts'
 import { drawRoute, FRONT, type Route } from '../../src/render/units/route.ts'
@@ -24,7 +24,7 @@ describe('el camino de unas órdenes en fila', () => {
   })
 
   it('una orden suelta, sin mayúsculas, no se dibuja', () => {
-    expect(routeOf([{ ...squad([4], 1, go(10, 10)), chained: false }], [4], unseen)).toEqual({ starts: [], legs: [], stops: [] })
+    expect(routeOf([{ ...squad([4], 1, go(10, 10)), chained: false }], [4], unseen)).toEqual(NOWHERE)
   })
 
   it('si el grupo se ha partido, las paradas que comparten salen una sola vez', () => {
@@ -57,6 +57,22 @@ describe('el camino de unas órdenes en fila', () => {
     expect(stops.every(({ foe }) => foe)).toBe(true)
   })
 
+  it('explorar cuenta como una orden más, pero no lleva número en el suelo ni líneas', () => {
+    const explore = { kind: 'explore', x: 0, y: 0 } as const
+    const way = [{ x: 8, y: 9 }, { x: 30, y: 9 }]
+    const wayOf = (unit: number) => (unit === 4 ? way : [])
+    const after = routeOf([squad([4], 1, go(10, 10), explore, go(40, 40))], [4], unseen, wayOf)
+    expect(turns(after)).toEqual([1, 3])
+    expect([after.count, after.legs, after.ways], 'aún no explora').toEqual([3, [], []])
+    expect(after.starts).toMatchObject([{ ids: [4], to: { turn: 1 } }])
+    const now = routeOf([squad([4], 1, explore, go(40, 40))], [4], unseen, wayOf)
+    expect([now.count, now.starts, now.legs]).toEqual([2, [], []])
+    expect(now.ways).toEqual([{ unit: 4, points: [{ x: 8, z: 9 }, { x: 30, z: 9 }] }])
+    // Con el botón, sin nada más en fila, solo se ve por dónde va; y de las que no están elegidas, nada.
+    expect(routeOf([{ ...squad([4, 5], 1, explore), chained: false }], [4, 5], unseen, wayOf)).toEqual({ ...NOWHERE, ways: now.ways })
+    expect(routeOf([{ ...squad([4], 1, explore), chained: false }], [5], unseen, wayOf)).toEqual(NOWHERE)
+  })
+
   it('al ir y volver entre dos puntos, los números no se tapan', () => {
     const { stops } = routeOf([squad([4], 1, go(10, 10), go(20, 10), go(10.3, 10), go(20, 10.2), go(10, 10))], [4], unseen)
     expect(stops.map(({ shift }) => shift)).toEqual([0, 0, 1, 1, 2])
@@ -86,6 +102,18 @@ describe('cómo se dibuja en el suelo', () => {
     expect(beads.some(([x, z]) => x === 20 && z! > 10 && z! < 30)).toBe(true)
     expect(beads.every(([x, z]) => (z === 10 && x! > 5 && x! < 20) || (x === 20 && z! > 10 && z! < 30))).toBe(true)
     for (const [x, z] of beads) for (const [cx, cz] of [[20, 10], [20, 30]]) expect(Math.hypot(x! - cx!, z! - cz!)).toBeGreaterThan(disc)
+  })
+
+  it('el camino de quien explora sale de él y dobla cada esquina sin cortarse', () => {
+    const way = { ...NOWHERE, ways: [{ unit: 4, points: [{ x: 20, z: 10 }, { x: 20, z: 30 }] }] }
+    const drawn = paint(way)
+    const beads = drawn('bead')
+    expect(drawn('number')).toEqual([])
+    expect(beads.every(([x, z]) => (z === 10 && x! > 5 && x! <= 20) || (x === 20 && z! >= 10 && z! < 30))).toBe(true)
+    const along = beads.map(([x, z]) => x! - 5 + z! - 10)
+    const gaps = along.slice(1).map((at, k) => at - along[k]!)
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1e-6)
+    expect(along.at(-1)).toBeGreaterThan(30)
   })
 
   it('avanzan con el tiempo', () => {

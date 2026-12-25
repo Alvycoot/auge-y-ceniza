@@ -89,7 +89,7 @@ const TRIALS: Record<string, (match: Match) => Look | void> = {
     match.simulation.spawn(PLAYER, Array(10).fill('aldeano'), match.base!.x, match.base!.y + 9)
     return { dx: 0, dy: -1, distance: 50 }
   },
-  /** El explorador, algo de tropa para compararlo y, al este, tres torres rivales: las ve antes de que lo alcancen, y entre ellas cae enseguida. */
+  /** El explorador, algo de tropa para compararlo y, para ver cómo los rodea si explora solo, tres torres rivales al este y un grupo de tropas delante de la otra base. */
   explorador(match) {
     match.me.age = 1
     match.me.stock.fill(2500)
@@ -97,6 +97,8 @@ const TRIALS: Record<string, (match: Match) => Look | void> = {
     for (const dx of [-9, -5, 5]) put(match, 'casa', dx, -8)
     match.simulation.spawn(PLAYER, ['soldado', 'soldado', 'arquero', 'arquero', 'jinete', 'jinete'], x - 6, y + 8)
     for (const [dx, dy] of [[27, 1], [31, 6], [27, 11]]) match.economy.found('torre', 1, x + dx!, y + dy!)
+    const other = match.simulation.map.bases[1]!
+    match.simulation.spawn(1, ['soldado', 'soldado', 'soldado', 'soldado', 'arquero', 'arquero', 'arquero', 'jinete'], other.x - 9, other.y - 6)
     return { dx: 3, dy: 1, distance: 50 }
   },
 }

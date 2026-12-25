@@ -20,12 +20,21 @@ export interface Stop {
   readonly foe: boolean
 }
 
+interface Spot {
+  readonly x: number
+  readonly z: number
+}
+
 /** Lo que harán unas unidades con órdenes en fila. */
 export interface Route {
   /** Los grupos que están de camino, y adónde va cada uno. */
   readonly starts: readonly { readonly ids: readonly number[]; readonly to: Stop }[]
   readonly legs: readonly { readonly from: Stop; readonly to: Stop }[]
   readonly stops: readonly Stop[]
+  /** Los puntos por los que piensa pasar cada una de las que exploran por su cuenta. */
+  readonly ways: readonly { readonly unit: number; readonly points: readonly Spot[] }[]
+  /** Cuántas órdenes son, también las que no van a un sitio. */
+  readonly count: number
 }
 
 const PATH: Tone = [1, 0.86, 0.52, 0.95]
@@ -43,38 +52,48 @@ const PACE = 1.5
 /** Cuentas que se ponen como mucho. Si el camino es más largo, van más separadas. */
 const MOST = 1000
 
-/** Dibuja en el suelo el camino de unas órdenes en fila. `shown` dice dónde se ve cada unidad y `far`, lo lejos que está la cámara. */
-export function drawRoute(marks: Marks, { starts, legs, stops }: Route, shown: { x: ArrayLike<number>; z: ArrayLike<number> }, seconds: number, far: number): void {
-  if (stops.length === 0) return
+/** Dibuja en el suelo el camino de unas órdenes en fila, o de quien explora. `shown` dice dónde se ve cada unidad y `far`, lo lejos que está la cámara. */
+export function drawRoute(marks: Marks, { starts, legs, stops, ways }: Route, shown: { x: ArrayLike<number>; z: ArrayLike<number> }, seconds: number, far: number): void {
+  if (stops.length + ways.length === 0) return
   const disc = Math.max(DISC, far * GROWS)
   const bead = Math.max(BEAD, far * BEAD_GROWS)
-  const labelOf = ({ unit, x, z, front, shift }: Stop) => ({ x: (unit < 0 ? x : shown.x[unit]!) + shift * disc * 2.1, z: (unit < 0 ? z : shown.z[unit]!) + front })
-  const lines = legs.map(({ from, to }) => ({ from: labelOf(from), to: labelOf(to), foe: to.foe }))
+  const labelOf = ({ unit, x, z, front, shift }: Stop): Spot => ({ x: (unit < 0 ? x : shown.x[unit]!) + shift * disc * 2.1, z: (unit < 0 ? z : shown.z[unit]!) + front })
+  const lines = legs.map(({ from, to }) => ({ points: [labelOf(from), labelOf(to)], foe: to.foe }))
   for (const { ids, to } of starts) {
     const from = { x: 0, z: 0 }
     for (const id of ids) {
       from.x += shown.x[id]! / ids.length
       from.z += shown.z[id]! / ids.length
     }
-    lines.push({ from, to: labelOf(to), foe: to.foe })
+    lines.push({ points: [from, labelOf(to)], foe: to.foe })
   }
+  for (const { unit, points } of ways) lines.push({ points: [{ x: shown.x[unit]!, z: shown.z[unit]! }, ...points], foe: false })
 
-  let total = 0
-  for (const { from, to } of lines) total += Math.hypot(to.x - from.x, to.z - from.z)
+  const total = lines.reduce((sum, { points }) => sum + lengthOf(points), 0)
   const gap = Math.max(GAP * bead, total / MOST)
   const tone: [number, number, number, number] = [0, 0, 0, 0]
-  for (const { from, to, foe } of lines) {
-    const long = Math.hypot(to.x - from.x, to.z - from.z)
+  for (const { points, foe } of lines) {
+    const long = lengthOf(points)
     const [r, g, b, strong] = foe ? WAR : PATH
-    for (let at = (seconds * PACE) % gap; at < long; at += gap) {
-      // Aparecen y se apagan junto a los discos, sin tocarlos.
-      const shine = Math.min(1, (Math.min(at, long - at) - disc) * 1.5)
-      if (shine <= 0) continue
-      tone[0] = r
-      tone[1] = g
-      tone[2] = b
-      tone[3] = strong * shine
-      marks.bead(from.x + ((to.x - from.x) * at) / long, from.z + ((to.z - from.z) * at) / long, bead, tone)
+    let at = (seconds * PACE) % gap
+    /** Lo andado hasta el principio de cada tramo. */
+    let before = 0
+    for (const [k, to] of points.entries()) {
+      if (k === 0) continue
+      const from = points[k - 1]!
+      const length = Math.hypot(to.x - from.x, to.z - from.z)
+      for (; at < before + length; at += gap) {
+        // Aparecen y se apagan junto a los discos, sin tocarlos.
+        const shine = Math.min(1, (Math.min(at, long - at) - disc) * 1.5)
+        if (shine <= 0) continue
+        tone[0] = r
+        tone[1] = g
+        tone[2] = b
+        tone[3] = strong * shine
+        const part = (at - before) / length
+        marks.bead(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part, bead, tone)
+      }
+      before += length
     }
   }
 
@@ -89,3 +108,5 @@ export function drawRoute(marks: Marks, { starts, legs, stops }: Route, shown: {
     marks.number(label.x, label.z, disc, turn, color)
   }
 }
+
+const lengthOf = (points: readonly Spot[]): number => points.reduce((sum, { x, z }, k) => (k > 0 ? sum + Math.hypot(x - points[k - 1]!.x, z - points[k - 1]!.z) : 0), 0)

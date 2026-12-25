@@ -413,6 +413,8 @@ export class Movement {
       return
     }
 
+    // Con lo que averigua quien explora no anda nadie: de llevarlo de un punto a otro se encarga él.
+    if (answer.kind === 'survey') return
     const { corners, complete } = answer
     if (Moving.chase[id] && this.drifted(id)) return this.askPath(id, tick)
     let k = Moving.corner[id]!

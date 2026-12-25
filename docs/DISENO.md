@@ -82,6 +82,7 @@ Se empieza con un centro urbano, cinco aldeanos, un explorador y unas pocas rese
 - **Por su cuenta.** Quien está quieto ataca a los que se acercan, acude si golpean a un compañero cercano y luego vuelve a su sitio. Los aldeanos solo pelean si se lo mandan.
 - **Edificios.** Flechas y espadas les hacen poco; para derribarlos están las catapultas. Los dañados arden y los aldeanos los reparan. Las torres y el centro urbano disparan solos.
 - **Explorador.** Corre a 5 casillas por segundo, cuando el jinete, el siguiente, va a 3,9, y ve a 18, cuando los demás ven entre 7 y 10. Así descubre una torre mucho antes de que lo alcance. No lleva armas: si se le señala a un rival, va a verlo de cerca. Cada pueblo tiene el suyo, con un estandarte de los colores de su bando para reconocerlo desde lejos.
+- **Exploración automática.** El explorador puede recorrer el mapa él solo. Va a donde más terreno nuevo se vea por lo que cuesta llegar, mejor si queda cerca de casa y no le obliga a dar media vuelta. Rodea las torres, los centros urbanos y las tropas de otros en cuanto los ve; si le pegan y no se sabe quién, evita también ese sitio un rato. Cuando algo lo pone en peligro, sale por lo más corto, sin pasar por delante de quien le ataca, y sigue por otro lado. Al no quedar nada nuevo que se pueda ver sin arriesgarse, un aviso lo dice y él patrulla: va a lo que hace más que no se mira. Cuenta solo con lo que ha visto su bando, así que lo que esconde la niebla lo descubre al llegar.
 - **Niebla de guerra.** Se ve lo que ven las propias unidades y edificios. Lo ya visitado queda en penumbra, con los edificios rivales tal como se vieron la última vez. El minimapa enseña lo mismo.
 - **Final.** Quien se queda sin centros urbanos deja la partida con todo lo que tenga. Gana el último en pie.
 
@@ -89,7 +90,7 @@ Se empieza con un centro urbano, cinco aldeanos, un explorador y unas pocas rese
 
 Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta lo que recoge y manda con las mismas órdenes. Lo único que sabe de antemano es dónde empieza cada bando. Las tres dificultades cambian lo bien que juega, sin regalarle recursos; se ajustan en `src/data/dificultades.json`.
 
-Su explorador recorre primero lo que falta por ver y luego vuelve a lo que hace más que no mira, sin acercarse a las bases ni a las torres de otros. Si lo pierde, minuto y medio después entrena otro.
+Su explorador recorre el mapa con la misma exploración automática que tiene quien juega. Si lo pierde, minuto y medio después entrena otro.
 
 | Dificultad | Cómo juega |
 | --- | --- |
@@ -114,7 +115,7 @@ Su explorador recorre primero lo que falta por ver y luego vuelve a lo que hace 
 - **Diálogos.** No paran la partida: se pasan solos, con un clic o con Intro, y se puede repetir el último.
 - **Dificultad.** Las tres de siempre. Cambian cuántos enemigos vienen, lo que se tiene al empezar, los plazos y lo bien que juega la Hueste donde tiene ciudad propia.
 - **Progreso.** Cada misión se abre al ganar la anterior y las ganadas se pueden repetir. De cada una se recuerda la dificultad más alta, los secundarios y el mejor tiempo. Vive en el navegador, como las partidas, y una misión a medias se guarda igual que cualquier otra.
-- **Explorador.** Lo hay en todas menos en la tercera, que no tiene pueblo y vive de las emboscadas. En la primera, Marcia explica para qué sirve.
+- **Explorador.** Lo hay en todas menos en la tercera, que no tiene pueblo y vive de las emboscadas. En la primera, Marcia explica para qué sirve y cómo ponerlo a explorar solo.
 - **Cómo están hechas.** Cada una es un JSON de `src/data/misiones`: el mapa con su semilla, lo que hay al empezar, los objetivos, lo que va pasando y lo que dice cada cual. Qué se puede escribir en ellos está explicado en `src/sim/missions/mission.ts`.
 - **Cómo se ajustan.** `tools/try-missions.ts` las juega solas de principio a fin con tres clases de jugador: quien empieza, en fácil; quien ya conoce el juego, en normal, y quien juega bien, en difícil. La fácil y la normal se tienen que ganar casi siempre; la difícil, más de la mitad de las veces.
 
@@ -128,6 +129,7 @@ Su explorador recorre primero lo que falta por ver y luego vuelve a lo que hace 
   - Recoger no se acaba nunca, así que con otra orden detrás dura un viaje: el aldeano llena la carga, la deja y sigue con lo que toque. Si es lo último, se queda recogiendo.
   - Lo que ya no se puede cumplir se salta: un rival que ha caído, una obra que ha acabado otro.
   - Firefox abre siempre su propio menú con mayúsculas y clic derecho, y una página no lo puede evitar. En Chrome y Edge no pasa.
+- Con el explorador elegido, un botón, o V, pone y quita la exploración automática. Por dónde piensa ir se ve en el suelo y en el minimapa, y la ficha dice qué hace: recorre el mapa, se aleja de un peligro, patrulla o espera. Cualquier otra orden la interrumpe. Con mayúsculas se suma a la lista; si detrás hay algo más, dura hasta que lo ha visto todo.
 - Con varios edificios iguales elegidos, lo que se pide se reparte: cada encargo va al que antes acabaría lo que tiene en marcha. Cinco soldados en cinco cuarteles salen a la vez, uno de cada uno. Solo se eligen juntos edificios iguales y terminados, y derribar es siempre de uno en uno.
 - Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos. Lo que se coloca y el camino de las órdenes se adivinan a través de lo que los tape, como un templo. En una ventana estrecha, la lista de edificios se recoge mientras se busca dónde poner uno.
 - En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la segunda: la propia de la civilización o, en el centro urbano, el explorador.
