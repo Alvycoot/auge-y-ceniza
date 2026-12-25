@@ -34,8 +34,6 @@ export interface Building {
   rest: number
   /** Último paso en que alguien trabajó en él. */
   tended: number
-  /** Aldeanos que tienen encargada la obra para cuando acaben la que llevan entre manos. */
-  crew: readonly number[]
   done: boolean
   /** La obra ha empezado: ya no se puede pasar por encima. */
   solid: boolean
@@ -68,7 +66,7 @@ export class Buildings {
   add(type: BuildingType, player: number, x: number, y: number, pockets: readonly number[] = []): Building {
     const side = BUILDINGS[type].lado
     const id = ++this.last
-    const building: Building = { id, type, player, x, y, side, pockets, work: 0, effort: effortOf(type), health: healthAt(type, 0), strength: BUILDINGS[type].vida, patch: 0, rest: 0, tended: 0, crew: [], done: false, solid: false, queue: [], spent: 0, started: false, rally: null, farmer: -1 }
+    const building: Building = { id, type, player, x, y, side, pockets, work: 0, effort: effortOf(type), health: healthAt(type, 0), strength: BUILDINGS[type].vida, patch: 0, rest: 0, tended: 0, done: false, solid: false, queue: [], spent: 0, started: false, rally: null, farmer: -1 }
     this.list.set(id, building)
     for (const cell of this.cells(building)) this.owner[cell] = id
     this.version++

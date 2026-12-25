@@ -40,6 +40,7 @@ import { createProps, type Props } from './props.ts'
 import { ShotView } from './shots.ts'
 import { createTerrain, type Ambience } from './terrain.ts'
 import { Marks, type Tone } from './units/marks.ts'
+import { drawRoute, type Route } from './units/route.ts'
 import { UnitView, type Trade } from './units/unit-view.ts'
 import { WarFog, type Veil } from './war-fog.ts'
 import { createWater, type Water } from './water.ts'
@@ -77,6 +78,8 @@ export interface Stage {
   watching: boolean
   /** Destinos de la última orden; `age` va de 0 a 1. Los pequeños son el sitio de cada unidad, y con `foe` se va a atacar. */
   goals: readonly { x: number; z: number; radius: number; age: number; small?: boolean; foe?: boolean }[]
+  /** El camino de las elegidas que tienen órdenes en fila. */
+  route: Route
   /** Los sitios de los objetivos de una misión: los que hacen falta para ganar y los que no. */
   beacons: readonly { x: number; z: number; radius: number; main: boolean }[]
   /** `version` cambia cuando aparece, desaparece o se termina algún edificio. */
@@ -467,6 +470,7 @@ export class View {
     if (stage) {
       const { shows, between, stepsPerSecond } = stage
       units.update({ units: stage.units, shows, sources: stage.nodes.kind, between, stepsPerSecond, camera: this.camera, pixels: this.renderer.domElement.height, heightAt: land.heightAt, onHit: this.showHit, onWork: (trade, x, z) => this.listener?.work(trade, x, z) }, dt)
+      drawRoute(marks, stage.route, units.shown, this.seconds, this.focus?.distance ?? 0)
       const { radius } = stage.units.data.Unit
       const tone = stage.watching ? WATCHED : SELECTED
       for (const id of stage.selected) marks.ring(units.shown.x[id]!, units.shown.z[id]!, radius[id]! * 1.22, tone)

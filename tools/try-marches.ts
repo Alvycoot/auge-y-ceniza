@@ -2,9 +2,10 @@
  * Prueba de resistencia del movimiento: juega muchas partidas con 500 unidades y cuenta
  * las que no llegan, se pisan, no paran quietas o acaban donde no deben.
  *
- * Uso: node tools/try-marches.ts <marcha|revuelo> [mapas por terreno] [prefijo de las semillas]
+ * Uso: node tools/try-marches.ts <marcha|revuelo|fila> [mapas por terreno] [prefijo de las semillas]
  *   marcha   todo el ejército cruza el mapa tres veces
  *   revuelo  cinco grupos reciben órdenes al azar durante dos minutos y se cruzan entre sí
+ *   fila     cinco grupos reciben de una vez cuatro puntos al azar, y todas tienen que pasar por los cuatro
  *
  * No hay rivales: uno plantado en un hueco de una casilla cierra el paso, y no sería un fallo.
  */
@@ -31,13 +32,15 @@ interface Result {
   /** Segundos hasta que se paran todas, en el peor caso. */
   slowest: number
   /** Lo que no debería pasar, contado por unidades. */
-  faults: Record<'andan' | 'lejos' | 'se pisan' | 'inquietas' | 'atrapadas' | 'en un muro', number>
+  faults: Record<'andan' | 'lejos' | 'se pisan' | 'inquietas' | 'atrapadas' | 'en un muro' | 'sin pasar', number>
   /** Milisegundos por paso. */
   cost: number
 }
 
 const ARMY: Partial<Record<UnitType, number>> = { soldado: 250, arquero: 125, jinete: 75, aldeano: 50 }
 const GROUPS = [200, 120, 80, 60, 40]
+/** Puntos que recibe cada grupo en `fila`. */
+const STOPS = 4
 /** Segundos que se espera, como mucho, a que se paren todas. */
 const LIMIT = 400
 /** Segundos después de llegar en los que ya no debería moverse nadie. */
@@ -64,7 +67,7 @@ function play(job: Job): Result {
     simulation.order({ kind: 'move', player: 0, units: groups[group]!, x, y })
   }
 
-  const faults: Result['faults'] = { andan: 0, lejos: 0, 'se pisan': 0, inquietas: 0, atrapadas: 0, 'en un muro': 0 }
+  const faults: Result['faults'] = { andan: 0, lejos: 0, 'se pisan': 0, inquietas: 0, atrapadas: 0, 'en un muro': 0, 'sin pasar': 0 }
   let slowest = 0
   let spent = 0
   let steps = 0
@@ -75,10 +78,12 @@ function play(job: Job): Result {
     if (++steps % 10 === 0) for (const id of army) faults['en un muro'] += simulation.grid.blocked[cellOf(id)]!
   }
 
-  const settle = () => {
+  const settle = (each = () => {}, legs = 1) => {
     let t = 0
-    do step()
-    while (++t < LIMIT * TICKS && (t < 10 || army.some((id) => simulation.units.isMoving(id))))
+    do {
+      step()
+      each()
+    } while (++t < LIMIT * legs * TICKS && (t < 10 || army.some((id) => simulation.units.isMoving(id))))
     slowest = Math.max(slowest, t / TICKS)
     faults.andan += army.filter((id) => simulation.units.isMoving(id)).length
     for (let k = 0; k < REST * TICKS; k++) step()
@@ -102,6 +107,19 @@ function play(job: Job): Result {
       send(0, x + 0.5, y + 6.5)
       settle()
     }
+  } else if (mode === 'fila') {
+    // Lo que ocupa cada grupo al formar en cada punto, y lo más cerca que ha pasado cada unidad.
+    const stops = groups.map(() => Array.from({ length: STOPS }, () => free[rng.int(0, free.length - 1)]!).map((cell) => ({ x: (cell % map.size) + 0.5, y: Math.floor(cell / map.size) + 0.5, radius: 0 })))
+    const nearest = new Map(army.map((id) => [id, Array.from({ length: STOPS }, () => Infinity)]))
+    for (const [g, units] of groups.entries()) for (const [k, { x, y }] of stops[g]!.entries()) simulation.order({ kind: 'move', player: 0, units, x, y, later: k > 0 })
+    stops.forEach((places, g) => (goals[g] = places.at(-1)!))
+    settle(() => {
+      for (const [g, units] of groups.entries()) {
+        for (const { doing, radius } of simulation.squadsOf(units)) for (const stop of stops[g]!) if (doing.x === stop.x && doing.y === stop.y) stop.radius = Math.max(stop.radius, radius)
+        for (const id of units) for (const [k, { x, y }] of stops[g]!.entries()) nearest.get(id)![k] = Math.min(nearest.get(id)![k]!, Math.hypot(Position.x[id]! - x, Position.y[id]! - y))
+      }
+    }, STOPS)
+    for (const [g, units] of groups.entries()) faults['sin pasar'] += units.filter((id) => stops[g]!.some(({ radius }, k) => nearest.get(id)![k]! > radius * 1.2 + 2)).length
   } else {
     const next = groups.map(() => 0)
     for (let t = 0; t < 120 * TICKS; t++) {

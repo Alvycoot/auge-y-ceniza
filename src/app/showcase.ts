@@ -51,6 +51,7 @@ export class Showcase implements Stage {
   readonly selected: readonly number[] = []
   readonly watching = false
   readonly goals: Stage['goals'] = []
+  readonly route: Stage['route'] = { starts: [], legs: [], stops: [] }
   readonly beacons: Stage['beacons'] = []
   readonly pace = 1
   readonly hover = null

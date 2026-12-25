@@ -37,8 +37,9 @@ interface Place {
  * de un muro se cambian por casillas libres cercanas. Un grupo grande tampoco se planta
  * en los pasos estrechos, porque los taponaría, salvo que lo manden justo a uno.
  *
- * `goal` es la casilla del punto y tiene que estar libre. `taken` dice qué sitios
- * ocupa ya alguien que no es del grupo.
+ * `goal` es la casilla del punto y tiene que estar libre. `taken` dice qué sitios ocupa
+ * ya alguien que no está entre ellos, y `crowd`, cuántas van allí contando a las del grupo
+ * que han salido antes.
  */
 export function arrange(
   grid: WalkGrid,
@@ -47,6 +48,7 @@ export function arrange(
   face: { x: number; y: number },
   members: readonly Member[],
   taken: (x: number, y: number, radius: number) => boolean = () => false,
+  crowd = members.length,
 ): Spot[] {
   const { size } = grid
   const lines = splitByRank(members)
@@ -57,9 +59,9 @@ export function arrange(
   for (const line of lines) depth += Math.ceil(line.length / columns(line, width)) * spacing(line[0]!.type)
 
   const reach = Math.sqrt(width * width + depth * depth) / 2
-  const near = explore(grid, goal, reach * 1.5 + 4, members.length * 3 + 16)
+  const near = explore(grid, goal, reach * 1.5 + 4, crowd * 3 + 16)
   const used = new Crowd(target, reach + 12)
-  const keepClear = members.length > CROWD && grid.width[goal]! >= NARROW
+  const keepClear = crowd > CROWD && grid.width[goal]! >= NARROW
   const clear = (x: number, y: number) => !keepClear || grid.width[Math.floor(y) * size + Math.floor(x)]! >= NARROW
   const spots: Spot[] = []
   let front = depth / 2

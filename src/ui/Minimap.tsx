@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent } from 'react'
 import type { Engine } from '../app/engine.ts'
 import type { Match } from '../app/match.ts'
+import type { Stop } from '../render/units/route.ts'
 import { isWalkable } from '../sim/economy/rules.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import { paintMap } from './map-image.ts'
@@ -43,7 +44,7 @@ class VeilImage {
 /** Segundos que se señala un ataque en el minimapa. */
 const ALARM_TIME = 4
 
-/** Mapa pequeño con las tropas, los edificios y el trozo que se ve. Clic izquierdo: ir allí. Clic derecho: mandar allí. */
+/** Mapa pequeño con las tropas, los edificios y el trozo que se ve. Clic izquierdo: ir allí. Clic derecho: mandar allí; con mayúsculas, después de lo que ya tengan mandado. */
 export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const { map } = match.simulation
@@ -78,6 +79,7 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
       pen.drawImage(ground, 0, 0, side, side)
       veil.draw(pen, match.veil, side)
       drawBuildings(pen, match, tile)
+      drawRoute(pen, match, tile)
       drawUnits(pen, match, tile)
       drawBeacons(pen, match, tile, now / 1000)
       drawView(pen, engine.outline, tile)
@@ -101,7 +103,7 @@ export function Minimap({ engine, match }: { engine: Engine; match: Match }) {
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         const { x, y } = spotOf(e)
-        if (e.button === 2) return match.command(null, x, y)
+        if (e.button === 2) return match.command(null, x, y, e.shiftKey)
         if (e.button !== 0) return
         if (engine.commander.aiming) return engine.commander.strikeAt(null, x, y, e.shiftKey)
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -148,6 +150,40 @@ function drawUnits(pen: CanvasRenderingContext2D, match: Match, tile: number): v
   dots(all, 'rgb(20 16 12 / 0.75)', size + 1.5 * devicePixelRatio)
   match.sides.forEach(({ primary }, player) => dots(all.filter((id) => Unit.player[id] === player), primary, size))
   dots(match.selected, '#fff3d6', size)
+}
+
+/** El camino de las elegidas que tienen órdenes en fila: una raya fina, roja donde se va a pelear, y un punto en cada parada. */
+function drawRoute(pen: CanvasRenderingContext2D, match: Match, tile: number): void {
+  const { starts, legs, stops } = match.route
+  if (stops.length === 0) return
+  const { Position } = match.units.data
+  // Una señal sobre un rival va con él.
+  const placeOf = ({ unit, x, z }: Stop) => (unit < 0 ? { x, y: z } : { x: Position.x[unit]!, y: Position.y[unit]! })
+  const lines = legs.map(({ from, to }) => ({ from: placeOf(from), to }))
+  for (const { ids, to } of starts) {
+    const from = match.centerOf(ids)
+    if (from) lines.push({ from, to })
+  }
+  const colorOf = ({ foe }: Stop) => (foe ? '#ff6a4a' : '#fff3d6')
+  // Primero el borde oscuro de todo y luego el color, como en las tropas.
+  for (const edge of [true, false]) {
+    pen.lineWidth = (edge ? 3 : 1.25) * devicePixelRatio
+    for (const { from, to } of lines) {
+      const end = placeOf(to)
+      pen.beginPath()
+      pen.moveTo(from.x * tile, from.y * tile)
+      pen.lineTo(end.x * tile, end.y * tile)
+      pen.strokeStyle = edge ? 'rgb(20 16 12 / 0.5)' : colorOf(to)
+      pen.stroke()
+    }
+    for (const stop of stops) {
+      const { x, y } = placeOf(stop)
+      pen.beginPath()
+      pen.arc(x * tile, y * tile, (edge ? 3.2 : 2.2) * devicePixelRatio, 0, Math.PI * 2)
+      pen.fillStyle = edge ? 'rgb(20 16 12 / 0.85)' : colorOf(stop)
+      pen.fill()
+    }
+  }
 }
 
 /** Un rombo en cada objetivo de la misión, con un aro que se abre para que se encuentre de un vistazo. */

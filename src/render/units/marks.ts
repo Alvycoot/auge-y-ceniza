@@ -1,6 +1,7 @@
 import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshBasicNodeMaterial, PlaneGeometry, type DataTexture, type Node } from 'three/webgpu'
-import { atan, attribute, cameraPosition, float, Fn, fract, fwidth, length, max, mix, positionGeometry, select, smoothstep, step, texture, vec3, vec4 } from 'three/tsl'
+import { atan, attribute, cameraPosition, clamp, float, floor, Fn, fract, fwidth, length, max, mix, positionGeometry, select, smoothstep, step, texture, vec2, vec3, vec4 } from 'three/tsl'
 import { BORDER, SUBDIV } from '../landscape.ts'
+import { DIGIT, digitsTexture } from './digits.ts'
 
 const MOST = 5000
 /** El dibujo se sale un poco del radio, para que quepa el borde. */
@@ -21,8 +22,25 @@ const DOT = 2
 const ACROSS = 3
 const DOWN = 4
 const TILE = 5
+const NUMBER = 6
+const BEAD = 7
+/** Los números van en los decimales, en centésimas. No caben más cifras que dos: del 100 en adelante se ven las últimas. */
+const HUNDRED = 100
 
-/** Señales pintadas en el suelo: aros de selección, marcos de edificios y destinos de las órdenes. */
+/** Cuánto hay de cifra en un punto del disco, que tiene radio 1: una en medio o, desde el 10, dos juntas. */
+const digits = Fn(([p, value]: [Node<'vec2'>, Node<'float'>]) => {
+  const two = step(9.5, value).toVar()
+  const tall = mix(float(1.5), float(1.24), two).toVar()
+  const along = p.x.div(tall.mul(DIGIT.ratio)).add(mix(float(0.5), float(1), two)).toVar()
+  const second = step(1, along).mul(two).toVar()
+  const tens = floor(value.mul(0.1).add(0.001)).toVar()
+  const digit = mix(value.sub(tens.mul(10)), tens, two.mul(second.oneMinus()))
+  const uv = vec2(digit.add(clamp(along.sub(second), 0, 1)).mul(0.1), clamp(p.y.div(tall).add(0.5), 0, 1))
+  const soft = fwidth(p.y).div(tall).mul(DIGIT.slope * 0.7)
+  return smoothstep(float(0.5).sub(soft), float(0.5).add(soft), texture(digitsTexture(), uv, 0).x)
+})
+
+/** Señales pintadas en el suelo: aros de selección, marcos de edificios, destinos de las órdenes y paradas de una ruta. */
 export class Marks {
   readonly mesh: Mesh<InstancedBufferGeometry>
   /** Ocho números por señal: sitio, radio y clase, y después el color. */
@@ -50,8 +68,8 @@ export class Marks {
       const at = spot.xy.add(positionGeometry.xz.mul(spot.z.mul(MARGIN))).toVar()
       const uv = at.add(BORDER).mul(SUBDIV).add(0.5).mul(1 / side)
       const ground = vec3(at.x, max(texture(heights, uv, 0).x, 0).add(LIFT), at.y).toVar()
-      // Los destinos y los aros con edad: del 0,25 al 2.
-      const ahead = step(0.25, spot.w).mul(step(spot.w, 2))
+      // Los destinos y los aros con edad, que van del 0,25 al 2, y los números.
+      const ahead = max(step(0.25, spot.w).mul(step(spot.w, 2)), step(NUMBER, spot.w).mul(step(spot.w, BEAD)))
       return ground.add(cameraPosition.sub(ground).normalize().mul(ahead.mul(AHEAD)))
     })()
     const p = positionGeometry.xz.mul(MARGIN)
@@ -88,13 +106,23 @@ export class Marks {
       const reach2 = max(p.x.abs(), p.y.abs())
       const tile = smoothstep(0.96, 0.92, reach2).mul(mix(float(0.55), float(1), smoothstep(0.8, 0.9, reach2)))
 
+      // Parada de una ruta: un disco oscuro con su borde y su número.
+      const figure = digits(p, floor(age.mul(HUNDRED).add(0.5))).mul(smoothstep(1, 0.92, d)).toVar()
+      const hoop = line(d, float(0.92), 0.05, 1.8).toVar()
+      const badge = max(smoothstep(1, 0.9, d).mul(0.78), hoop)
+      // Y las cuentas que llevan de una a otra, también con reborde.
+      const bead = smoothstep(0.72, 0.55, d).toVar()
+      const beaded = max(bead, smoothstep(1.2, 0.7, d).mul(0.45))
+
       const framed = kind.greaterThan(2.5).and(kind.lessThan(4.5))
       const chosen = kind.lessThan(0.5)
-      const shape = select(chosen, max(ring, edge.mul(0.5)), select(framed, max(bar, rim.mul(0.5)), tile))
+      const numbered = kind.greaterThan(5.5).and(kind.lessThan(6.5))
+      const strung = kind.greaterThan(6.5)
+      const shape = select(chosen, max(ring, edge.mul(0.5)), select(framed, max(bar, rim.mul(0.5)), select(numbered, badge, select(strung, beaded, tile))))
       const alpha = select(kind.greaterThan(0.5).and(kind.lessThan(2.5)), select(kind.lessThan(1.5), max(dash, dot), post).mul(fade), shape)
-      const lit = select(chosen, ring, select(framed, bar, float(1)))
-      const color = mix(vec3(0.03, 0.02, 0.015), tone.xyz, select(chosen.or(framed), lit, float(1)))
-      return vec4(color, alpha.mul(tone.w))
+      const lit = select(chosen, ring, select(framed, bar, select(numbered, hoop, select(strung, bead, float(1)))))
+      const color = mix(vec3(0.03, 0.02, 0.015), tone.xyz, lit)
+      return vec4(mix(color, vec3(1, 0.97, 0.9), select(numbered, figure, float(0))), alpha.mul(tone.w))
     })()
     this.mesh = new Mesh(geometry, material)
     this.mesh.name = 'Señales'
@@ -118,6 +146,16 @@ export class Marks {
   /** Sitio que le toca a una unidad. */
   dot(x: number, z: number, radius: number, age: number, tone: Tone): void {
     this.add(x, z, radius, DOT, age, tone)
+  }
+
+  /** Un número dentro de un disco. Se ve por delante de lo que haya encima. */
+  number(x: number, z: number, radius: number, value: number, tone: Tone): void {
+    this.add(x, z, radius, NUMBER, (value % HUNDRED) / HUNDRED, tone)
+  }
+
+  /** Cuenta de un camino. */
+  bead(x: number, z: number, radius: number, tone: Tone): void {
+    this.add(x, z, radius, BEAD, 0, tone)
   }
 
   /** Marco alrededor de un edificio cuadrado con la esquina noroeste en ese punto. */

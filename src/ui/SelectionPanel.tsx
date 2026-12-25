@@ -145,16 +145,39 @@ function Orders({ engine, match, keys }: Props) {
 
 /** Cómo mandar a la tropa elegida, o que por ahora no se puede. */
 function March({ engine, match }: Omit<Props, 'keys'>) {
-  usePulse(engine, () => String(match.isStuck))
+  usePulse(engine, () => `${match.isStuck} ${match.route.stops.length}`)
   if (match.isStuck) return <>Por ahora no se {match.selected.length === 1 ? 'puede' : 'pueden'} mover de aquí.</>
-  return <>Clic derecho para {isArmed(match) ? 'ir o atacar' : 'ir a un sitio'}.</>
+  if (match.route.stops.length > 1) return <Ahead count={match.route.stops.length} />
+  return (
+    <>
+      Clic derecho para {isArmed(match) ? 'ir o atacar' : 'ir a un sitio'}. <Later count={match.selected.length} />
+    </>
+  )
+}
+
+/** Que con mayúsculas una orden no borra las de antes. */
+function Later({ count }: { count: number }) {
+  return (
+    <>
+      Con <kbd>Mayús</kbd> se suma a lo que ya {count === 1 ? 'tenga' : 'tengan'} mandado.
+    </>
+  )
+}
+
+/** Las órdenes en fila que les quedan, y cómo cambiar de idea. */
+function Ahead({ count }: { count: number }) {
+  return (
+    <>
+      Quedan {count} órdenes en fila. Una sin <kbd>Mayús</kbd> las borra.
+    </>
+  )
 }
 
 /** Avanzar peleando con lo que salga al paso. Después hay que decir hacia dónde. */
 function Assault({ engine, code }: { engine: Engine; code: string | undefined }) {
   const aiming = useClickMode(engine) === 'atacar'
   return (
-    <button type="button" aria-pressed={aiming} title="Avanzan hacia donde digas y atacan todo lo que encuentren" onClick={() => engine.commander.aim(!aiming)}>
+    <button type="button" aria-pressed={aiming} title="Avanzan hacia donde digas y atacan todo lo que encuentren. Con Mayús puedes señalar varios sitios" onClick={() => engine.commander.aim(!aiming)}>
       {aiming ? 'Pulsa en el mapa' : 'Avanzar atacando'} <Key code={code} />
     </button>
   )
@@ -163,12 +186,21 @@ function Assault({ engine, code }: { engine: Engine; code: string | undefined })
 /** Qué hacen los aldeanos elegidos, si son varios; y si alguno no hace nada, cómo ponerlo a trabajar. */
 function Work({ engine, match, ids }: { engine: Engine; match: Match; ids: readonly number[] }) {
   const idle = () => ids.some((id) => match.idle.includes(id))
-  usePulse(engine, () => `${describeWork(match, ids)} ${idle()}`)
-  if (ids.length === 1 && !idle()) return null
+  usePulse(engine, () => `${describeWork(match, ids)} ${idle()} ${match.route.stops.length}`)
+  const { length: ahead } = match.route.stops
+  if (ids.length === 1 && !idle() && ahead < 2) return null
   return (
     <p className="nota">
       {ids.length > 1 && <strong>{describeWork(match, ids)}. </strong>}
-      {idle() && 'Clic derecho en un recurso o en una obra.'}
+      {ahead > 1 ? (
+        <Ahead count={ahead} />
+      ) : (
+        idle() && (
+          <>
+            Clic derecho en un recurso o en una obra. <Later count={ids.length} />
+          </>
+        )
+      )}
     </p>
   )
 }

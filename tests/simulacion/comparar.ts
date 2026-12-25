@@ -5,7 +5,7 @@ import { MAX_UNITS } from '../../src/sim/units.ts'
 /** Se calcula en cada paso, o es de otra pieza que ya se compara aparte. */
 const WORKING = new Set(
   [
-    'nextX nextY moving steer pushed walled cramped cellStart cellOf sorted pairs pairCount',
+    'nextX nextY moving steer pushed walled cramped beside cellStart cellOf sorted pairs pairCount',
     'count first next besieger crowd hurt hurtBy hurtFrom wounded shaken to from',
     'camp purse sources busy started version events',
     // Las rutas ya contestadas esperan en otro sitio, y las zonas pueden llevar otros números.

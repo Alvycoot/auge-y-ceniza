@@ -143,6 +143,8 @@ const createComponents = () => ({
     tries: new Uint8Array(MAX_UNITS),
     /** Lo que hará al acabar la obra: el recurso más uno, el cultivo en negativo, o 0. */
     after: new Int32Array(MAX_UNITS),
+    /** 1 si ya se ha puesto a lo último que se le mandó: al dejar la carga habrá cumplido. */
+    worked: new Uint8Array(MAX_UNITS),
   },
   /** Vida que le queda. */
   Health: { now: new Uint16Array(MAX_UNITS) },

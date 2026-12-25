@@ -115,6 +115,12 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 
 - Selección con clic y recuadro; doble clic, o Ctrl y clic, elige todas las unidades o todos los edificios de ese tipo que se vean, y mayúsculas añade o quita. Órdenes con clic derecho, también en el minimapa.
 - El clic derecho hace lo que toque según lo que haya debajo: recoger, seguir una obra, cultivar, dejar la carga o andar. Con edificios elegidos, marca el punto de reunión de todos.
+- Con mayúsculas, el clic derecho suma esa orden a las que ya tuvieran, y las cumplen una detrás de otra: ir a tres sitios, ir a dos y ponerse a recoger, derribar un edificio y luego otro. Vale para cualquier unidad, en el minimapa, con «Avanzar atacando», con las obras y en pausa. Una orden sin mayúsculas, o parar, borra la lista.
+  - El camino de las elegidas se ve en el suelo y en el minimapa: un número en cada parada y unas cuentas que van de una a otra, en rojo donde se va a pelear. Cada parada conserva su número aunque se cumplan las de antes.
+  - Un grupo va junto. En cada punto, el que llega espera unos segundos a los que vienen cerca; quien está lejos sigue la misma lista a su paso. Si no hay que esperar a nadie, doblan la esquina sin pararse.
+  - Recoger no se acaba nunca, así que con otra orden detrás dura un viaje: el aldeano llena la carga, la deja y sigue con lo que toque. Si es lo último, se queda recogiendo.
+  - Lo que ya no se puede cumplir se salta: un rival que ha caído, una obra que ha acabado otro.
+  - Firefox abre siempre su propio menú con mayúsculas y clic derecho, y una página no lo puede evitar. En Chrome y Edge no pasa.
 - Con varios edificios iguales elegidos, lo que se pide se reparte: cada encargo va al que antes acabaría lo que tiene en marcha. Cinco soldados en cinco cuarteles salen a la vez, uno de cada uno. Solo se eligen juntos edificios iguales y terminados, y derribar es siempre de uno en uno.
 - Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos.
 - En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la propia de la civilización.

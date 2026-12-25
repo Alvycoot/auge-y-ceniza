@@ -16,6 +16,7 @@ import { CIVIL, Task, UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units
 import { crowdOf } from './crowd.ts'
 import { Lookout } from './lookout.ts'
 import { ALARM_TEXT, eventText, goalText, refusalText, SITE_TEXT, type Message } from './messages.ts'
+import { routeOf } from './route.ts'
 import { Selection } from './selection.ts'
 import { PLAYER, sideName, type Side } from './sides.ts'
 import type { SoundName } from './sounds.ts'
@@ -150,6 +151,8 @@ export class Match implements Stage {
   onCue: (sound: SoundName) => void = () => {}
   /** Se ha acabado: `outcome` dice cómo. */
   onFinish: () => void = () => {}
+  /** El último camino que se ha preparado, y para qué. */
+  private traced: { tick: number; queued: number; selected: readonly number[]; route: Stage['route'] } = { tick: -1, queued: 0, selected: [], route: { starts: [], legs: [], stops: [] } }
   /** Pasos pendientes de dar. */
   private debt = 0
   /** A quiénes se acaba de mandar: en cuanto tengan sitio asignado, se enseña. */
@@ -474,6 +477,16 @@ export class Match implements Stage {
     return places.filter(({ x, z }, k) => places.findIndex((other) => other.x === x && other.z === z) === k)
   }
 
+  /** El camino de las elegidas que tienen órdenes en fila. Se rehace cuando cambian ellas, las órdenes o el paso. */
+  get route(): Stage['route'] {
+    const { tick, queued, selected, traced } = this
+    if (tick !== traced.tick || queued !== traced.queued || selected !== traced.selected) {
+      const { radius } = this.units.data.Unit
+      this.traced = { tick, queued, selected, route: routeOf(this.commands ? this.simulation.squadsOf(selected) : [], selected, (id) => (this.shows(id) ? radius[id]! * 1.35 : null)) }
+    }
+    return this.traced.route
+  }
+
   /** El siguiente aldeano parado, o -1. Cada vez que se pide pasa a otro. */
   nextIdle(): number {
     const { idle } = this
@@ -508,60 +521,61 @@ export class Match implements Stage {
     return this.selected.some((id) => this.script?.holdsBack(id))
   }
 
-  /** Clic derecho: lo que haga falta según lo que haya en ese punto. */
-  command(target: Target | null, x: number, y: number): void {
+  /** Clic derecho: lo que haga falta según lo que haya en ese punto. Con `later`, cuando acaben lo que ya tengan mandado. */
+  command(target: Target | null, x: number, y: number, later = false): void {
     const { nodes, ready } = this
     // El suelo que se ve detrás de un árbol no es donde está el árbol.
     const node = target?.kind === 'node' ? { x: nodes.x[target.id]! + 0.5, y: nodes.y[target.id]! + 0.5 } : null
     if (ready.length > 0) return this.setRally(ready, node?.x ?? x, node?.y ?? y)
     if (!this.commands) return
-    if (target && this.isFoe(target)) return this.attack(target)
+    if (target && this.isFoe(target)) return this.attack(target, later)
     const units = [...this.selected]
     const villagers = this.builders.length > 0
     if (node && villagers) {
-      this.simulation.order({ kind: 'gather', player: PLAYER, units, node: target!.id })
-      return this.point(units, node.x, node.y, 0.8)
+      this.simulation.order({ kind: 'gather', player: PLAYER, units, node: target!.id, later })
+      return this.point(later ? [] : units, node.x, node.y, 0.8)
     }
     const building = target?.kind === 'building' ? this.economy.buildings.get(target.id) : undefined
     if (building?.player === PLAYER && villagers) {
-      this.simulation.order({ kind: 'work', player: PLAYER, units, building: building.id })
+      this.simulation.order({ kind: 'work', player: PLAYER, units, building: building.id, later })
       const center = centerOf(building)
-      return this.point(units, center.x, center.y, building.side * 0.62)
+      return this.point(later ? [] : units, center.x, center.y, building.side * 0.62)
     }
-    this.move(x, y)
+    this.move(x, y, later)
   }
 
-  move(x: number, y: number): void {
-    this.march('move', x, y)
+  move(x: number, y: number, later = false): void {
+    this.march('move', x, y, later)
   }
 
   /** Ir a un sitio peleando con lo que se encuentre por el camino. */
-  assault(x: number, y: number): void {
-    this.march('assault', x, y)
+  assault(x: number, y: number, later = false): void {
+    this.march('assault', x, y, later)
   }
 
-  private march(kind: 'move' | 'assault', x: number, y: number): void {
+  private march(kind: 'move' | 'assault', x: number, y: number, later: boolean): void {
     if (!this.commands) return
     const units = [...this.selected]
-    this.simulation.order({ kind, player: PLAYER, units, x, y })
-    this.point(units, x, y, 0.6, kind === 'assault')
+    this.simulation.order({ kind, player: PLAYER, units, x, y, later })
+    // Las que acaban antes otra cosa aún no tienen sitio que enseñar.
+    this.point(later ? [] : units, x, y, 0.6, kind === 'assault')
   }
 
   /** A por alguien de otro bando, o a por un edificio suyo. */
-  attack({ kind, id }: Target): void {
+  attack({ kind, id }: Target, later = false): void {
     if (!this.commands) return
     const units = [...this.selected]
     if (kind === 'unit') {
       const { Position, Unit } = this.units.data
-      this.simulation.order({ kind: 'attack', player: PLAYER, units, foe: id })
+      this.simulation.order({ kind: 'attack', player: PLAYER, units, foe: id, later })
       return this.point([], Position.x[id]!, Position.y[id]!, Unit.radius[id]! * 1.6, true)
     }
     const building = this.lookout.building(id)
     if (!building) return
     const { x, y } = centerOf(building)
     // Si es un recuerdo de algo que ya no está, van hasta allí y lo descubren.
-    if (this.economy.buildings.get(id)) this.simulation.order({ kind: 'attack', player: PLAYER, units, foe: -id })
-    else this.simulation.order({ kind: 'assault', player: PLAYER, units, x, y })
+    if (this.economy.buildings.get(id)) this.simulation.order({ kind: 'attack', player: PLAYER, units, foe: -id, later })
+    else this.simulation.order({ kind: 'assault', player: PLAYER, units, x, y, later })
     this.point([], x, y, building.side * 0.62, true)
   }
 

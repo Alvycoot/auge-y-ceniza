@@ -286,9 +286,13 @@ describe('obras y reparaciones', () => {
     sim.order({ kind: 'build', player: 0, units, type: 'casa', x: 36, y: 36, later: true })
     run(sim, 0.2)
     const site = [...sim.economy.buildings.all].at(-1)!
-    expect(site.crew).toEqual(units)
+    const ordered = () => sim.squadsOf(sim.units.all).filter(({ pending }) => pending.some((step) => step.kind === 'work' && step.building === site.id)).flatMap(({ ids }) => ids)
+    expect(ordered()).toEqual(units)
     sim.remove(units[0]!)
-    expect(site.crew).toEqual([units[1]])
+    expect(ordered()).toEqual([units[1]])
+    // El número libre se lo queda la siguiente, y con él ningún encargo.
+    expect(sim.spawn(0, ['aldeano'], 20, 40)).toEqual([units[0]])
+    expect(ordered()).toEqual([units[1]])
   })
 })
 

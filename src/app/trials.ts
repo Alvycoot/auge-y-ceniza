@@ -8,11 +8,18 @@ import { Match } from './match.ts'
 import { cardOf, type Saves } from './saves.ts'
 import { PLAYER, resolveSides } from './sides.ts'
 
+/** Hacia dónde mira la cámara, en casillas desde el centro de la base, y desde qué distancia. */
+interface Look {
+  dx: number
+  dy: number
+  distance: number
+}
+
 /**
  * Partidas preparadas para probar un cambio sin tener que jugar hasta llegar a él. Solo las hay
  * en desarrollo: al abrir el juego con `?prueba=cuarteles` queda una guardada, lista en «Continuar».
  */
-const TRIALS: Record<string, (match: Match) => void> = {
+const TRIALS: Record<string, (match: Match) => Look | void> = {
   /** Cinco cuarteles juntos y otro que queda fuera de la imagen, dos galerías, casas y recursos de sobra. */
   cuarteles(match) {
     match.me.age = 1
@@ -48,6 +55,20 @@ const TRIALS: Record<string, (match: Match) => void> = {
     match.selection.set([])
     for (let k = 0; k < 22 * TICKS; k++) match.advance(1 / TICKS)
     match.simulation.spawn(1, ['berserker', 'berserker', 'arquero', 'arquero'], x - 11, y + 13)
+  },
+  /** Aldeanos parados, un ejército y, al este, tres casas rivales: para dar unas órdenes detrás de otras. */
+  cadena(match) {
+    match.me.age = 1
+    match.me.stock.fill(2500)
+    const { x, y } = match.base!
+    for (const dx of [-9, -5, 5]) put(match, 'casa', dx, -8)
+    put(match, 'cuartel', -9, 5)
+    // Desde la torre se ven las casas, pero no llegan sus flechas.
+    put(match, 'torre', 17, 6)
+    match.simulation.spawn(PLAYER, Array(3).fill('aldeano'), x + 2, y + 7)
+    match.simulation.spawn(PLAYER, [...Array(8).fill('soldado'), ...Array(5).fill('arquero'), ...Array(3).fill('jinete')], x + 8, y + 9)
+    for (const [dx, dy] of [[25, 0], [28, 7], [23, 14]]) match.economy.found('casa', 1, x + dx!, y + dy!)
+    return { dx: 13, dy: 9, distance: 60 }
   },
 }
 
@@ -94,9 +115,9 @@ export async function prepareTrial(saves: Saves, name: string): Promise<boolean>
   const free = { primary: null, secondary: null }
   const sides = resolveSides([{ civ: 'romanos', ...free }, { civ: 'vikingos', ...free }], 2, 'prueba')
   const match = new Match(map, (grid) => new InstantPaths(grid), { sides, difficulty: 'facil' })
-  trial(match)
+  const { dx, dy, distance } = trial(match) ?? { dx: 0, dy: 5, distance: 52 }
   while (match.tick < TICKS) match.advance(1 / TICKS)
   const { x, y } = match.base!
-  await saves.keep({ ...cardOf(match), id: `prueba-${name}`, auto: false, photo: null }, { match: match.save(), camera: { x, z: y + 5, distance: 52 } })
+  await saves.keep({ ...cardOf(match), id: `prueba-${name}`, auto: false, photo: null }, { match: match.save(), camera: { x: x + dx, z: y + dy, distance } })
   return true
 }

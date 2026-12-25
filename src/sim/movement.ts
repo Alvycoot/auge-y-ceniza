@@ -110,6 +110,8 @@ export class Movement {
   private readonly walled = new Uint8Array(MAX_UNITS)
   /** 1 si no tiene sitio para apartarse, o lleva un rato sin poder avanzar. */
   private readonly cramped = new Uint8Array(MAX_UNITS)
+  /** 1 en quien tiene a otra tan cerca como para estorbarse. */
+  private readonly beside = new Uint8Array(MAX_UNITS)
   private readonly perSide: number
   private readonly cellStart: Int32Array
   private readonly cellOf = new Int32Array(MAX_UNITS)
@@ -263,6 +265,7 @@ export class Movement {
     // Tras rellenar, `cellStart[c + 1]` es donde empieza la celda `c`.
 
     this.pairCount = 0
+    this.beside.fill(0)
     for (const a of ids) {
       const cell = cellOf[a]!
       const cx = cell % perSide
@@ -293,6 +296,7 @@ export class Movement {
     }
     this.pairs[this.pairCount * 2] = a
     this.pairs[this.pairCount * 2 + 1] = b
+    this.beside[a] = this.beside[b] = 1
     this.pairCount++
   }
 
@@ -404,7 +408,8 @@ export class Movement {
         else if (k > 1) break
       }
       this.aimAt(id, best)
-      this.keepLane(id, reach)
+      // Sola y sin avanzar es que el carril la lleva y la trae entre dos caminos igual de buenos: sin él, sigue uno.
+      if (this.beside[id] || Moving.stuck[id]! < SQUEEZE) this.keepLane(id, reach)
       return
     }
 

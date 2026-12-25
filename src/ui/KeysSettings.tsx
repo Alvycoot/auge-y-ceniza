@@ -15,6 +15,7 @@ const MOUSE: [how: string, what: string][] = [
   ['Doble clic', 'Elegir todas las unidades o los edificios de ese tipo que se vean. También con Ctrl + clic'],
   ['Mayús + clic', 'Añadir o quitar; al construir, poner varios; al entrenar, cinco de una vez'],
   ['Clic derecho', 'Mandar a ese punto, recoger, construir, reparar o atacar. También en el minimapa'],
+  ['Mayús + clic derecho', 'Sumar esa orden a las que ya tienen: las cumplen una detrás de otra'],
   ['Rueda', 'Acercar y alejar'],
   ['Ctrl + 1 a 9', 'Guardar lo elegido como grupo'],
   ['1 a 9', 'Elegir ese grupo; dos veces, además, ir a él'],

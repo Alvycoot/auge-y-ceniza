@@ -48,6 +48,8 @@ export class Workers {
   /** El primer aldeano ha llegado a una obra. */
   private readonly onStart: (site: Building) => void
   private readonly onBuilt: (building: Building) => void
+  /** ¿Le espera otra orden para cuando acabe la suya? */
+  private readonly hasNext: (id: number) => boolean
   private readonly report: Report
   /** Aldeano que tiene reservada cada casilla, más uno. */
   private readonly spots: Int32Array
@@ -55,7 +57,7 @@ export class Workers {
 
   constructor(
     { units, movement, ground, nodes, buildings, players }: { units: Units; movement: Movement; ground: Ground; nodes: Nodes; buildings: Buildings; players: readonly Player[] },
-    { onStart, onBuilt, report }: { onStart(site: Building): void; onBuilt(building: Building): void; report: Report },
+    { onStart, onBuilt, hasNext, report }: { onStart(site: Building): void; onBuilt(building: Building): void; hasNext(id: number): boolean; report: Report },
   ) {
     this.units = units
     this.movement = movement
@@ -65,6 +67,7 @@ export class Workers {
     this.players = players
     this.onStart = onStart
     this.onBuilt = onBuilt
+    this.hasNext = hasNext
     this.report = report
     this.spots = new Int32Array(ground.size * ground.size)
   }
@@ -116,6 +119,7 @@ export class Workers {
       if (!Job.load[id] || !accepts(building.type, Job.kind[id]!)) return true
       if (Job.task[id] === Task.Build) this.dismiss(id)
       if (!Job.task[id]) Job.task[id] = Task.Deliver
+      Job.worked[id] = 1
       return !this.goHome(id, building)
     })
   }
@@ -129,7 +133,7 @@ export class Workers {
     }
     this.release(id)
     Job.task[id] = Task.None
-    Job.busy[id] = Job.home[id] = Job.work[id] = Job.tries[id] = Job.after[id] = 0
+    Job.busy[id] = Job.home[id] = Job.work[id] = Job.tries[id] = Job.after[id] = Job.worked[id] = 0
   }
 
   /** Se ha cerrado una parte del suelo: quien tenía ahí su puesto busca otro. */
@@ -160,7 +164,7 @@ export class Workers {
     }
     if (this.units.isMoving(id)) return
     if (this.away(id) < PUSHED) {
-      Job.busy[id] = 1
+      Job.busy[id] = Job.worked[id] = 1
       Job.tries[id] = 0
     } else this.retry(id)
   }
@@ -238,7 +242,9 @@ export class Workers {
     mine.stock[Job.kind[id]!]! += Job.load[id]!
     mine.tally.gathered += Job.load[id]!
     Job.load[id] = Job.home[id] = Job.tries[id] = 0
-    if (Job.task[id] === Task.Deliver) this.rest(id)
+    // Con otra orden detrás, recoger dura un viaje: el que se hace desde que se manda.
+    if (Job.worked[id] && this.hasNext(id)) this.pause(id, this.doing(id))
+    else if (Job.task[id] === Task.Deliver) this.rest(id)
     else if (this.targetStands(id)) this.goToPost(id)
     else this.next(id)
   }
@@ -263,22 +269,39 @@ export class Workers {
     const building = this.buildings.get(target)
     const { x, y } = building ? centerOf(building) : { x: this.units.data.Position.x[id]!, y: this.units.data.Position.y[id]! }
     if (task === Task.Build) {
+      if (this.hasNext(id)) return this.pause(id, after)
       const player = Unit.player[id]!
-      const near = this.closest(x, y, (other) => other.player === player && !other.done)
-      // A las que tiene encargadas va aunque estén lejos.
-      const site = near ?? this.closest(x, y, (other) => !other.done && other.crew.includes(id), Infinity)
+      const site = this.closest(x, y, (other) => other.player === player && !other.done)
       if (site && this.goBuild(id, site)) {
         Job.after[id] = after
         return
       }
       if (building?.done && this.startUsing(id, building)) return
     }
-    if (task === Task.Farm || after < 0) if (this.farmNearby(id, x, y, -after)) return
-    if (after > 0) {
-      const node = after - 1
-      if (this.goGather(id, this.nodes.kind[node]!, node, this.nodes.x[node]! + 0.5, this.nodes.y[node]! + 0.5)) return
-    }
+    if (task === Task.Farm && this.farmNearby(id, x, y)) return
+    if (!this.goBack(id, after, x, y)) this.rest(id)
+  }
+
+  /** Vuelve a lo que hacía antes de ponerse a construir. ¿Había algo, y se puede? */
+  private goBack(id: number, after: number, x: number, y: number): boolean {
+    if (after < 0) return this.farmNearby(id, x, y, -after)
+    const node = after - 1
+    return node >= 0 && this.goGather(id, this.nodes.kind[node]!, node, this.nodes.x[node]! + 0.5, this.nodes.y[node]! + 0.5)
+  }
+
+  /** Se ha quedado parado sin orden ninguna. */
+  resume(id: number): void {
+    const { Job, Position } = this.units.data
+    const after = Job.after[id]!
+    if (Job.task[id] || !after) return
+    this.dismiss(id)
+    this.goBack(id, after, Position.x[id]!, Position.y[id]!)
+  }
+
+  /** Se para a esperar la orden siguiente. No olvida a qué volverá cuando acabe de construir. */
+  private pause(id: number, after: number): void {
     this.rest(id)
+    this.units.data.Job.after[id] = after
   }
 
   /** Al acabar un almacén se empieza a llenarlo, y al acabar un cultivo, a trabajarlo. */
@@ -327,6 +350,7 @@ export class Workers {
     const was = Job.task[id]!
     const at = Job.target[id]!
     const later = Job.after[id]!
+    const worked = Job.worked[id]!
     const door = Job.home[id]!
     if (was === Task.Farm) return this.goToPost(id)
     this.dismiss(id)
@@ -334,6 +358,7 @@ export class Workers {
     const found = was === Task.Build ? site !== undefined && this.goBuild(id, site) : this.goGather(id, this.nodes.kind[at]!, at, this.nodes.x[at]! + 0.5, this.nodes.y[at]! + 0.5)
     if (!found) return this.rest(id)
     Job.after[id] = later
+    Job.worked[id] = worked
     const building = door ? this.buildings.get(door) : undefined
     if (building?.done) this.goHome(id, building)
   }
@@ -521,7 +546,7 @@ export class Workers {
     Job.cell[id] = cell
     Job.x[id] = x
     Job.y[id] = y
-    Job.busy[id] = Job.home[id] = Job.tries[id] = Job.work[id] = 0
+    Job.busy[id] = Job.home[id] = Job.tries[id] = Job.work[id] = Job.worked[id] = 0
     if (cell >= 0) this.spots[cell] = id + 1
   }
 

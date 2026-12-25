@@ -9,6 +9,7 @@ import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import { RESOURCES } from '../../src/sim/map/types.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
+import { Task } from '../../src/sim/units.ts'
 
 const map = generateMap(normalizeSettings({ semilla: 'pruebas', tipo: 'llanura', tamano: 'pequeno', jugadores: 2 }))
 const sides = resolveSides([{ civ: 'romanos', primary: null, secondary: null }, { civ: 'vikingos', primary: null, secondary: null }], 2, 'pruebas')
@@ -213,6 +214,137 @@ describe('el ratón sobre el mapa', () => {
     expect(hintOver(one!)).toBe('Sin trabajo')
     stand(one!, barracks.x + 2, barracks.y - 0.6)
     expect(hintOver(one!)).toBe('Cuartel')
+  })
+
+  describe('con mayúsculas, unas órdenes detrás de otras', () => {
+    /** Pulsa en un punto del suelo; con el botón derecho si no se dice otra cosa. */
+    function press(x: number, y: number, { button = 2, shift = false } = {}): void {
+      clock += 1000
+      const at = { x: 0, y: 0, depth: 0 }
+      project(x, 0, y, at)
+      canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { button, clientX: at.x, clientY: at.y, shiftKey: shift, ctrlKey: false, pointerId: 1 }))
+    }
+    /** Lo que tienen mandado las elegidas, por orden. */
+    const list = () => match.simulation.squadsOf(match.selected).map(({ doing, pending }) => [doing, ...pending].map(({ kind, x, y }) => `${kind} ${x.toFixed(1)} ${y.toFixed(1)}`))
+    const release = (key: string) => window.dispatchEvent(Object.assign(new Event('keyup'), { key }))
+    let soldiers: number[]
+    /** Tres puntos separados y sin nada cerca. */
+    let spots: [number, number][]
+
+    beforeEach(() => {
+      const { x, y } = match.base!
+      soldiers = match.simulation.spawn(PLAYER, ['soldado', 'soldado', 'jinete'], x, y + 7)
+      match.advance(0.06)
+      match.selection.set(soldiers)
+      spots = []
+      const { nodes, simulation: { grid } } = match
+      for (let r = 6; r < 20; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) {
+        const [ax, ay] = [x + dx + 0.5, y + dy + 0.5]
+        const isClear = !grid.blocked[Math.floor(ay) * grid.size + Math.floor(ax)] && [...nodes.x.keys()].every((k) => Math.hypot(nodes.x[k]! + 0.5 - ax, nodes.y[k]! + 0.5 - ay) > 3)
+        if (isClear && spots.length < 3 && spots.every(([bx, by]) => Math.hypot(bx - ax, by - ay) > 10)) spots.push([ax, ay])
+      }
+      expect(spots).toHaveLength(3)
+    })
+    const text = (kind: string) => spots.map(([x, y]) => `${kind} ${x.toFixed(1)} ${y.toFixed(1)}`)
+
+    it('cada clic derecho se suma a los anteriores, y uno normal los borra', () => {
+      press(...spots[0]!)
+      press(...spots[1]!, { shift: true })
+      press(...spots[2]!, { shift: true })
+      expect(list()).toEqual([text('move')])
+      match.advance(0.06)
+      expect(list()).toEqual([text('move')])
+      press(...spots[1]!)
+      expect(list()).toEqual([[text('move')[1]]])
+    })
+
+    it('los tres con mayúsculas valen igual, y las tropas pasan por los tres', () => {
+      for (const spot of spots) press(...spot, { shift: true })
+      expect(list()).toEqual([text('move')])
+      const { Position } = match.units.data
+      const passed = new Set<number>()
+      const order: number[] = []
+      for (let k = 0; k < 60 * 60; k++) {
+        match.advance(1 / 60)
+        spots.forEach(([x, y], place) => {
+          if (passed.has(place) || !soldiers.every((id) => Math.hypot(Position.x[id]! - x, Position.y[id]! - y) < 3)) return
+          passed.add(place)
+          order.push(place)
+        })
+      }
+      expect(order).toEqual([0, 1, 2])
+      expect(list()).toEqual([])
+    })
+
+    it('el camino se ve en cuanto se marca, también en pausa, y solo el de las elegidas', () => {
+      match.paused = true
+      expect(match.route.stops).toEqual([])
+      for (const spot of spots) press(...spot, { shift: true })
+      const { route } = match
+      expect(route.stops.map(({ turn, x, z }) => `${turn} ${x.toFixed(1)} ${z.toFixed(1)}`)).toEqual(spots.map(([x, y], k) => `${k + 1} ${x.toFixed(1)} ${y.toFixed(1)}`))
+      expect(route.starts).toMatchObject([{ ids: soldiers }])
+      expect(match.route, 'mientras no cambie nada, no se rehace').toBe(route)
+      match.selection.set(soldiers.slice(0, 1))
+      expect(match.route.starts).toMatchObject([{ ids: soldiers.slice(0, 1) }])
+      match.selection.set([])
+      expect(match.route.stops).toEqual([])
+      match.selection.set(soldiers)
+      press(...spots[1]!)
+      expect(match.route.stops, 'una orden suelta no lleva número').toEqual([])
+    })
+
+    it('un aldeano va a dos sitios y acaba en el recurso', () => {
+      const [one] = match.units.all.filter((id) => match.isMine(id) && match.isVillager(id))
+      match.selection.set([one!])
+      const { nodes } = match
+      const far = (k: number) => Math.hypot(nodes.x[k]! - look.x, nodes.y[k]! - look.z)
+      const mine = [...nodes.kind.keys()].filter((k) => RESOURCES[nodes.kind[k]!] === 'oro').reduce((a, b) => (far(b) < far(a) ? b : a))
+      press(...spots[0]!, { shift: true })
+      press(...spots[1]!, { shift: true })
+      match.command({ kind: 'node', id: mine }, 0, 0, true)
+      expect(list()).toEqual([[...text('move').slice(0, 2), `gather ${(nodes.x[mine]! + 0.5).toFixed(1)} ${(nodes.y[mine]! + 0.5).toFixed(1)}`]])
+      for (let k = 0; k < 60 * 60; k++) match.advance(1 / 60)
+      expect(match.units.data.Job.task[one!]).toBe(Task.Gather)
+      expect(match.units.data.Job.target[one!]).toBe(mine)
+    })
+
+    it('al avanzar atacando se señalan varios, y al soltar mayúsculas se deja de señalar', () => {
+      commander.aim(true)
+      release('Shift')
+      expect(commander.aiming, 'sin haber señalado ninguno, sigue').toBe(true)
+      press(...spots[0]!, { button: 0, shift: true })
+      press(...spots[1]!, { button: 0, shift: true })
+      expect(commander.aiming).toBe(true)
+      expect(list()).toEqual([text('assault').slice(0, 2)])
+      release('Control')
+      expect(commander.aiming).toBe(true)
+      release('Shift')
+      expect(commander.aiming).toBe(false)
+      commander.aim(true)
+      press(...spots[2]!, { button: 0 })
+      expect(commander.aiming).toBe(false)
+      expect(list()).toEqual([[text('assault')[2]]])
+    })
+
+    it('la salida de los edificios es una sola, con mayúsculas o sin ellas', () => {
+      const barracks = put('cuartel')
+      match.selection.setBuildings([barracks.id])
+      press(...spots[0]!, { shift: true })
+      press(...spots[1]!, { shift: true })
+      match.advance(0.06)
+      expect(barracks.rally!.x).toBeCloseTo(spots[1]![0])
+      expect(barracks.rally!.y).toBeCloseTo(spots[1]![1])
+    })
+
+    it('solo se enseña el sitio de cada una cuando salen ya', () => {
+      press(...spots[0]!)
+      match.advance(0.06)
+      expect(match.goals.filter(({ small }) => small)).toHaveLength(3)
+      press(...spots[1]!, { shift: true })
+      match.advance(0.06)
+      expect(match.goals).toHaveLength(1)
+      expect(match.goals[0]!.x).toBeCloseTo(spots[1]![0])
+    })
   })
 
   it('de los demás no se cuenta: ni de los soldados propios ni de los aldeanos rivales', () => {

@@ -75,6 +75,8 @@ export class Commander {
   placing: BuildingType | null = null
   /** ¿El siguiente clic dice hacia dónde avanzar atacando? */
   aiming = false
+  /** Se ha señalado ya alguno con mayúsculas: al soltarlas, se deja de señalar. */
+  private struck = false
   private readonly modeListeners = new Set<() => void>()
   private drag: Drag | null = null
   /** Última posición del cursor sobre el mapa. */
@@ -101,6 +103,7 @@ export class Commander {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal })
     window.addEventListener('blur', () => this.endDrag(), { signal })
     window.addEventListener('keydown', (e) => this.onKey(e), { signal })
+    window.addEventListener('keyup', (e) => void (e.key === 'Shift' && this.struck && this.aim(false)), { signal })
   }
 
   setEnabled(enabled: boolean): void {
@@ -142,7 +145,7 @@ export class Commander {
       // Soltar el recuadro a medias con el botón derecho es arrepentirse, no mandar.
       if (this.drag?.open) return this.endDrag()
       const spot = this.spotAt(event)
-      if (spot) match.command(this.targetAt(event, spot), spot.x, spot.z)
+      if (spot) match.command(this.targetAt(event, spot), spot.x, spot.z, event.shiftKey)
     }
   }
 
@@ -341,17 +344,19 @@ export class Commander {
     if (next === this.aiming) return
     this.place(null)
     this.aiming = next
+    this.struck = false
     this.canvas.style.cursor = next ? 'crosshair' : ''
     this.modeChanged()
   }
 
-  /** Avanza atacando hacia un sitio del mapa. Con `more` se puede señalar otro después. */
-  strikeAt(target: Target | null, x: number, y: number, more = false): void {
+  /** Avanza atacando hacia un sitio del mapa. Con `later`, después de lo que ya tengan mandado, y se puede señalar otro más. */
+  strikeAt(target: Target | null, x: number, y: number, later = false): void {
     const { match } = this
     if (!match) return
-    if (target && match.isFoe(target)) match.attack(target)
-    else match.assault(x, y)
-    if (!more) this.aim(false)
+    if (target && match.isFoe(target)) match.attack(target, later)
+    else match.assault(x, y, later)
+    this.struck = later
+    if (!later) this.aim(false)
   }
 
   private strike(event: PointerEvent): void {

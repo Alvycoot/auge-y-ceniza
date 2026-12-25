@@ -12,13 +12,8 @@ import { ADVANCE, AGES, AGE_COST, type Bag, BUILDINGS, BUILDING_COST, BUILDING_T
 import { canPay, createPlayer, pay, refund, shareOf, type Player } from './treasury.ts'
 import { Workers } from './workers.ts'
 
+/** Lo que se le manda a un edificio. */
 export type EconomyCommand =
-  /** Recoger un recurso. */
-  | { kind: 'gather'; player: number; units: number[]; node: number }
-  /** Trabajar en un edificio: levantarlo, repararlo, cultivarlo o dejar en él la carga. */
-  | { kind: 'work'; player: number; units: number[]; building: number }
-  /** Empezar una obra con la esquina noroeste en esa casilla. Con `later`, quien ya esté en otra la acaba antes. */
-  | { kind: 'build'; player: number; units: number[]; type: BuildingType; x: number; y: number; later: boolean }
   | { kind: 'train'; player: number; building: number; unit: UnitType }
   | { kind: 'advance'; player: number; building: number }
   /** Quitar algo de la cola y recuperar lo pagado. */
@@ -26,6 +21,9 @@ export type EconomyCommand =
   /** Decidir adónde van las unidades que salgan de un edificio. */
   | { kind: 'rally'; player: number; building: number; x: number; y: number }
   | { kind: 'demolish'; player: number; building: number }
+
+/** Una orden de las que se pagan, o que cambian lo que hay en una cola. */
+type Deal = Extract<EconomyCommand, { kind: 'train' | 'advance' | 'cancel' }> | { kind: 'build'; type: BuildingType }
 
 /** Por qué no se puede pedir algo. */
 export type Refusal = 'edad' | 'recursos' | 'cola' | 'ya'
@@ -64,7 +62,7 @@ export class Economy {
     map: GameMap,
     civs: readonly (CivId | null)[],
     { units, movement, ground }: { units: Units; movement: Movement; ground: Ground },
-    { march, onClosed, explored, report }: { march(ids: number[], x: number, y: number): void; onClosed(): void; explored(player: number, x: number, y: number, side: number): boolean; report: Report },
+    { march, hasNext, onClosed, explored, report }: { march(ids: number[], x: number, y: number): void; hasNext(id: number): boolean; onClosed(): void; explored(player: number, x: number, y: number, side: number): boolean; report: Report },
   ) {
     this.map = map
     this.units = units
@@ -79,6 +77,7 @@ export class Economy {
     this.workers = new Workers({ units, movement, ground, nodes: this.nodes, buildings: this.buildings, players: this.players }, {
       onStart: (site) => this.raise(site),
       onBuilt: (building) => this.finish(building),
+      hasNext,
       report,
     })
   }
@@ -112,13 +111,15 @@ export class Economy {
    * Cómo quedarán las reservas y las colas de un bando cuando se cumplan unas órdenes que esperan.
    * Con el tiempo parado se van juntando, y así se ve al momento lo que cuestan.
    */
-  foresee(player: number, commands: readonly EconomyCommand[]): { mine: Player; queues: ReadonlyMap<number, readonly number[]> } {
+  foresee(player: number, commands: readonly Deal[]): { mine: Player; queues: ReadonlyMap<number, readonly number[]> } {
     const now = this.players[player]!
     const mine = { ...now, stock: [...now.stock] }
     const queues = new Map<number, number[]>()
     for (const command of commands) {
-      if (command.kind === 'build' && !this.refusesBuilding(player, command.type, mine)) pay(mine, BUILDING_COST[command.type])
-      if (command.kind !== 'train' && command.kind !== 'advance' && command.kind !== 'cancel') continue
+      if (command.kind === 'build') {
+        if (!this.refusesBuilding(player, command.type, mine)) pay(mine, BUILDING_COST[command.type])
+        continue
+      }
       const building = this.buildings.get(command.building)
       if (building?.player !== player || !building.done) continue
       const line = { type: building.type, player, queue: queues.get(building.id) ?? [...building.queue] }
@@ -146,13 +147,6 @@ export class Economy {
 
   obey(command: EconomyCommand): void {
     const { player } = command
-    if ('units' in command) {
-      const ids = this.units.owned(command.units, player)
-      if (command.kind === 'gather') this.gather(ids, command.node)
-      else if (command.kind === 'work') this.workAt(ids, this.buildings.get(command.building))
-      else this.build(player, ids, command.type, command.x, command.y, command.later)
-      return
-    }
     const building = this.buildings.get(command.building)
     if (building?.player !== player) return
     if (command.kind === 'demolish') return this.demolish(building)
@@ -163,19 +157,19 @@ export class Economy {
     else building.rally = this.rallyAt(player, command.x, command.y)
   }
 
-  /** Olvida el trabajo de una unidad que recibe otra orden. */
+  /** Olvida el trabajo de una unidad que recibe otra orden, o que ya no está. */
   dismiss(id: number): void {
-    if (this.units.data.Job.task[id]) this.workers.dismiss(id)
+    const { task, after } = this.units.data.Job
+    if (task[id] || after[id]) this.workers.dismiss(id)
   }
 
-  /** Olvida a una unidad que ya no está. Su número se reutiliza: no puede quedar encargada de nada. */
-  forget(id: number): void {
-    this.dismiss(id)
-    for (const building of this.buildings.all) if (building.crew.includes(id)) building.crew = building.crew.filter((other) => other !== id)
+  /** Unas unidades se han quedado sin nada mandado: quien dejó un trabajo para construir vuelve a él. */
+  resume(ids: readonly number[]): void {
+    for (const id of ids) this.workers.resume(id)
   }
 
-  private gather(ids: number[], node: number): void {
-    if (!this.nodes.has(node)) return
+  /** Van a recoger un recurso. Si ya se ha agotado, buscan otro igual cerca. */
+  gather(ids: readonly number[], node: number): void {
     const { villagers, others } = this.split(ids)
     const spare = [...others, ...this.workers.gather(villagers, node)]
     // Quien no cabe espera junto a los que sí: el recurso puede tener sitio libre por detrás, pero lejísimos.
@@ -184,8 +178,8 @@ export class Economy {
     this.sendNear(spare, placed === undefined ? this.nodes.x[node]! + 0.5 : Job.x[placed]!, placed === undefined ? this.nodes.y[node]! + 0.5 : Job.y[placed]!)
   }
 
-  private workAt(ids: number[], building: Building | undefined): void {
-    if (!building) return
+  /** Van a trabajar en un edificio, en lo que haga falta en él. */
+  workAt(ids: readonly number[], building: Building): void {
     const { villagers, others } = this.split(ids)
     const mine = building.player === this.units.data.Unit.player[ids[0]!]
     let spare = villagers
@@ -202,18 +196,13 @@ export class Economy {
     this.march(ids, x, y)
   }
 
-  private build(player: number, ids: number[], type: BuildingType, x: number, y: number, later: boolean): void {
-    if (this.refusesBuilding(player, type)) return
-    const { villagers } = this.split(ids)
-    if (villagers.length === 0) return
+  /** Paga una obra y la deja puesta, si hay quien la levante. Mandarlos a ella es cosa de otro. */
+  place(player: number, villagers: readonly number[], type: BuildingType, x: number, y: number): Building | null {
+    if (villagers.length === 0 || this.refusesBuilding(player, type)) return null
     const site = this.site(player, type, x, y)
-    if (site.problem !== null) return
+    if (site.problem !== null) return null
     pay(this.players[player]!, BUILDING_COST[type])
-    const building = this.buildings.add(type, player, x, y, site.pockets)
-    const { task } = this.units.data.Job
-    building.crew = later ? villagers.filter((id) => task[id] === Task.Build) : []
-    const free = villagers.filter((id) => !building.crew.includes(id))
-    this.sendNear(this.workers.build(free, building), x + building.side / 2, y + building.side / 2)
+    return this.buildings.add(type, player, x, y, site.pockets)
   }
 
   private train(line: Line, unit: number, mine = this.players[line.player]!): void {
@@ -263,7 +252,7 @@ export class Economy {
     while (building.queue.length) this.cancel(building, building.queue.length - 1)
     const { Job, Unit } = this.units.data
     for (const id of this.units.all) if (Unit.player[id] === building.player && (Job.home[id] === building.id || (Job.task[id] !== Task.Gather && Job.target[id] === building.id))) this.dismiss(id)
-    Object.assign(building, { player, crew: [], farmer: -1, rally: null })
+    Object.assign(building, { player, farmer: -1, rally: null })
     this.buildings.version++
     if (building.done && BUILDINGS[building.type].avanza) this.players[player]!.seated = true
     this.countPeople()

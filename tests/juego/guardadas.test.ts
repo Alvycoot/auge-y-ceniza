@@ -9,6 +9,7 @@ import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
 import type { WalkGrid } from '../../src/sim/paths/walk-grid.ts'
+import { TICKS } from '../../src/sim/ticks.ts'
 
 const map = generateMap(normalizeSettings({ semilla: 'guardar', tipo: 'llanura', tamano: 'pequeno', jugadores: 2 }))
 const free = { primary: null, secondary: null }
@@ -418,5 +419,26 @@ describe('partidas de prueba', () => {
     const { now, whole } = lifeOf(match.units, match.army)
     expect(now).toBeLessThan(whole)
     expect(match.units.all.filter((id) => !match.isMine(id) && match.shows(id)).length).toBeGreaterThan(0)
+  })
+
+  it('la de las órdenes en fila trae aldeanos parados, un ejército y tres casas rivales, que caen en el orden en el que se señalan', async () => {
+    const match = await open('cadena')
+    match.paused = false
+    const houses = () => match.buildings.all.filter(({ player }) => player !== PLAYER)
+    const [a, b, c] = houses().map(({ id }) => id)
+    expect(houses()).toHaveLength(3)
+    expect(match.idle.length).toBeGreaterThan(5)
+    match.selection.set(match.army)
+    for (const id of [b!, c!, a!]) {
+      const { x, y } = houses().find((house) => house.id === id)!
+      match.command({ kind: 'building', id }, x, y, true)
+    }
+    const fallen: number[] = []
+    for (let k = 0; k < 120 * TICKS && fallen.length < 3; k++) {
+      match.advance(1 / TICKS)
+      const left = new Set(houses().map(({ id }) => id))
+      for (const id of [a!, b!, c!]) if (!left.has(id) && !fallen.includes(id)) fallen.push(id)
+    }
+    expect(fallen).toEqual([b, c, a])
   })
 })
