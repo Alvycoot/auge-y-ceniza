@@ -1,12 +1,12 @@
 import { CIVS, type Traits } from '../sim/civs.ts'
 import { damageOf, type Blow, type TargetClass } from '../sim/combat/weapons.ts'
-import { WALLS } from '../sim/economy/rules.ts'
+import { BUILDINGS, WALLS, type BuildingType } from '../sim/economy/rules.ts'
 import { UNIT_STATS, type Units } from '../sim/units.ts'
 import { listOf } from './messages.ts'
 
-/** Una cifra de la ficha de una tropa. */
+/** Una cifra de la ficha de una tropa o de un edificio que dispara. */
 export interface Figure {
-  id: 'ataque' | 'cadencia' | 'alcance' | 'armadura' | 'flechas' | 'piedras' | 'velocidad' | 'vision'
+  id: 'ataque' | 'disparo' | 'cadencia' | 'alcance' | 'armadura' | 'flechas' | 'piedras' | 'velocidad' | 'vision'
   name: string
   value: string
   /** Lo que quiere decir, con todas las palabras. */
@@ -48,6 +48,23 @@ export function figuresOf({ civ, units }: Pick<Traits, 'civ' | 'units'>, index: 
     ...(defensa.piedra > 0 ? [figure('piedras', 'Ante piedras', number.format(defensa.piedra), spares('piedra', defensa.piedra), defensa.piedra > plain.defensa.piedra)] : []),
     figure('velocidad', 'Velocidad', number.format(velocidad), `Recorre ${number.format(velocidad)} casillas por segundo.`),
     figure('vision', 'Visión', number.format(vista), `Ve lo que hay a ${number.format(vista)} casillas.`),
+  ]
+}
+
+/** Las cifras de un edificio que dispara, iguales en todos los bandos. Los demás no tienen. */
+export function figuresOfBuilding(type: BuildingType): Figure[] {
+  const { arma, vista } = BUILDINGS[type]
+  if (!arma) return []
+  const { tipo, dano, cadencia, alcance, salva = 1 } = arma
+  const arrows = salva === 1 ? '1 flecha' : `${salva} flechas`
+  return [
+    { id: 'ataque', name: 'Ataque', value: number.format(dano), means: `${BLOWS[tipo]} quita ${points(dano)} de vida, menos la armadura de quien la recibe.` },
+    { id: 'disparo', name: 'Disparo', value: arrows, means: `Lanza ${arrows} de una vez${salva > 1 ? ': las reparte entre los rivales que tenga más cerca o, si solo hay uno, van todas a él' : ''}.` },
+    { id: 'cadencia', name: 'Cadencia', value: `${number.format(cadencia)} s`, means: `Dispara cada ${number.format(cadencia)} segundos.` },
+    { id: 'alcance', name: 'Alcance', value: number.format(alcance), means: `Dispara a ${number.format(alcance)} casillas de sus paredes como mucho.` },
+    { id: 'armadura', name: 'Armadura', value: number.format(WALLS.filo), means: spares('filo', WALLS.filo) },
+    { id: 'flechas', name: 'Ante flechas', value: number.format(WALLS.flecha), means: `Cada flecha le quita ${points(WALLS.flecha)} menos de vida, aunque siempre 1 por lo menos.` },
+    { id: 'vision', name: 'Visión', value: number.format(vista), means: `Ve lo que hay a ${number.format(vista)} casillas.` },
   ]
 }
 

@@ -1,5 +1,5 @@
 import { plotsAround } from '../sim/ai/plots.ts'
-import { seatOf } from '../sim/economy/buildings.ts'
+import { seatOf, type Building } from '../sim/economy/buildings.ts'
 import type { BuildingType } from '../sim/economy/rules.ts'
 import { generateMap } from '../sim/map/generate.ts'
 import { normalizeSettings } from '../sim/map/settings.ts'
@@ -101,6 +101,19 @@ const TRIALS: Record<string, (match: Match) => Look | void> = {
     match.simulation.spawn(1, ['soldado', 'soldado', 'soldado', 'soldado', 'arquero', 'arquero', 'arquero', 'jinete'], other.x - 9, other.y - 6)
     return { dx: 3, dy: 1, distance: 50 }
   },
+  /** Tres torres propias y una rival, con arqueros para compararlas y unos rivales a tiro: para leer las cifras de lo que dispara y verlo disparar. */
+  torres(match) {
+    match.me.age = 1
+    match.me.stock.fill(2500)
+    const { x, y } = match.base!
+    for (const dx of [-9, -5, 5]) put(match, 'casa', dx, -8)
+    const towers = [-5, 2, 9].map((dy) => put(match, 'torre', 13, dy))
+    match.simulation.spawn(PLAYER, ['arquero', 'arquero', 'arquero', 'soldado', 'soldado'], x + 3, y + 8)
+    match.economy.found('torre', 1, x + 24, y + 2)
+    const raiders = match.simulation.spawn(1, Array(8).fill('soldado'), x + 21, y + 6)
+    match.simulation.order({ kind: 'attack', player: 1, units: raiders, foe: -towers[2]!.id })
+    return { dx: 11, dy: 4, distance: 48 }
+  },
 }
 
 /** ¿Es un aldeano de quien juega? */
@@ -134,11 +147,12 @@ function gapFor(match: Match, type: BuildingType, dx: number, dy: number): { x: 
 }
 
 /** Levanta ahí un edificio. */
-function put(match: Match, type: BuildingType, dx: number, dy: number): void {
+function put(match: Match, type: BuildingType, dx: number, dy: number): Building {
   const { x, y } = gapFor(match, type, dx, dy)
-  match.economy.found(type, PLAYER, x, y)
+  const building = match.economy.found(type, PLAYER, x, y)
   // Cada edificio deja ver un poco más allá: sin eso no se podría poner el siguiente.
   match.advance(1 / TICKS)
+  return building
 }
 
 /** Prepara una de esas partidas y la guarda. ¿Existía? */

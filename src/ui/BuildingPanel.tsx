@@ -13,7 +13,7 @@ import { Cost, NeedsAge } from './Cost.tsx'
 import { BuildingIcon, Sign, UnitIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
 import { Life } from './Life.tsx'
-import { strongAgainst } from './UnitCard.tsx'
+import { BuildingFigures, strongAgainst } from './UnitCard.tsx'
 import { usePulse } from './use-match.ts'
 import { useSure } from './use-sure.ts'
 
@@ -33,7 +33,7 @@ export const isBlocked = ({ started, queue: [first] }: Building) => !started && 
 export const itemName = (item: number, age: number, count = 1): string => (item === ADVANCE ? AGES[age + 1]!.nombre : unidades[UNIT_TYPES[item]!][count === 1 ? 'nombre' : 'plural'])
 export const QueueIcon = ({ item }: { item: number }) => (item === ADVANCE ? <Sign name="edad" /> : <UnitIcon type={UNIT_TYPES[item]!} />)
 
-/** El edificio elegido: su obra, lo que entrena y su cola. */
+/** El edificio elegido: su obra, cómo dispara, lo que entrena y su cola. */
 export function BuildingPanel({ engine, match, building, keys }: Props) {
   const { me } = match
   const { type, player, done, work, effort } = building
@@ -54,6 +54,7 @@ export function BuildingPanel({ engine, match, building, keys }: Props) {
         {done && <Life now={building.health} whole={building.strength} />}
         {own && <Demolish key={building.id} match={match} done={done} />}
       </header>
+      {done && <BuildingFigures type={type} />}
       {!own ? (
         <p className="rival">
           <Blazon side={match.sides[player]!} />

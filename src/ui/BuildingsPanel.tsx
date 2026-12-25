@@ -7,6 +7,7 @@ import { ADVANCE, BUILDINGS, isWalkable, queueTicks, type BuildingType } from '.
 import { isBlocked, itemName, NO_ROOM, percent, QueueIcon, Training } from './BuildingPanel.tsx'
 import { BuildingIcon } from './icons.tsx'
 import { Life } from './Life.tsx'
+import { BuildingFigures } from './UnitCard.tsx'
 import { usePulse } from './use-match.ts'
 
 /** Varios edificios iguales elegidos a la vez. Lo que se pide se reparte entre todos. */
@@ -32,6 +33,7 @@ export function BuildingsPanel({ engine, match, buildings, keys }: { engine: Eng
         </h2>
         <Life now={now} whole={whole} />
       </header>
+      <BuildingFigures type={type} />
       {entrena ? (
         <>
           <p className="nota">

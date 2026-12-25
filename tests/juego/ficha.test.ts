@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { Match } from '../../src/app/match.ts'
-import { figuresOf, lifeOf } from '../../src/app/sheet.ts'
+import { figuresOf, figuresOfBuilding, lifeOf } from '../../src/app/sheet.ts'
 import { PLAYER, resolveSides } from '../../src/app/sides.ts'
 import { loadsOf, villagerText, workOf } from '../../src/app/work.ts'
 import { traitsOf } from '../../src/sim/civs.ts'
 import { damageOf } from '../../src/sim/combat/weapons.ts'
-import { LOAD } from '../../src/sim/economy/rules.ts'
+import { BUILDING_TYPES, BUILDINGS, LOAD, type BuildingType } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import { RESOURCES, type ResourceId } from '../../src/sim/map/types.ts'
@@ -56,6 +56,37 @@ describe('cifras de una tropa', () => {
         if (hit === arma.dano) expect(means).not.toContain(name)
         else expect(means).toContain(`${name} (${hit})`)
       }
+    }
+  })
+})
+
+describe('cifras de un edificio', () => {
+  const rows = (type: BuildingType) => figuresOfBuilding(type).map(({ name, value: shown }) => [name, shown])
+
+  it('las de los que disparan son como las de una tropa, con las flechas que lanzan de una vez y sin velocidad', () => {
+    expect(rows('torre')).toEqual([
+      ['Ataque', '7'],
+      ['Disparo', '2 flechas'],
+      ['Cadencia', '1,75 s'],
+      ['Alcance', '8,5'],
+      ['Armadura', '5'],
+      ['Ante flechas', '20'],
+      ['Visión', '12'],
+    ])
+    expect(rows('centro').slice(0, 4)).toEqual([
+      ['Ataque', '6'],
+      ['Disparo', '4 flechas'],
+      ['Cadencia', '2,25 s'],
+      ['Alcance', '7,5'],
+    ])
+  })
+
+  it('los demás no tienen', () => {
+    for (const type of BUILDING_TYPES) {
+      const { arma } = BUILDINGS[type]
+      expect(rows(type).length > 0, type).toBe(arma !== undefined)
+      // El texto habla de flechas: si algún día un edificio lanza otra cosa, hay que cambiarlo.
+      if (arma) expect(arma.tipo, type).toBe('flecha')
     }
   })
 })

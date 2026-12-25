@@ -4,7 +4,7 @@ import { isDamaged } from '../../src/sim/economy/buildings.ts'
 import { BUILDINGS, PATCH_COST, WALLS, type BuildingType } from '../../src/sim/economy/rules.ts'
 import type { GameEvent } from '../../src/sim/events.ts'
 import { RESOURCES } from '../../src/sim/map/types.ts'
-import { Simulation, type Command } from '../../src/sim/simulation.ts'
+import { Simulation, TICKS, type Command } from '../../src/sim/simulation.ts'
 import { Stance, UNIT_STATS, UNIT_TYPES, type UnitType } from '../../src/sim/units.ts'
 import { flatMap, position, run, simulate, SlowPaths, squad } from './ayudas.ts'
 
@@ -221,6 +221,32 @@ describe('proyectiles', () => {
       run(sim, 8)
       expect(health(sim, friend!)).toBe(statsOf('aldeano').vida)
       expect(sim.units.has(foe!)).toBe(false)
+    }
+  })
+
+  it('un edificio dispara cada cuanto dicen sus datos, con todas sus flechas y nada más lejos', () => {
+    const { clase, defensa, radio } = statsOf('aldeano')
+    for (const type of ['centro', 'torre'] as const) {
+      const weapon = BUILDINGS[type].arma!
+      /** En qué pasos le dan a un aldeano quieto a esa distancia de las paredes, y lo que le quitan cada vez. */
+      const hits = (gap: number) => {
+        const sim = field()
+        const { x, y, side } = building(sim, sim.found(type, 1, 30, 30))!
+        const [foe] = sim.spawn(0, ['aldeano'], x + side + radio + gap, y + side / 2)
+        sim.units.data.Health.now[foe!] = 9000
+        const seen: { tick: number; hurt: number }[] = []
+        for (let left = 9000, tick = 0; tick < 20 * TICKS; tick++) {
+          sim.step()
+          if (health(sim, foe!) < left) seen.push({ tick, hurt: left - health(sim, foe!) })
+          left = health(sim, foe!)
+        }
+        return seen
+      }
+      const seen = hits(weapon.alcance - 0.05)
+      expect(seen.length, type).toBeGreaterThan(6)
+      expect(new Set(seen.map(({ hurt }) => hurt)), type).toEqual(new Set([weapon.salva! * damageOf(weapon, clase, defensa)]))
+      expect(new Set(seen.slice(1).map(({ tick }, k) => tick - seen[k]!.tick)), type).toEqual(new Set([weapon.cadencia * TICKS]))
+      expect(hits(weapon.alcance + 0.05), type).toEqual([])
     }
   })
 })

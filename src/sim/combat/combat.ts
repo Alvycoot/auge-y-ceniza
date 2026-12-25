@@ -14,6 +14,8 @@ import { alertOf, damageOf, ticksOf, type Weapon } from './weapons.ts'
 const CELL = 4
 /** Cada cuántos pasos mira alrededor cada unidad. Se turnan. */
 const LOOK = 8
+/** Lo mismo para cada edificio que dispara. Su cadencia tiene que ser un número justo de veces esto. */
+const WATCH = 5
 /** Lo que se aleja de su sitio quien lo guarda: por su cuenta y cuando acude a una llamada. */
 const LEASH = 10
 const LONG_LEASH = 22
@@ -643,7 +645,7 @@ export class Combat {
       building.rest--
       return
     }
-    if ((this.tick + building.id) % 5) return
+    if ((this.tick + building.id) % WATCH) return
     const { Unit, Position } = this.units.data
     const { player, side } = building
     const x = building.x + side / 2
@@ -660,7 +662,8 @@ export class Combat {
     if (found.length === 0) return
     found.sort((a, b) => a.far - b.far || a.id - b.id)
     for (let k = 0; k < (weapon.salva ?? 1); k++) this.launch(weapon, player, -building.id, x, y, found[k % found.length]!.id)
-    building.rest = ticksOf(weapon.cadencia)
+    // Uno menos, porque en el paso en que llega a cero todavía no dispara.
+    building.rest = ticksOf(weapon.cadencia) - 1
   }
 
   // --- Daño ---

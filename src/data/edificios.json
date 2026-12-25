@@ -114,7 +114,7 @@
     "tiempo": 30,
     "vida": 800,
     "vista": 12,
-    "arma": { "tipo": "flecha", "dano": 7, "alcance": 8.5, "cadencia": 1.6, "vuelo": 13, "salva": 2, "ventaja": {} }
+    "arma": { "tipo": "flecha", "dano": 7, "alcance": 8.5, "cadencia": 1.75, "vuelo": 13, "salva": 2, "ventaja": {} }
   },
   "centro": {
     "nombre": "Centro urbano",
@@ -131,6 +131,6 @@
     "avanza": true,
     "vida": 2600,
     "vista": 11,
-    "arma": { "tipo": "flecha", "dano": 6, "alcance": 7.5, "cadencia": 2, "vuelo": 13, "salva": 4, "ventaja": {} }
+    "arma": { "tipo": "flecha", "dano": 6, "alcance": 7.5, "cadencia": 2.25, "vuelo": 13, "salva": 4, "ventaja": {} }
   }
 }

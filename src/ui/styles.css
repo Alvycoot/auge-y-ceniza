@@ -2054,9 +2054,15 @@ button kbd {
   color: var(--brasa-viva);
 }
 
-.edificio {
-  width: 34rem;
-  max-width: 100%;
+/* Un edificio ocupa siempre lo mismo, haya dentro lo que haya, salvo que no quepa. */
+.tropas:has(.edificio) {
+  width: 100%;
+  max-width: 34rem;
+}
+
+/* El que dispara, algo más: así caben en una fila sus cifras y, en otra, los botones del centro urbano. */
+.tropas:has(.edificio .cifras) {
+  max-width: 46rem;
 }
 
 .edificio header {
@@ -2646,7 +2652,8 @@ button kbd {
     column-gap: 0.6rem;
   }
 
-  .encabezado .vida {
+  .encabezado .vida,
+  .edificio header .vida {
     width: 6.5rem;
   }
 

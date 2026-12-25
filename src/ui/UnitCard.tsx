@@ -2,10 +2,11 @@ import type { Engine } from '../app/engine.ts'
 import type { Match } from '../app/match.ts'
 import { matchupOf } from '../app/matchups.ts'
 import { listOf, resourceName } from '../app/messages.ts'
-import { figuresOf, lifeOf } from '../app/sheet.ts'
+import { figuresOf, figuresOfBuilding, lifeOf, type Figure } from '../app/sheet.ts'
 import { loadsOf, workOf } from '../app/work.ts'
 import recursos from '../data/recursos.json'
 import unidades from '../data/unidades.json'
+import type { BuildingType } from '../sim/economy/rules.ts'
 import { RESOURCES } from '../sim/map/types.ts'
 import { UNIT_TYPES, type UnitType } from '../sim/units.ts'
 import { Blazon } from './Blazon.tsx'
@@ -86,19 +87,29 @@ const MINOR = ['cadencia', 'alcance']
 /** Las cifras de un tipo de tropa. Con `brief`, solo el dibujo y el número de las principales. */
 export function Figures({ match, ids: [id], brief = false }: Omit<Props, 'engine'> & { brief?: boolean }) {
   const { type, player } = match.units.data.Unit
+  const figures = figuresOf(match.economy.players[player[id!]!]!.traits, type[id!]!)
+  return <Row figures={brief ? figures.filter(({ id: figure }) => !MINOR.includes(figure)) : figures} brief={brief} />
+}
+
+/** Las de un edificio que dispara. De los demás no enseña nada. */
+export function BuildingFigures({ type }: { type: BuildingType }) {
+  const figures = figuresOfBuilding(type)
+  return figures.length > 0 && <Row figures={figures} />
+}
+
+/** Unas cifras seguidas. Al pasar el cursor por cada una se lee lo que quiere decir. */
+function Row({ figures, brief = false }: { figures: readonly Figure[]; brief?: boolean }) {
   return (
     <dl className="cifras" data-breves={brief || undefined}>
-      {figuresOf(match.economy.players[player[id!]!]!.traits, type[id!]!)
-        .filter(({ id: figure }) => !brief || !MINOR.includes(figure))
-        .map(({ id: figure, name, value, means, boost }) => (
-          <div key={figure} data-mejor={boost && ''} title={`${brief ? `${name} ${value}. ` : ''}${means}${boost ? ` Ya cuenta «${boost}», una ventaja de su civilización.` : ''}`}>
-            <dt>
-              <Sign name={figure} />
-              <span>{name}</span>
-            </dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
+      {figures.map(({ id, name, value, means, boost }) => (
+        <div key={id} data-mejor={boost && ''} title={`${brief ? `${name} ${value}. ` : ''}${means}${boost ? ` Ya cuenta «${boost}», una ventaja de su civilización.` : ''}`}>
+          <dt>
+            <Sign name={id} />
+            <span>{name}</span>
+          </dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
     </dl>
   )
 }

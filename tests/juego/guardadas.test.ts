@@ -482,4 +482,16 @@ describe('partidas de prueba', () => {
     for (let k = 0; k < 21 * TICKS; k++) match.advance(1 / TICKS)
     expect(scoutsOf()).toHaveLength(1)
   })
+
+  it('la de las torres trae tres propias, una rival a la vista y a quién disparar', async () => {
+    const match = await open('torres')
+    const towers = [...match.buildings.all].filter(({ type }) => type === 'torre')
+    expect(towers.filter(({ player }) => player === PLAYER)).toHaveLength(3)
+    expect(towers).toHaveLength(4)
+    const raiders = match.units.all.filter((id) => !match.isMine(id) && match.shows(id))
+    expect(raiders).toHaveLength(8)
+    match.paused = false
+    for (let k = 0; k < 5 * TICKS; k++) match.advance(1 / TICKS)
+    expect(raiders.filter((id) => match.units.data.Health.now[id]! < 60).length).toBeGreaterThan(3)
+  })
 })
