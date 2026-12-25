@@ -1,5 +1,6 @@
 import { Color, type BufferGeometry, type Material } from 'three/webgpu'
 import { float, mix } from 'three/tsl'
+import { centerOf, seatOf } from '../sim/economy/buildings.ts'
 import { createRng } from '../sim/random.ts'
 import { RESOURCES, Suelo, type MapType, type ResourceId } from '../sim/map/types.ts'
 import type { Assets } from './assets.ts'
@@ -43,6 +44,9 @@ const TREES: Record<MapType, TreeKind[]> = {
     { model: 'roble_a', scale: [0.85, 1.1], weight: 1 },
   ],
 }
+
+/** Casillas sin hierba ni piedras alrededor de los centros urbanos con los que se empieza. */
+const YARD = 2.5
 
 export interface Props {
   scatter: Scatter
@@ -186,6 +190,7 @@ export function createProps(land: Landscape, assets: Assets, ambience: Ambience,
     const desert = map.settings.tipo === 'desierto'
     const alpine = map.settings.tipo === 'paso'
     const petals = alpine ? ['flor_blanca', 'flor_malva'] : ['flor_blanca', 'flor_roja', 'flor_malva']
+    const seats = map.bases.map(seatOf).map((seat) => ({ ...centerOf(seat), reach: seat.side / 2 + YARD }))
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const i = y * size + x
@@ -198,7 +203,7 @@ export function createProps(land: Landscape, assets: Assets, ambience: Ambience,
         const turn = spin()
         const size1 = rng.next()
         if (roll > amount) continue
-        if (map.bases.some((b) => (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < 25)) continue
+        if (seats.some((seat) => (x + 0.5 - seat.x) ** 2 + (y + 0.5 - seat.y) ** 2 < seat.reach ** 2)) continue
         const lush = moisture[i]! / 255
         const small = (name: string, material: Material, scale: number, tint: number, shadow = false, stretch = 1, sink = 0) =>
           withMirrors(px, pz, (mx, mz) => put(name, material, { x: mx, z: mz, scale, turn, tint, stretch, sink }, shadow))

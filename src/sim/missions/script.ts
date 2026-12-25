@@ -1,6 +1,6 @@
 import { nearestTo, middleOf, type Board, type Point } from '../ai/camp.ts'
 import { SPIRAL } from '../ai/plots.ts'
-import { centerOf, distanceTo, type Building } from '../economy/buildings.ts'
+import { centerOf, cornerOf, distanceTo, type Building } from '../economy/buildings.ts'
 import { checkSite } from '../economy/placement.ts'
 import { BUILDING_TYPES, BUILDINGS, FOOD, isWalkable, VILLAGER, type Bag, type BuildingType } from '../economy/rules.ts'
 import { refund } from '../economy/treasury.ts'
@@ -318,12 +318,14 @@ export class Script {
     const { map, ground, economy } = this.world
     const { x, y } = this.at(en)
     const half = BUILDINGS[pon].lado / 2
-    const spot = SPIRAL.find(({ x: dx, y: dy, far }) => far <= ASTRAY && checkSite(map, ground, economy.buildings, pon, Math.round(x - half) + dx, Math.round(y - half) + dy).problem === null)
+    // Un centro urbano cae donde en una partida normal: así los cultivos casan igual a su alrededor.
+    const corner = pon === 'centro' ? cornerOf(pon, Math.floor(x), Math.floor(y)) : { x: Math.round(x - half), y: Math.round(y - half) }
+    const spot = SPIRAL.find(({ x: dx, y: dy, far }) => far <= ASTRAY && checkSite(map, ground, economy.buildings, pon, corner.x + dx, corner.y + dy).problem === null)
     if (!spot) {
       if (this.tick === 0) throw new Error(`No cabe «${pon}» cerca de ${JSON.stringify(en)}`)
       return
     }
-    const id = this.world.found(pon, bando, Math.round(x - half) + spot.x, Math.round(y - half) + spot.y)
+    const id = this.world.found(pon, bando, corner.x + spot.x, corner.y + spot.y)
     if (!grupo) return
     this.groupOf(grupo, bando).buildings.push(id)
     if (bando !== HUMAN) this.led.add(-id)

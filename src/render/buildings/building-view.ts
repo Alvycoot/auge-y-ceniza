@@ -33,6 +33,7 @@ export interface Razed {
   player: number
   x: number
   y: number
+  side: number
   done: boolean
 }
 
@@ -53,7 +54,6 @@ interface Kit {
 }
 interface Ruin extends Razed {
   floor: number
-  side: number
   seconds: number
 }
 
@@ -163,33 +163,39 @@ export class BuildingView {
     return copies
   }
 
-  private levelsOf(name: string): Source[] {
-    const { position, paint, index, levels } = this.file.models[name]!
+  private levelsOf(name: string, position = this.file.models[name]!.position): Source[] {
+    const { paint, index, levels } = this.file.models[name]!
     const attributes = { position: new BufferAttribute(position, 3), paint: new BufferAttribute(paint, 4, true) }
     return levels.map(({ start, count }) => ({ index: new BufferAttribute(index.slice(start, start + count), 1), attributes }))
   }
 
-  /** El modelo de un edificio, según de quién sea. Hay dos casas distintas y se van alternando según el sitio. */
-  private kitOf({ type, x, y, player }: Pick<BuildingLook, 'type' | 'x' | 'y' | 'player'>): Kit {
+  /**
+   * El modelo de un edificio, según de quién sea. Hay dos casas distintas y se van alternando según
+   * el sitio. En las partidas de antes, los centros urbanos ocupan menos: es el mismo modelo, encogido.
+   */
+  private kitOf({ type, x, y, side, player }: Pick<BuildingLook, 'type' | 'x' | 'y' | 'side' | 'player'>): Kit {
     const { models, hubs, fires } = this.file
     const civ = this.civs[player]!
     const name = styled(models, type === 'casa' && (x + 7 * y) & 4 ? 'casa_b' : type, civ)
-    let kit = this.kits.get(name)
+    const size = side / BUILDINGS[type].lado
+    const key = size === 1 ? name : `${name} de ${side}`
+    let kit = this.kits.get(key)
     if (kit) return kit
-    const [near, far] = this.levelsOf(name) as [Source, Source]
+    const position = size === 1 ? models[name]!.position : models[name]!.position.map((value) => value * size)
+    const [near, far] = this.levelsOf(name, position) as [Source, Source]
     const hub = hubs[name]
     kit = {
-      near: this.put(name, near, 'acabado'),
-      far: this.put(`${name} de lejos`, far, 'acabado'),
-      site: this.put(`${name} en obras`, near, 'obra'),
-      ghost: this.put(`${name} por colocar`, far, 'fantasma', GHOSTS),
-      fan: hub ? this.put(`aspas de ${name}`, this.levelsOf(styled(models, 'aspas', civ))[0]!, 'aspas') : null,
+      near: this.put(key, near, 'acabado'),
+      far: this.put(`${key} de lejos`, far, 'acabado'),
+      site: this.put(`${key} en obras`, near, 'obra'),
+      ghost: this.put(`${key} por colocar`, far, 'fantasma', GHOSTS),
+      fan: hub ? this.put(`aspas de ${key}`, this.levelsOf(styled(models, 'aspas', civ))[0]!, 'aspas') : null,
       hub: hub ?? [0, 0, 0],
-      fires: fires[name] ?? [],
-      hotspots: hotspots(models[name]!.position),
-      tall: tallest(models[name]!.position),
+      fires: (fires[name] ?? []).map(([fx, fy, fz, blaze]): Fire => [fx * size, fy * size, fz * size, blaze * size]),
+      hotspots: hotspots(position),
+      tall: tallest(position),
     }
-    this.kits.set(name, kit)
+    this.kits.set(key, kit)
     return kit
   }
 
@@ -276,11 +282,10 @@ export class BuildingView {
 
   /** Un edificio se viene abajo: se hunde entre polvo y deja un montón de escombros. */
   collapse(razed: Razed, heightAt: HeightAt): void {
-    const { type, x, y } = razed
+    const { type, x, y, side } = razed
     if (isWalkable(type)) return
-    const { lado: side } = BUILDINGS[type]
     const floor = this.floors.get(razed.building) ?? highest({ x: x - side / 2, y: y - side / 2, side }, heightAt)
-    this.ruins.push({ ...razed, floor, side, seconds: 0 })
+    this.ruins.push({ ...razed, floor, seconds: 0 })
   }
 
   private drawRuins(dt: number): void {
@@ -292,7 +297,7 @@ export class BuildingView {
       if (done && t < 1) {
         // Cae cada vez más deprisa, dando bandazos.
         const shake = 0.05 * (1 - t) * Math.sin(seconds * 47)
-        const { near, tall } = this.kitOf({ type, player, x: x - side / 2, y: z - side / 2 })
+        const { near, tall } = this.kitOf({ type, player, side, x: x - side / 2, y: z - side / 2 })
         near.add(x + shake, floor - (tall + 0.6) * t * t, z + shake * 0.6, 1, player, 0, 0, 0)
       }
       const gone = Math.max(0, (seconds - RUBBLE) / CLEAR)
@@ -325,7 +330,7 @@ export class BuildingView {
       for (let k = 0; k < side * side; k++) this.addTile(this.tileGhost, x + (k % side) + 0.5, y + Math.floor(k / side) + 0.5, player, valid, heightAt)
       return
     }
-    this.kitOf(ghost).ghost.add(x + side / 2, highest({ x, y, side }, heightAt), y + side / 2, 1, player, valid, 0, 0)
+    this.kitOf({ type, player, x, y, side }).ghost.add(x + side / 2, highest({ x, y, side }, heightAt), y + side / 2, 1, player, valid, 0, 0)
   }
 
   /** Olvida las alturas y las ruinas: hay que llamarlo al cambiar de mapa o de partida. */

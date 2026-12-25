@@ -4,6 +4,7 @@ import { canOpen, EVERY, FORMAT, Keeper, KEPT, Saves, troubleText, type Card, ty
 import { lifeOf } from '../../src/app/sheet.ts'
 import { PLAYER, resolveSides } from '../../src/app/sides.ts'
 import { prepareTrial } from '../../src/app/trials.ts'
+import { plotsAround } from '../../src/sim/ai/plots.ts'
 import { describeWork, loadsOf } from '../../src/app/work.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
@@ -440,5 +441,21 @@ describe('partidas de prueba', () => {
       for (const id of [a!, b!, c!]) if (!left.has(id) && !fallen.includes(id)) fallen.push(id)
     }
     expect(fallen).toEqual([b, c, a])
+  })
+
+  it('la del centro urbano trae dos cultivos a cada lado, ya trabajados, y con lo que hay se le da la vuelta entera', async () => {
+    const match = await open('centro')
+    match.paused = false
+    const center = match.buildings.all.find(({ player, type }) => player === PLAYER && type === 'centro')!
+    const fields = () => [...match.economy.buildings.all].filter(({ player, type, done }) => player === PLAYER && type === 'cultivo' && done)
+    expect(fields()).toHaveLength(4)
+    for (let k = 0; k < 10 * TICKS; k++) match.advance(1 / TICKS)
+    expect(fields().every(({ farmer }) => farmer >= 0)).toBe(true)
+    match.selection.set(match.idle)
+    const free = plotsAround(center).filter(({ x, y }) => match.site('cultivo', x, y).problem === null)
+    expect(free).toHaveLength(8)
+    for (const { x, y } of free) expect(match.build('cultivo', x, y, true)).toBe(true)
+    for (let k = 0; k < 60 * TICKS && fields().length < 12; k++) match.advance(1 / TICKS)
+    expect(fields()).toHaveLength(12)
   })
 })

@@ -1,5 +1,6 @@
 import { createNoise2D } from 'simplex-noise'
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, RGFormat } from 'three/webgpu'
+import { centerOf, seatOf } from '../sim/economy/buildings.ts'
 import { fbm } from '../sim/map/relief.ts'
 import { RESOURCES, Suelo, type GameMap } from '../sim/map/types.ts'
 import { clamp, lerp, smoothstep } from '../sim/maths.ts'
@@ -9,6 +10,8 @@ import { createRng } from '../sim/random.ts'
 export const BORDER = 24
 /** Vértices del terreno por casilla. */
 export const SUBDIV = 2
+/** Hasta dónde se nota el suelo pisado alrededor de un centro urbano, en veces lo que mide. */
+const TRODDEN = 1.3
 
 /** Terreno listo para dibujar: más fino que el de la simulación y con borde. */
 export interface Landscape {
@@ -140,7 +143,10 @@ function paintCover(map: GameMap, total: number): { cover: DataTexture; tone: Da
     else if (kind !== 'comida') splash(x, y, 2.6, 0.95, weight[0])
   }
   // Suelo pisado alrededor de cada base.
-  for (const b of bases) splash(b.x + 0.5, b.y + 0.5, 6.5, 0.9, weight[0])
+  for (const seat of bases.map(seatOf)) {
+    const { x, y } = centerOf(seat)
+    splash(x, y, seat.side * TRODDEN, 0.9, weight[0])
+  }
 
   const soft = weight.map((w) => blur(w, size, 1))
   const softDry = blur(dry, size, 2)

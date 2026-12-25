@@ -165,8 +165,8 @@ function flame(): BufferGeometry {
   return s.build()
 }
 
-/** Lados que puede tener un edificio, en casillas. */
-const SIDES = [2, 3, 4, 5]
+/** Lados que puede tener un edificio, en casillas. Los de 5 son los centros urbanos de las partidas de antes. */
+const SIDES = [2, 3, 4, 5, 6]
 
 /** Todo lo que se dibuja alrededor de los edificios y no viene en su archivo. */
 export const createParts = () => ({

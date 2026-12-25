@@ -1,7 +1,7 @@
 import { createRng } from '../../src/sim/random.ts'
 import { solid, type Paint, type Shape } from '../../src/render/shape.ts'
 import { CLOTH, DARK_WOOD, GOLD, PLANK, SHADE, STONE, TRIM, WOOD } from '../../src/render/tones.ts'
-import { amphora, balls, brazier, bush, catapultFrame, cypress, dummy, goldBox, horse, target, torch, weapons } from './goods.ts'
+import { amphora, balls, brazier, bush, catapultFrame, cypress, dummy, goldBox, horse, stall, target, torch, weapons } from './goods.ts'
 import { arch, banner, column, gableWalls, hip, merlons, rampart, steps, tiledGable, tiles } from './masonry.ts'
 import { base, on, own, type Style } from './style.ts'
 import { beam, block, doorway, fence, hay, v, wheel, type Box, type Ground } from './timber.ts'
@@ -338,8 +338,20 @@ const torre = async () => [
 ]
 
 /** Templo con columnas sobre un podio, con el foro delante. */
+/** Fuente de mármol: un pilón redondo y, en medio, una taza más alta. */
+function fountain(s: Shape, x: number, z: number, r: number): void {
+  s.tube(v(x, 0, z), v(x, 0.07, z), r * 1.24, r * 1.24, 10, PALE)
+  s.tube(v(x, 0.07, z), v(x, 0.28, z), r, r * 1.05, 10, MARBLE)
+  s.tube(v(x, 0.27, z), v(x, 0.3, z), r * 0.84, r * 0.84, 10, WATER)
+  column(s, x, 0.28, z, 0.44, 0.07, MARBLE)
+  s.tube(v(x, 0.7, z), v(x, 0.84, z), 0.08, r * 0.56, 8, MARBLE)
+  s.tube(v(x, 0.83, z), v(x, 0.86, z), r * 0.44, r * 0.44, 8, WATER)
+  s.tube(v(x, 0.86, z), v(x, 1.08, z), 0.05, 0.02, 6, GOLD)
+}
+
 const centro = async () => [
-  ...base(5, 'centro-r', GROUND),
+  ...base(6, 'centro-r', GROUND),
+  // El templo está dibujado a otra escala, y aquí crece.
   ...own((s) => {
     const z = -0.42
     const podium: Box = { x: 0, y: 0, z, w: 3.36, h: 0.56, d: 3.3 }
@@ -380,22 +392,25 @@ const centro = async () => [
         s.tri(pick[0]!, pick[1]!, pick[2]!, GOLD, () => (flip ? 0.8 : 1.1))
       }
     }
-    // Foro: estandartes, estanque y cipreses.
-    for (const x of [-1.98, 1.98]) {
-      beam(s, v(x, 0, 1.62), v(x, 1.95, 1.62), 0.04, DARK_WOOD)
-      s.tube(v(x, 1.95, 1.62), v(x, 2.14, 1.62), 0.09, 0.02, 6, GOLD)
-      banner(s, x, 1.86, 1.66, 0.42, 1.02)
-      cypress(s, x, -1.7, 1.75, 0.24)
-      cypress(s, x, -1.02, 1.45, 0.22)
+  }, { z: -0.12, scale: 1.18 }),
+  ...own((s) => {
+    // Foro: una fuente, un puesto de mercado, estandartes y dos filas de cipreses.
+    fountain(s, -2.14, 2.12, 0.46)
+    stall(s, 2.16, 2.02)
+    for (const x of [-2.5, 2.5]) {
+      beam(s, v(x, 0, 1.12), v(x, 2.2, 1.12), 0.045, DARK_WOOD)
+      s.tube(v(x, 2.2, 1.12), v(x, 2.42, 1.12), 0.1, 0.02, 6, GOLD)
+      banner(s, x, 2.1, 1.17, 0.48, 1.16)
+      for (const [k, tall] of [1.95, 1.6, 1.8, 1.5].entries()) cypress(s, x, -2.4 + k * 0.84, tall, 0.25)
     }
-    amphora(s, -1.62, 0, 2.08, 1, TRIM)
-    amphora(s, 1.66, 0, 2.04, 1, TRIM)
-    FIRES.centro!.forEach((spot) => brazier(s, spot))
+    amphora(s, 1.42, 0, 2.6, 1, TRIM)
+    amphora(s, -1.42, 0, 2.6, 1, TRIM)
+    FIRES.centro!.forEach((spot) => brazier(s, spot, 0.73))
   }),
 ]
 
 const FIRES: Style['fires'] = {
-  centro: [[-1.12, 1.02, 1.62, 0.6], [1.12, 1.02, 1.62, 0.6]],
+  centro: [[-1.32, 1.16, 1.75, 0.66], [1.32, 1.16, 1.75, 0.66]],
   torre: [[0.7, 0.5, 0.74, 0.6]],
   cuartel: [[-0.46, 0.98, 1.92, 0.38], [0.46, 0.98, 1.92, 0.38]],
 }

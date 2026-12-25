@@ -1,7 +1,7 @@
 import tropas from '../data/tropas.json' with { type: 'json' }
 import type { Stage } from '../render/view.ts'
 import type { Difficulty } from '../sim/ai/levels.ts'
-import { centerOf, type Building } from '../sim/economy/buildings.ts'
+import { centerOf, seatOf, type Building } from '../sim/economy/buildings.ts'
 import type { Economy, Refusal } from '../sim/economy/economy.ts'
 import type { Site } from '../sim/economy/placement.ts'
 import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, isWalkable, MAX_QUEUE, queueTicks, START, UNIT_COST, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
@@ -184,10 +184,12 @@ export class Match implements Stage {
 
   /** Todos empiezan igual: un centro urbano y unos aldeanos. En una misión, lo que diga su guion. */
   private begin(map: GameMap, army?: number): void {
-    for (const { jugador, x, y } of this.mission ? [] : map.bases) {
-      this.simulation.found('centro', jugador, x, y)
-      if (jugador === PLAYER && army !== undefined) this.simulation.spawn(jugador, composeArmy(army, tropas.ejercito), x + 0.5, y + 7)
-      else this.simulation.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x + 0.5, y + 4.6)
+    for (const base of this.mission ? [] : map.bases) {
+      const { jugador } = base
+      const { x } = centerOf(seatOf(base))
+      this.simulation.found('centro', jugador, base.x, base.y)
+      if (jugador === PLAYER && army !== undefined) this.simulation.spawn(jugador, composeArmy(army, tropas.ejercito), x, base.y + 7)
+      else this.simulation.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x, base.y + 4.6)
     }
     this.simulation.begin()
     this.lookout.update()
@@ -365,7 +367,7 @@ export class Match implements Stage {
     for (const building of this.economy.buildings.all) if (building.player === PLAYER && building.type === 'centro' && building.done) return { ...centerOf(building), building }
     const crowd = this.mission && crowdOf(this.units, this.units.all.filter(this.isMine))
     if (crowd) return { ...crowd, building: null }
-    return this.base ? { x: this.base.x + 0.5, y: this.base.y + 0.5, building: null } : null
+    return this.base ? { ...centerOf(seatOf(this.base)), building: null } : null
   }
 
   isMine = (id: number): boolean => this.units.has(id) && this.units.data.Unit.player[id] === PLAYER

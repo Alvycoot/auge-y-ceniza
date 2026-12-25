@@ -13,8 +13,8 @@ export type GameEvent =
   | { kind: 'broke'; player: number }
   /** Ha caído una unidad. `from` es el bando que la ha derribado, o -1. */
   | { kind: 'died'; player: number; from: number; unit: number; type: number; x: number; y: number; faceX: number; faceY: number }
-  /** Ha caído un edificio o una obra. `loot` es lo que se lleva quien lo derriba, si es de los que saquean. */
-  | { kind: 'razed'; player: number; from: number; building: number; type: BuildingType; x: number; y: number; done: boolean; loot: Bag | null }
+  /** Ha caído un edificio o una obra. `x` e `y` son su centro y `loot`, lo que se lleva quien lo derriba, si es de los que saquean. */
+  | { kind: 'razed'; player: number; from: number; building: number; type: BuildingType; x: number; y: number; side: number; done: boolean; loot: Bag | null }
   /** Han hecho daño a un bando. Como mucho, un aviso por bando y paso. */
   | { kind: 'hurt'; player: number; from: number; what: 'tropa' | 'aldeano' | 'carreta' | 'edificio'; x: number; y: number }
   /** Ha caído una piedra. */

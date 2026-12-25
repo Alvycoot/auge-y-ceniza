@@ -452,7 +452,8 @@ const torre = async () => [
 
 /** Gran salón del jefe: doble tejado, dragones en las puntas y una hoguera delante. */
 const centro: Style['designs'][string] = async (kit) => [
-  ...base(5, 'centro-v', GROUND),
+  ...base(6, 'centro-v', GROUND),
+  // La casa larga está dibujada a otra escala, y aquí crece.
   ...own((s) => {
     const hall: Box = { x: 0, y: 0.28, z: -0.92, w: 3.7, h: 1.16, d: 2.05 }
     block(s, { ...hall, y: 0, h: 0.32, w: 4, d: 2.36 }, STONE)
@@ -475,29 +476,36 @@ const centro: Style['designs'][string] = async (kit) => [
     doorway(s, 0, 0.28, 0.14, 0.78, 1)
     shield(s, v(0, 2.02, 1.16), SOUTH, 0.24)
     for (const [k, x] of [-1.6, -1.12, 1.12, 1.6].entries()) shield(s, v(x, 0.88, 0.14), SOUTH, 0.23, k % 2 === 1)
-    // Hoguera rodeada de piedras, piedra rúnica y mesa.
+  }, { z: -0.1, scale: 1.17 }),
+  ...own((s) => {
+    // Hoguera rodeada de piedras, con dos troncos para sentarse.
     const [fx, , fz] = FIRES.centro![0]!
-    for (let k = 0; k < 9; k++) s.blob(v(fx + Math.cos(k * 0.698) * 0.36, 0.06, fz + Math.sin(k * 0.698) * 0.36), v(0.11, 0.1, 0.11), 0, 0.15, createRng(`hogar-${k}`), k % 2 ? STONE : DARK_STONE)
-    for (let k = 0; k < 4; k++) beam(s, v(fx + Math.cos(k * 1.57) * 0.24, 0.02, fz + Math.sin(k * 1.57) * 0.24), v(fx, 0.34, fz), 0.045, DARK_WOOD)
-    s.box(v(1.9, 0.62, 1.5), v(0.52, 1.24, 0.2), STONE, -0.2, 0.72)
-    for (const [y, w] of [[0.3, 0.34], [0.52, 0.3], [0.74, 0.26]] as const) s.box(v(1.88, y, 1.6), v(w, 0.045, 0.03), CLOTH, -0.2)
-    block(s, { x: 1.05, y: 0.34, z: 2.0, w: 0.95, h: 0.07, d: 0.4 }, PLANK)
-    for (const x of [0.68, 1.42]) block(s, { x, y: 0, z: 2.0, w: 0.09, h: 0.34, d: 0.32 }, WOOD)
-    s.tube(v(-2.06, 0, 0.7), v(-2.06, 2.1, 0.7), 0.05, 0.04, 6, TAR)
+    for (let k = 0; k < 9; k++) s.blob(v(fx + Math.cos(k * 0.698) * 0.4, 0.06, fz + Math.sin(k * 0.698) * 0.4), v(0.12, 0.11, 0.12), 0, 0.15, createRng(`hogar-${k}`), k % 2 ? STONE : DARK_STONE)
+    for (let k = 0; k < 4; k++) beam(s, v(fx + Math.cos(k * 1.57) * 0.27, 0.02, fz + Math.sin(k * 1.57) * 0.27), v(fx, 0.38, fz), 0.05, DARK_WOOD)
+    s.tube(v(fx - 0.86, 0.11, fz - 0.42), v(fx - 0.74, 0.11, fz + 0.4), 0.12, 0.12, 6, LOG)
+    s.tube(v(fx - 0.4, 0.11, fz + 0.76), v(fx + 0.48, 0.11, fz + 0.72), 0.12, 0.12, 6, DARK_LOG)
+    // Mesa larga con sus bancos y jarras, piedra rúnica y bandera.
+    block(s, { x: 1.72, y: 0.36, z: 2.12, w: 1.3, h: 0.07, d: 0.42 }, PLANK)
+    for (const x of [1.22, 2.22]) block(s, { x, y: 0, z: 2.12, w: 0.09, h: 0.36, d: 0.34 }, WOOD)
+    for (const z of [1.74, 2.5]) block(s, { x: 1.72, y: 0.12, z, w: 1.2, h: 0.07, d: 0.16 }, WOOD)
+    for (const [k, x] of [1.3, 1.62, 1.95, 2.18].entries()) s.tube(v(x, 0.43, 2.06 + (k % 2) * 0.14), v(x, 0.55, 2.06 + (k % 2) * 0.14), 0.045, 0.05, 5, k % 2 ? BONE : DARK_WOOD)
+    s.box(v(2.46, 0.68, 1.1), v(0.54, 1.36, 0.22), STONE, -0.25, 0.72)
+    for (const [y, w] of [[0.36, 0.38], [0.64, 0.33], [0.92, 0.27]] as const) s.box(v(2.43, y, 1.2), v(w, 0.1, 0.09), CLOTH, -0.25)
+    s.tube(v(-2.52, 0, 0.72), v(-2.52, 2.5, 0.72), 0.055, 0.045, 6, TAR)
     for (const flip of [1, -1]) {
-      const [a, b, c] = [v(-2.05, 2.06, 0.7 + flip * 0.006), v(-2.05, 1.46, 0.7 + flip * 0.006), v(-1.36, 1.86, 0.74 + flip * 0.006)]
+      const [a, b, c] = [v(-2.51, 2.46, 0.72 + flip * 0.006), v(-2.51, 1.76, 0.72 + flip * 0.006), v(-1.7, 2.22, 0.77 + flip * 0.006)]
       if (flip > 0) s.tri(b, c, a, CLOTH)
       else s.tri(c, b, a, CLOTH, () => 0.7)
     }
     FIRES.centro!.slice(1).forEach((spot) => brazier(s, spot))
   }),
-  ...on(await kit.prop('barrel'), { x: -2.02, z: 1.5, scale: 2.5 }),
-  ...on(await kit.prop('barrel'), { x: -1.98, z: 1.98, scale: 2.4, turn: 0.8 }),
-  ...on(await kit.prop('crate_long_A'), { x: 2.02, z: 0.62, scale: 2.2, turn: 1.5 }),
+  ...on(await kit.prop('barrel'), { x: -1.62, z: 0.5, scale: 2.5 }),
+  ...on(await kit.prop('barrel'), { x: -2.02, z: 0.62, scale: 2.4, turn: 0.8 }),
+  ...on(await kit.prop('crate_long_A'), { x: 1.86, z: 0.5, scale: 2.2 }),
 ]
 
 const FIRES: Style['fires'] = {
-  centro: [[-1.12, 0.22, 1.76, 0.6], [1.28, 0.6, 0.95, 0.6]],
+  centro: [[-1.72, 0.24, 1.86, 0.7], [1.32, 0.62, 1.24, 0.6]],
   torre: [[0.72, 0.5, 0.78, 0.6]],
   cuartel: [[-0.52, 0.92, 1.7, 0.38], [0.52, 0.92, 1.7, 0.38]],
 }

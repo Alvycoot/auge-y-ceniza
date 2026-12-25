@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DIFFICULTIES } from '../../src/sim/ai/levels.ts'
-import { START, VILLAGER } from '../../src/sim/economy/rules.ts'
+import { plotsAround } from '../../src/sim/ai/plots.ts'
+import { BUILDINGS, START, VILLAGER } from '../../src/sim/economy/rules.ts'
 import type { WalkGrid } from '../../src/sim/paths/walk-grid.ts'
 import { TICKS, type Simulation } from '../../src/sim/simulation.ts'
 import { Task } from '../../src/sim/units.ts'
@@ -43,6 +44,21 @@ describe('rival automático', () => {
       expect(sim.economy.players[0]!.stock).toEqual(Object.values(START.reserva))
       run(sim, 10)
       expect(villagersOf(sim, 0)).toHaveLength(START.aldeanos)
+    }
+  })
+
+  it('rodea su centro urbano de cultivos, dos por lado, y no mete nada más en medio', { timeout: 60_000 }, () => {
+    for (const tipo of ['llanura', 'desierto'] as const) {
+      const sim = start('corro', ['dificil', 'nadie'], undefined, tipo)
+      run(sim, 12 * 60)
+      const mine = [...sim.economy.buildings.all].filter(({ player }) => player === 0)
+      const home = mine.find(({ type }) => type === 'centro')!
+      const field = BUILDINGS.cultivo.lado
+      const beside = mine.filter(({ x, y, side }) => x + side > home.x - field && y + side > home.y - field && x < home.x + home.side + field && y < home.y + home.side + field)
+      const plots = plotsAround(home).map(({ x, y }) => `${x},${y}`)
+      const around = beside.filter(({ id }) => id !== home.id)
+      expect(around.length, tipo).toBeGreaterThan(7)
+      for (const { type, x, y } of around) expect([type, plots.includes(`${x},${y}`)], tipo).toEqual(['cultivo', true])
     }
   })
 

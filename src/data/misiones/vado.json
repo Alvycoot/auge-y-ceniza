@@ -32,7 +32,7 @@
     { "pon": "casa", "en": ["base0", 8, -3] },
     { "pon": "cuartel", "en": ["base0", 6, 7] },
     { "pon": "cultivo", "en": ["base0", -5, -2] },
-    { "pon": "cultivo", "en": ["base0", -5, 2] },
+    { "pon": "cultivo", "en": ["base0", -5, 1] },
     { "pon": "torre", "en": ["vado", 2, -5] },
     { "salen": { "aldeano": 8 }, "en": ["base0", 0, 4] },
     { "salen": { "soldado": 5 }, "en": ["vado", 0, -8], "hacia": "vado" },

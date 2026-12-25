@@ -272,7 +272,7 @@ export class Economy {
         refund(winner, loot)
       }
     }
-    this.report({ kind: 'razed', player, from, building: id, type, ...centerOf(building), done, loot })
+    this.report({ kind: 'razed', player, from, building: id, type, ...centerOf(building), side: building.side, done, loot })
     this.buildings.remove(building)
     if (building.solid && !isWalkable(building.type)) this.ground.change(this.buildings.cells(building), 0)
     this.countPeople()

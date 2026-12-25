@@ -60,6 +60,8 @@ describe('partidas guardadas con versiones anteriores', () => {
     const match = new Match(map, paths, { sides: sample.sides, difficulty: 'dificil', saved: sample.match })
     expect(match.simulation.hash()).toBe(sample.hash)
     expect(match.selection.group(1).length).toBeGreaterThan(0)
+    // Los centros urbanos medían entonces una casilla menos por lado, y así se quedan.
+    expect([...match.economy.buildings.all].filter(({ type }) => type === 'centro').map(({ side }) => side)).toEqual([5, 5, 5])
 
     match.paused = false
     const from = match.tick

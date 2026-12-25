@@ -1,7 +1,7 @@
 import { createRng } from '../../src/sim/random.ts'
 import { solid, type Paint, type Ring, type Shape } from '../../src/render/shape.ts'
 import { CLOTH, DARK_WOOD, GOLD, PLANK, SHADE, TRIM, WOOD } from '../../src/render/tones.ts'
-import { amphora, balls, brazier, bush, catapultFrame, dummy, goldBox, horse, palm, target, torch, weapons } from './goods.ts'
+import { amphora, balls, brazier, bush, catapultFrame, dummy, goldBox, horse, palm, stall, target, torch, weapons } from './goods.ts'
 import { banner, canopy, merlons, rampart, steps } from './masonry.ts'
 import { base, on, own, type Style } from './style.ts'
 import { beam, block, fence, hay, v, wheel, type Box, type Ground } from './timber.ts'
@@ -15,6 +15,7 @@ const DARK_ADOBE = solid('#b98a57')
 const LIME = solid('#f2ead8')
 const GRANITE = solid('#c08a78')
 const WATER = solid('#4a9db0')
+const REED = solid('#6d9447')
 const GROUND: Ground = { floor: solid('#cfae78'), edge: [solid('#dcc08e'), solid('#c6a673')] }
 
 const disc = (x: number, y: number, z: number, rx: number, rz = rx): Ring => ({ center: v(x, y, z), u: v(rx, 0, 0), v: v(0, 0, rz) })
@@ -417,8 +418,24 @@ const torre = async () => [
 ]
 
 /** Templo: dos grandes pilonos, sala de columnas con azotea y dos obeliscos en la entrada. */
+/** Estanque sagrado, con matas de papiro en las esquinas. */
+function pond(s: Shape, x: number, z: number, w: number, d: number): void {
+  block(s, { x, y: 0, z, w, h: 0.14, d }, PALE)
+  block(s, { x, y: 0.13, z, w: w - 0.2, h: 0.03, d: d - 0.2 }, WATER)
+  const rng = createRng('papiros')
+  for (const [side, front] of [[-1, -1], [1, -1], [-1, 1]] as const) {
+    for (let k = 0; k < 4; k++) {
+      const [px, pz] = [x + side * (w / 2 - 0.18) + rng.range(-0.08, 0.08), z + front * (d / 2 - 0.18) + rng.range(-0.06, 0.06)]
+      const tip = v(px + rng.range(-0.08, 0.08), rng.range(0.42, 0.62), pz + rng.range(-0.05, 0.05))
+      s.tube(v(px, 0.14, pz), tip, 0.014, 0.012, 3, REED)
+      s.tube(tip, tip.clone().add(v(0, 0.09, 0)), 0.02, 0.08, 5, REED, () => 1.25)
+    }
+  }
+}
+
 const centro = async () => [
-  ...base(5, 'centro-e', GROUND),
+  ...base(6, 'centro-e', GROUND),
+  // El templo está dibujado a otra escala, y aquí crece.
   ...own((s) => {
     // Sala, con el cuerpo central más alto.
     const hall: Box = { x: 0, y: 0, z: -1.06, w: 4.1, h: 1.62, d: 2.3 }
@@ -448,24 +465,31 @@ const centro = async () => [
       else s.quad(a, b, c, d, paint)
     }
     steps(s, { x: 0, y: 0, z: 0.88, w: 1.1 }, 1, 0.1, 0.34, [PALE, SAND])
-    // Avenida: obeliscos, leones de piedra y palmeras.
+  }, { z: -0.06, scale: 1.17 }),
+  ...own((s) => {
+    // Avenida: dos obeliscos y cuatro leones de piedra.
     for (const x of [-1, 1]) {
-      obelisk(s, x * 0.86, 1.6, 2.35, 0.36)
-      block(s, { x: x * 0.42, y: 0, z: 1.98, w: 0.26, h: 0.14, d: 0.56 }, PALE)
-      block(s, { x: x * 0.42, y: 0.14, z: 1.94, w: 0.2, h: 0.16, d: 0.42 }, SAND, 0, 0.9)
-      s.blob(v(x * 0.42, 0.38, 2.12), v(0.1, 0.13, 0.1), 1, 0.02, createRng('leon'), GOLD)
-      block(s, { x: x * 0.42, y: 0.22, z: 2.08, w: 0.24, h: 0.2, d: 0.1 }, CLOTH, 0, 0.7)
-      palm(s, x * 2.04, 1.76, 1.8, -x * 0.16, `centro-e${x}`)
+      obelisk(s, x * 1.02, 1.62, 2.7, 0.4)
+      for (const z of [1.78, 2.46]) {
+        block(s, { x: x * 0.5, y: 0, z, w: 0.28, h: 0.14, d: 0.58 }, PALE)
+        block(s, { x: x * 0.5, y: 0.14, z: z - 0.04, w: 0.21, h: 0.17, d: 0.44 }, SAND, 0, 0.9)
+        s.blob(v(x * 0.5, 0.39, z + 0.15), v(0.105, 0.135, 0.105), 1, 0.02, createRng('leon'), GOLD)
+        block(s, { x: x * 0.5, y: 0.22, z: z + 0.11, w: 0.25, h: 0.21, d: 0.1 }, CLOTH, 0, 0.7)
+      }
+      palm(s, x * 2.58, 1.48, 1.95, -x * 0.14, `centro-e${x}`)
     }
-    amphora(s, -1.62, 0, 2.05, 0.95, CLOTH, LIME)
-    amphora(s, -1.4, 0, 2.16, 0.75)
-    amphora(s, 1.62, 0, 2.05, 0.95, CLOTH, LIME)
+    // Estanque sagrado y puesto de ofrendas.
+    pond(s, -2.02, 2.24, 1.3, 0.84)
+    stall(s, 2.06, 2.0)
+    amphora(s, 1.36, 0, 2.62, 0.95, CLOTH, LIME)
+    amphora(s, 1.16, 0, 2.42, 0.75)
+    amphora(s, -1.2, 0, 2.66, 0.95, CLOTH, LIME)
     FIRES.centro!.forEach((spot) => brazier(s, spot))
   }),
 ]
 
 const FIRES: Style['fires'] = {
-  centro: [[-1.42, 0.62, 1.42, 0.6], [1.42, 0.62, 1.42, 0.6]],
+  centro: [[-1.6, 0.62, 1.5, 0.6], [1.6, 0.62, 1.5, 0.6]],
   torre: [[0.7, 0.5, 0.76, 0.6]],
   cuartel: [[-0.5, 0.98, 1.88, 0.38], [0.5, 0.98, 1.88, 0.38]],
 }

@@ -33,8 +33,8 @@
     { "pon": "casa", "en": ["base0", 7, 3] },
     { "pon": "cuartel", "en": ["base0", -8, 7] },
     { "pon": "galeria", "en": ["base0", 8, 9] },
-    { "pon": "cultivo", "en": ["base0", -5, -1] },
-    { "pon": "cultivo", "en": ["base0", -5, 3] },
+    { "pon": "cultivo", "en": ["base0", -5, -2] },
+    { "pon": "cultivo", "en": ["base0", -5, 1] },
     { "salen": { "aldeano": 9 }, "en": ["base0", 0, 4] },
     { "salen": { "soldado": 6, "arquero": 4 }, "en": ["base0", 0, -7], "hacia": "centro" },
 

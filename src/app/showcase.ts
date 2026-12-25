@@ -1,5 +1,5 @@
 import type { Stage } from '../render/view.ts'
-import { centerOf } from '../sim/economy/buildings.ts'
+import { centerOf, seatOf } from '../sim/economy/buildings.ts'
 import { BUILDINGS, type BuildingType } from '../sim/economy/rules.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
 import type { MissionRules } from '../sim/missions/mission.ts'
@@ -14,7 +14,7 @@ import { NOON } from './weather.ts'
 const TOWN: readonly [type: BuildingType, x: number, y: number][] = [
   ['cuartel', 6, 0],
   ['molino', -6, 1],
-  ['casa', -5, -3],
+  ['casa', -6, -3],
   ['torre', 7, 4],
   ['establo', -10, -1],
   ['casa', -8, 5],
@@ -110,9 +110,11 @@ export class Showcase implements Stage {
   }
 
   /** Levanta el pueblo de un bando, forma a su tropa delante y pone a trabajar a sus aldeanos. */
-  private settle({ jugador: player, x, y }: Base): void {
+  private settle(base: Base): void {
     const { simulation } = this
     const { economy } = simulation
+    const { jugador: player, x, y } = base
+    const { x: middle } = centerOf(seatOf(base))
     simulation.found('centro', player, x, y)
     for (const [type, dx, dy] of TOWN) {
       const corner = this.room(type, player, x + dx, y + dy, { x, y })
@@ -123,9 +125,9 @@ export class Showcase implements Stage {
     const kinds = [...trains.cuartel, ...trains.galeria, ...trains.establo]
     for (const [k, kind] of kinds.entries()) {
       const count = UNIT_STATS[kind]!.clase === 'caballeria' ? RANK.mounted : RANK.foot
-      simulation.spawn(player, Array.from({ length: count }, () => UNIT_TYPES[kind]!), x + 0.5 + (k - (kinds.length - 1) / 2) * 3.4, y + 6.5)
+      simulation.spawn(player, Array.from({ length: count }, () => UNIT_TYPES[kind]!), middle + (k - (kinds.length - 1) / 2) * 3.4, y + 6.5)
     }
-    const hands = simulation.spawn(player, Array.from({ length: HANDS }, () => 'aldeano' as const), x + 0.5, y + 10.5)
+    const hands = simulation.spawn(player, Array.from({ length: HANDS }, () => 'aldeano' as const), middle, y + 10.5)
     const jobs = RESOURCES.map((_, kind) => this.nearest(kind, x, y)).filter((node) => node >= 0)
     for (const [k, id] of hands.entries()) simulation.order({ kind: 'gather', player, units: [id], node: jobs[k % jobs.length]! })
   }

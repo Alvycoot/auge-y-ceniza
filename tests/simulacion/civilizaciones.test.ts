@@ -82,7 +82,7 @@ describe('civilizaciones', () => {
       const sim = new Simulation(map, (grid) => new InstantPaths(grid), { fog: true, rivals: { 0: 'dificil', 1: 'dificil' }, civs })
       for (const { jugador, x, y } of map.bases) {
         sim.found('centro', jugador, x, y)
-        sim.spawn(jugador, squad(5, 'aldeano'), x + 0.5, y + 4.6)
+        sim.spawn(jugador, squad(5, 'aldeano'), x, y + 4.6)
       }
       sim.begin()
       run(sim, 150)

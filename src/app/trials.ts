@@ -1,3 +1,5 @@
+import { plotsAround } from '../sim/ai/plots.ts'
+import { seatOf } from '../sim/economy/buildings.ts'
 import type { BuildingType } from '../sim/economy/rules.ts'
 import { generateMap } from '../sim/map/generate.ts'
 import { normalizeSettings } from '../sim/map/settings.ts'
@@ -36,7 +38,7 @@ const TRIALS: Record<string, (match: Match) => Look | void> = {
     match.me.stock.fill(1500)
     const { x, y } = match.base!
     const { Health } = match.units.data
-    for (const dx of [-5, 5]) put(match, 'cultivo', dx, 1)
+    for (const dx of [-6, 3]) put(match, 'cultivo', dx, 0)
     put(match, 'almacen', 7, -6)
     put(match, 'molino', -9, -4)
     for (const dx of [-8, -4, 4, 8]) put(match, 'casa', dx, -11)
@@ -69,6 +71,23 @@ const TRIALS: Record<string, (match: Match) => Look | void> = {
     match.simulation.spawn(PLAYER, [...Array(8).fill('soldado'), ...Array(5).fill('arquero'), ...Array(3).fill('jinete')], x + 8, y + 9)
     for (const [dx, dy] of [[25, 0], [28, 7], [23, 14]]) match.economy.found('casa', 1, x + dx!, y + dy!)
     return { dx: 13, dy: 9, distance: 60 }
+  },
+  /** Un centro urbano con dos cultivos justos a cada lado, y sitio y aldeanos para acabar de rodearlo o levantar otro centro. */
+  centro(match) {
+    match.me.age = 2
+    match.me.stock.fill(2500)
+    const seat = seatOf(match.base!)
+    const people = match.units.all.filter(match.isMine)
+    for (const { x, y } of plotsAround(seat)) {
+      if (y < seat.y || y >= seat.y + seat.side) continue
+      const field = match.economy.found('cultivo', PLAYER, x, y)
+      match.selection.set([people.pop()!])
+      match.command({ kind: 'building', id: field.id }, x + 1.5, y + 1.5)
+    }
+    match.selection.set([])
+    for (const dx of [-13, -9, 9, 13]) put(match, 'casa', dx, -9)
+    match.simulation.spawn(PLAYER, Array(10).fill('aldeano'), match.base!.x, match.base!.y + 9)
+    return { dx: 0, dy: 2, distance: 36 }
   },
 }
 

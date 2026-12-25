@@ -6,6 +6,7 @@ import { CLOTH, DARK_STONE, DARK_WOOD, GOLD, IRON, PLANK, STRAW, TRIM, WOOD } fr
 import { createHorse } from '../units/horse.ts'
 import { KIND } from '../units/paint.ts'
 import { soupOf, type Soup } from './kit.ts'
+import { canopy } from './masonry.ts'
 import { beam, block, v, wheel } from './timber.ts'
 
 /** Lo que se pone alrededor de los edificios: vasijas, dianas, braseros, árboles y animales. */
@@ -14,6 +15,7 @@ const CLAY = solid('#bf7446')
 const LEAF = solid('#5d8a3c')
 const DARK_LEAF = solid('#3f6b3a')
 const TRUNK = solid('#8a6a4a')
+const FRUIT = [solid('#c4513a'), solid('#e2a93f'), solid('#7f9f42')] as const
 
 const disc = (y: number, r: number, x: number, z: number): Ring => ({ center: v(x, y, z), u: v(r, 0, 0), v: v(0, 0, r) })
 
@@ -169,6 +171,23 @@ export function palm(s: Shape, x: number, z: number, tall: number, lean = 0.2, s
     }
   }
   for (let k = 0; k < 4; k++) s.blob(top.clone().add(v(Math.cos(k * 1.6) * 0.09, -0.08, Math.sin(k * 1.6) * 0.09)), v(0.06, 0.07, 0.06), 0, 0.1, rng, CLAY)
+}
+
+/** Puesto de mercado: un toldo con los dos colores y, delante, una mesa con cestas de fruta. */
+export function stall(s: Shape, x: number, z: number, wide = 1.1): void {
+  const half = wide / 2
+  for (const side of [-1, 1]) {
+    beam(s, v(x + side * (half - 0.07), 0, z + 0.3), v(x + side * (half - 0.07), 0.98, z + 0.3), 0.032)
+    beam(s, v(x + side * (half - 0.07), 0, z - 0.42), v(x + side * (half - 0.07), 1.22, z - 0.42), 0.032)
+    block(s, { x: x + side * (half - 0.14), y: 0, z: z + 0.5, w: 0.07, h: 0.32, d: 0.3 }, WOOD)
+  }
+  canopy(s, [v(x - half, 0.96, z + 0.38), v(x + half, 0.96, z + 0.38), v(x + half, 1.24, z - 0.5), v(x - half, 1.24, z - 0.5)], 6, 0.05)
+  block(s, { x, y: 0.32, z: z + 0.5, w: wide - 0.08, h: 0.06, d: 0.36 }, PLANK)
+  for (const [k, paint] of FRUIT.entries()) {
+    const at = x + (k - 1) * (wide / 3.3)
+    s.tube(v(at, 0.38, z + 0.5), v(at, 0.46, z + 0.5), 0.1, 0.14, 7, STRAW)
+    s.blob(v(at, 0.47, z + 0.5), v(0.115, 0.08, 0.115), 0, 0.15, createRng(`fruta-${k}`), paint)
+  }
 }
 
 /** Escalera de mano. */

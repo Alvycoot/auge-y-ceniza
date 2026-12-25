@@ -3,7 +3,7 @@ import { Rival } from './ai/rival.ts'
 import { Chains, type Errand, type Party, type Squad, type Step } from './chains.ts'
 import type { CivId } from './civs.ts'
 import { Combat, type Order } from './combat/combat.ts'
-import { centerOf, isDamaged, type Building } from './economy/buildings.ts'
+import { centerOf, cornerOf, isDamaged, type Building } from './economy/buildings.ts'
 import { Economy, type EconomyCommand, type SavedEconomy } from './economy/economy.ts'
 import { BUILDINGS, VILLAGER, type BuildingType } from './economy/rules.ts'
 import type { GameEvent } from './events.ts'
@@ -191,8 +191,8 @@ export class Simulation {
 
   /** Pone un edificio terminado con el centro en una casilla. */
   found(type: BuildingType, player: number, x: number, y: number): number {
-    const half = Math.floor(BUILDINGS[type].lado / 2)
-    return this.economy.found(type, player, x - half, y - half).id
+    const corner = cornerOf(type, x, y)
+    return this.economy.found(type, player, corner.x, corner.y).id
   }
 
   remove(id: number): void {

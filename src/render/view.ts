@@ -18,7 +18,7 @@ import camara from '../data/camara.json' with { type: 'json' }
 import ambientes from '../data/ambientes.json'
 import { SHADOW_PRESETS, type Quality } from './quality.ts'
 import type { Shot } from '../sim/combat/combat.ts'
-import { BUILDINGS } from '../sim/economy/rules.ts'
+import { seatOf } from '../sim/economy/buildings.ts'
 import type { GameEvent } from '../sim/events.ts'
 import type { GameMap } from '../sim/map/types.ts'
 import { lerp } from '../sim/maths.ts'
@@ -134,6 +134,8 @@ interface World {
   scene: Scene
   props: Props
   marks: Marks
+  /** Lo mismo, pero solo lo que tapan los edificios. */
+  hidden: Marks
   fog: WarFog
   light: Daylight
   /** La niebla de los valles que hay de día y al amanecer, de 0 a 1. */
@@ -248,9 +250,7 @@ export class View {
 
   setMap(map: GameMap): void {
     const land = createLandscape(map)
-    const { lado: side } = BUILDINGS.centro
-    const corner = (at: number) => at - (side - 1) / 2
-    this.founded = { version: 0, all: map.bases.map(({ x, y, jugador }) => ({ id: jugador + 1, type: 'centro', player: jugador, x: corner(x), y: corner(y), side, work: 1, effort: 1, done: true, solid: true, health: 1, strength: 1 })) }
+    this.founded = { version: 0, all: map.bases.map((one) => ({ id: one.jugador + 1, type: 'centro', player: one.jugador, ...seatOf(one), work: 1, effort: 1, done: true, solid: true, health: 1, strength: 1 })) }
     this.buildings.forget()
     const previous = this.world?.land
     this.terrain = { size: map.size, maxHeight: land.maxHeight, heightAt: land.heightAt }
@@ -287,8 +287,9 @@ export class View {
     CROP_LIGHT.value = quality.hojas ? 0.6 : 0
     const props = createProps(land, assets, ambience, { relief: quality.relieve, leaves: quality.hojas, detail: quality.detalle })
     const marks = new Marks(land.depth, land.side)
-    marks.mesh.layers.set(SIGN_LAYER)
-    scene.add(terrain, props.scatter.group, props.falling.group, this.buildings.group, this.units.group, this.shots.group, this.effects.group, marks.mesh, this.life.mesh)
+    const hidden = new Marks(land.depth, land.side, true)
+    for (const { mesh } of [marks, hidden]) mesh.layers.set(SIGN_LAYER)
+    scene.add(terrain, props.scatter.group, props.falling.group, this.buildings.group, this.units.group, this.shots.group, this.effects.group, marks.mesh, hidden.mesh, this.life.mesh)
     if (water) scene.add(water.mesh)
 
     const pipeline = createPipeline(this.renderer, scene, this.camera, quality, quality.niebla ? (depth) => createMist(land.map, assets, this.camera, fog, light, csm, depth) : null)
@@ -297,6 +298,7 @@ export class View {
       scene,
       props,
       marks,
+      hidden,
       fog,
       light,
       mist: ambience.niebla,
@@ -311,6 +313,7 @@ export class View {
         light.dispose()
         props.dispose()
         marks.dispose()
+        hidden.dispose()
         fog.dispose()
         const materials = new Set<{ dispose(): void }>()
         for (const object of [...terrain.children, ...(water ? [water.mesh] : [])] as Mesh[]) {
@@ -425,7 +428,7 @@ export class View {
     for (const event of news) {
       if (event.kind === 'died') this.units.fell(event, heightAt)
       else if (event.kind === 'razed') {
-        const { lado: side } = BUILDINGS[event.type]
+        const { side } = event
         const y = heightAt(event.x, event.y)
         this.buildings.collapse(event, heightAt)
         effects.dust(event.x, y, event.y, side * 0.62, event.done ? 14 + side * 6 : 10)
@@ -463,14 +466,16 @@ export class View {
     })
   }
 
-  private placeUnits({ land, marks }: World, dt: number): void {
+  private placeUnits({ land, marks, hidden }: World, dt: number): void {
     const { stage, units } = this
     units.group.visible = stage !== null
     marks.begin()
+    hidden.begin()
     if (stage) {
       const { shows, between, stepsPerSecond } = stage
       units.update({ units: stage.units, shows, sources: stage.nodes.kind, between, stepsPerSecond, camera: this.camera, pixels: this.renderer.domElement.height, heightAt: land.heightAt, onHit: this.showHit, onWork: (trade, x, z) => this.listener?.work(trade, x, z) }, dt)
-      drawRoute(marks, stage.route, units.shown, this.seconds, this.focus?.distance ?? 0)
+      // Lo que se manda y lo que se coloca se tiene que ver también detrás de un edificio.
+      for (const sheet of [marks, hidden]) drawRoute(sheet, stage.route, units.shown, this.seconds, this.focus?.distance ?? 0)
       const { radius } = stage.units.data.Unit
       const tone = stage.watching ? WATCHED : SELECTED
       for (const id of stage.selected) marks.ring(units.shown.x[id]!, units.shown.z[id]!, radius[id]! * 1.22, tone)
@@ -490,9 +495,10 @@ export class View {
         else marks.ring(x, z, size, foe ? FOE : HOVER, !foe)
       }
       for (const { x, y, side } of stage.chosen) marks.frame(x, y, side, tone)
-      for (const { x, y, allowed } of stage.ghost?.cells ?? []) marks.tile(x, y, allowed ? FREE : TAKEN)
+      for (const sheet of [marks, hidden]) for (const { x, y, allowed } of stage.ghost?.cells ?? []) sheet.tile(x, y, allowed ? FREE : TAKEN)
     }
     marks.end()
+    hidden.end()
   }
 
   private placeLife(dt: number): void {

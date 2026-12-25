@@ -38,7 +38,7 @@ describe('avisos', () => {
   })
 
   it('dice quién derriba qué, y quién deja la partida', () => {
-    const razed = { kind: 'razed', building: 3, type: 'torre', x: 0, y: 0, done: true, loot: null } as const
+    const razed = { kind: 'razed', building: 3, type: 'torre', x: 0, y: 0, side: 2, done: true, loot: null } as const
     expect(told({ ...razed, player: 0, from: 1 })).toEqual({ text: 'Han derribado tu torre', tone: 'mal' })
     expect(told({ ...razed, player: 0, from: 1, done: false })?.text).toBe('Han destruido una obra: torre')
     expect(told({ ...razed, player: 1, from: 0 })?.tone).toBe('bien')
@@ -49,7 +49,7 @@ describe('avisos', () => {
   })
 
   it('dice el botín a quien se lo lleva y a quien lo pierde', () => {
-    const razed = { kind: 'razed', building: 3, type: 'torre', x: 0, y: 0, done: true, loot: [0, 20, 0, 35] } as const
+    const razed = { kind: 'razed', building: 3, type: 'torre', x: 0, y: 0, side: 2, done: true, loot: [0, 20, 0, 35] } as const
     expect(told({ ...razed, loot: [...razed.loot], player: 1, from: 0 })?.text).toBe('Has derribado un edificio rival: torre. Botín: 20 de madera y 35 de piedra')
     expect(told({ ...razed, loot: [...razed.loot], player: 0, from: 1 })?.text).toBe('Han derribado tu torre. Se llevan un botín')
   })

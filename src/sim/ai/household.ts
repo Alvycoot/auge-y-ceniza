@@ -5,7 +5,7 @@ import { clamp } from '../maths.ts'
 import { TICKS } from '../ticks.ts'
 import { Task, UNIT_STATS, UNIT_TYPES } from '../units.ts'
 import { gapBetween, nearestTo, WORTH, worthOf, type Board, type Camp, type Point, type Self } from './camp.ts'
-import { findPlot } from './plots.ts'
+import { findField, findPlot, plotsAround } from './plots.ts'
 
 const WOOD = RESOURCES.indexOf('madera')
 /** Reparto de los aldeanos entre comida, madera, oro y piedra, según la edad. Luego se corrige con lo que falta y lo que sobra. */
@@ -25,7 +25,7 @@ const FAR_FOOD = 34
 const ABROAD = 40
 /** Reservas a partir de las que ya no mira en qué gasta. */
 const PLENTY = 250
-/** Cultivos que se ponen alrededor de un molino o de un centro. */
+/** Cultivos que se ponen alrededor de un molino o de un centro, si no casan justo con él. */
 const FIELDS = 9
 /** Casillas a las que huye un aldeano de un rival que ve venir, y a las que no se acerca a trabajar. */
 const FEAR = 6
@@ -412,23 +412,27 @@ export class Household {
     return waiting < 1 + level.obras && this.reserve(BUILDING_COST.cultivo) && this.sow(id)
   }
 
-  /** Prepara un cultivo junto al molino o el centro que menos tenga. */
+  /** Prepara un cultivo junto al molino o el centro que menos lleno esté. */
   private sow(id: number): boolean {
-    const { camp } = this
+    const { camp, board } = this
+    const { player } = this.self
     const fields = camp.buildings.filter(({ type }) => isWalkable(type)).map(centerOf)
     const homes = camp.buildings
       .filter(({ id: building, type, done }) => done && accepts(type, FOOD) && (this.postponed.get(`campo${building}`) ?? 0) <= camp.tick)
-      .map((building) => ({ id: building.id, at: centerOf(building), fields: fields.filter((field) => gapBetween(field, centerOf(building)) < 8).length }))
-      .filter((home) => home.fields < FIELDS && !this.isScary(home.at))
-      .sort((a, b) => a.fields - b.fields || a.id - b.id)
-    for (const home of homes) {
-      const plot = findPlot(this.board, this.self.player, 'cultivo', home.at, { from: 2.5, to: 8 })
+      .map((building) => {
+        const at = centerOf(building)
+        return { building, at, full: fields.filter((field) => gapBetween(field, at) < 8).length / (plotsAround(building).length || FIELDS) }
+      })
+      .filter(({ full, at }) => full < 1 && !this.isScary(at))
+      .sort((a, b) => a.full - b.full || a.building.id - b.building.id)
+    for (const { building } of homes) {
+      const plot = findField(board, player, building)
       if (plot) {
-        this.board.order({ kind: 'build', player: this.self.player, units: [id], type: 'cultivo', ...plot, later: false })
+        board.order({ kind: 'build', player, units: [id], type: 'cultivo', ...plot, later: false })
         return true
       }
       // Aquí no caben más, de momento.
-      this.postponed.set(`campo${home.id}`, camp.tick + 3 * RETRY * TICKS)
+      this.postponed.set(`campo${building.id}`, camp.tick + 3 * RETRY * TICKS)
     }
     // Hace falta otro molino, en un sitio despejado.
     BUILDING_COST.cultivo.forEach((amount, k) => (this.purse[k]! += amount))

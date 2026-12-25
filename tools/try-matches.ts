@@ -68,7 +68,7 @@ function play(job: Job): Result {
   const sim = new Simulation(map, (grid) => (paths = new TimedPaths(grid)), { fog: true, rivals, civs })
   for (const { jugador, x, y } of map.bases) {
     sim.found('centro', jugador, x, y)
-    sim.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x + 0.5, y + 4.6)
+    sim.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x, y + 4.6)
   }
   sim.begin()
   const { Unit, Job: Work } = sim.units.data

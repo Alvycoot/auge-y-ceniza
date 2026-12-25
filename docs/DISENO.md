@@ -58,6 +58,7 @@ Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los coste
 - **Agotamiento.** Árboles, matas y minas se acaban y dejan el paso libre. Los cultivos no se agotan, pero en cada uno trabaja un solo aldeano.
 - **Construir.** Se paga al colocar la obra. Varios aldeanos la acaban antes, aunque cada uno que se suma rinde algo menos. Al terminar vuelven a lo que hacían, o empiezan a usar lo que han levantado.
 - **Dónde.** No se puede construir encima de nada, pegado a otro edificio, en cuesta ni cerrando un paso.
+- **Medidas.** El centro urbano ocupa seis casillas por lado y un cultivo, tres. Por eso caben justos a su alrededor, sin huecos: dos por lado y uno en cada esquina, doce en total. Alrededor de un molino caben ocho. En toda base hay sitio llano para los doce desde el principio, y el rival también los pone así.
 - **Población.** Casas y centros urbanos dan sitio, hasta 200 habitantes. La catapulta ocupa tres plazas.
 - **Entrenar.** Hasta diez en cola por edificio, y se paga al pedir. Cancelar lo devuelve todo; derribar una obra devuelve lo que no se había gastado. Cada edificio tiene un punto de reunión, y si está sobre un recurso, los aldeanos nuevos van directos a él.
 - **Edades.** Se pasa desde el centro urbano, pagando comida y oro.
@@ -122,7 +123,7 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
   - Lo que ya no se puede cumplir se salta: un rival que ha caído, una obra que ha acabado otro.
   - Firefox abre siempre su propio menú con mayúsculas y clic derecho, y una página no lo puede evitar. En Chrome y Edge no pasa.
 - Con varios edificios iguales elegidos, lo que se pide se reparte: cada encargo va al que antes acabaría lo que tiene en marcha. Cinco soldados en cinco cuarteles salen a la vez, uno de cada uno. Solo se eligen juntos edificios iguales y terminados, y derribar es siempre de uno en uno.
-- Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos.
+- Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos. Lo que se coloca y el camino de las órdenes se adivinan a través de lo que los tape, como un templo.
 - En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la propia de la civilización.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
 - Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar. Una misma tecla puede servir para una cosa con tropas y para otra con aldeanos o en un edificio.

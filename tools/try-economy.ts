@@ -8,6 +8,7 @@
  */
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
+import { plotsAround } from '../src/sim/ai/plots.ts'
 import { distanceTo, type Building } from '../src/sim/economy/buildings.ts'
 import { accepts, AGES, BUILDINGS, isWalkable, type BuildingType } from '../src/sim/economy/rules.ts'
 import { generateMap } from '../src/sim/map/generate.ts'
@@ -128,7 +129,7 @@ class Bot {
         if (kind !== kindOf('comida')) continue
         const free = mine.find((b) => isWalkable(b.type) && b.done && b.farmer < 0)
         if (free) this.sim.order({ kind: 'work', player: 0, units: [id], building: free.id })
-        else if (pending.filter(({ type }) => type === 'cultivo').length < 2 && me.stock[1]! >= BUILDINGS.cultivo.coste.madera!) this.raise('cultivo', [id], this.base, 3)
+        else if (pending.filter(({ type }) => type === 'cultivo').length < 2 && me.stock[1]! >= BUILDINGS.cultivo.coste.madera!) this.plant([id], center)
         else continue
         working[kind]!++
         break
@@ -166,6 +167,13 @@ class Bot {
     return ids.toSorted((a, b) => Math.hypot(Position.x[a]! - x, Position.y[a]! - y) - Math.hypot(Position.x[b]! - x, Position.y[b]! - y))[0]!
   }
 
+  /** Un cultivo más: pegado al centro, dos por lado, y cerca cuando ya no quepan. */
+  plant(units: number[], center: Building): void {
+    const plot = plotsAround(center).find(({ x, y }) => this.sim.economy.site(0, 'cultivo', x, y).problem === null)
+    if (plot) this.sim.order({ kind: 'build', player: 0, units, type: 'cultivo', ...plot, later: false })
+    else this.raise('cultivo', units, this.base, 3)
+  }
+
   /** Construye lo más cerca posible de un punto, dejando un margen y sin irse muy lejos. ¿Ha encontrado sitio? */
   raise(type: BuildingType, units: number[], { x, y }: { x: number; y: number }, margin: number, reach = 28): boolean {
     const { economy } = this.sim
@@ -193,7 +201,7 @@ function play(job: Job): Result {
   const sim = new Simulation(map, (grid) => new InstantPaths(grid))
   const base = map.bases[0]!
   sim.found('centro', 0, base.x, base.y)
-  sim.spawn(0, Array.from({ length: 5 }, () => 'aldeano'), base.x + 0.5, base.y + 4.5)
+  sim.spawn(0, Array.from({ length: 5 }, () => 'aldeano'), base.x, base.y + 4.6)
   const bot = new Bot(sim, base)
   const { Position, Job, Unit } = sim.units.data
   const goals: Record<string, number> = { '10 ald': NaN, '20 ald': NaN, '30 ald': NaN, [AGES[1]!.corto]: NaN, [AGES[2]!.corto]: NaN }

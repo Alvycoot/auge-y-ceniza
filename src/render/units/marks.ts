@@ -1,4 +1,4 @@
-import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshBasicNodeMaterial, PlaneGeometry, type DataTexture, type Node } from 'three/webgpu'
+import { DynamicDrawUsage, GreaterDepth, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshBasicNodeMaterial, PlaneGeometry, type DataTexture, type Node } from 'three/webgpu'
 import { atan, attribute, cameraPosition, clamp, float, floor, Fn, fract, fwidth, length, max, mix, positionGeometry, select, smoothstep, step, texture, vec2, vec3, vec4 } from 'three/tsl'
 import { BORDER, SUBDIV } from '../landscape.ts'
 import { DIGIT, digitsTexture } from './digits.ts'
@@ -12,6 +12,9 @@ const FRAME = 0.14
 const LIFT = 0.05
 /** Lo que se acercan a la cámara las señales de un árbol o una mina, para que no las tape la copa. En pantalla caen en el mismo sitio. */
 const AHEAD = 3
+/** Cuánto se ven las señales a través de lo que las tapa. Las casillas, más que al descubierto: su color tiene que distinguirse sobre cualquier tejado. */
+const THROUGH = 0.5
+const TILE_THROUGH = 2.2
 
 export type Tone = readonly [r: number, g: number, b: number, alpha: number]
 
@@ -48,8 +51,11 @@ export class Marks {
   private readonly buffer = new InstancedInterleavedBuffer(this.data, 8)
   private count = 0
 
-  /** `heights` guarda en su primer canal la altura del suelo dibujado. */
-  constructor(heights: DataTexture, side: number) {
+  /**
+   * `heights` guarda en su primer canal la altura del suelo dibujado. Con `behind` se ve justo lo contrario
+   * de lo normal: solo lo que queda tapado, para adivinar lo que hay detrás de un edificio.
+   */
+  constructor(heights: DataTexture, side: number, behind = false) {
     const plane = new PlaneGeometry(2, 2, 4, 4).rotateX(-Math.PI / 2)
     const geometry = new InstancedBufferGeometry()
     geometry.setIndex(plane.index)
@@ -61,7 +67,8 @@ export class Marks {
 
     // Las señales son de quien juega: la niebla no las tapa.
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false })
-    material.name = 'Señales'
+    material.name = behind ? 'Señales tapadas' : 'Señales'
+    if (behind) material.depthFunc = GreaterDepth
     const spot = attribute<'vec4'>('spot', 'vec4')
     const tone = attribute<'vec4'>('tone', 'vec4')
     material.positionNode = Fn(() => {
@@ -120,12 +127,15 @@ export class Marks {
       const strung = kind.greaterThan(6.5)
       const shape = select(chosen, max(ring, edge.mul(0.5)), select(framed, max(bar, rim.mul(0.5)), select(numbered, badge, select(strung, beaded, tile))))
       const alpha = select(kind.greaterThan(0.5).and(kind.lessThan(2.5)), select(kind.lessThan(1.5), max(dash, dot), post).mul(fade), shape)
+      const through = behind ? select(kind.equal(TILE), float(TILE_THROUGH), float(THROUGH)) : float(1)
       const lit = select(chosen, ring, select(framed, bar, select(numbered, hoop, select(strung, bead, float(1)))))
       const color = mix(vec3(0.03, 0.02, 0.015), tone.xyz, lit)
-      return vec4(mix(color, vec3(1, 0.97, 0.9), select(numbered, figure, float(0))), alpha.mul(tone.w))
+      return vec4(mix(color, vec3(1, 0.97, 0.9), select(numbered, figure, float(0))), alpha.mul(tone.w).mul(through).clamp())
     })()
     this.mesh = new Mesh(geometry, material)
-    this.mesh.name = 'Señales'
+    this.mesh.name = material.name
+    // Lo tapado va antes que lo demás que se transparenta: la silueta de lo que se coloca no tapa nada.
+    if (behind) this.mesh.renderOrder = -2
     this.mesh.frustumCulled = this.mesh.matrixAutoUpdate = false
   }
 

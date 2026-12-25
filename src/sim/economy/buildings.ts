@@ -1,3 +1,4 @@
+import type { Base } from '../map/types.ts'
 import { BUILDINGS, effortOf, healthAt, isWalkable, type BuildingType } from './rules.ts'
 
 /** Adónde van las unidades recién entrenadas: a un sitio, a un recurso o a otro edificio. */
@@ -142,3 +143,12 @@ export function distanceTo({ x, y, side }: Pick<Building, 'x' | 'y' | 'side'>, p
 export const isDamaged = ({ done, health, strength }: Pick<Building, 'done' | 'health' | 'strength'>) => done && health < strength
 
 export const centerOf = ({ x, y, side }: Pick<Building, 'x' | 'y' | 'side'>) => ({ x: x + side / 2, y: y + side / 2 })
+
+/** La esquina noroeste de un edificio puesto sobre una casilla. Los de lado par no tienen una en medio: les sobra al norte y al oeste. */
+export function cornerOf(type: BuildingType, x: number, y: number): { x: number; y: number } {
+  const half = Math.floor(BUILDINGS[type].lado / 2)
+  return { x: x - half, y: y - half }
+}
+
+/** El sitio del centro urbano con el que se empieza en una base. */
+export const seatOf = ({ x, y }: Base) => ({ ...cornerOf('centro', x, y), side: BUILDINGS.centro.lado })

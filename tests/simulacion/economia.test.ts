@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Building } from '../../src/sim/economy/buildings.ts'
+import { plotsAround } from '../../src/sim/ai/plots.ts'
+import { seatOf, type Building } from '../../src/sim/economy/buildings.ts'
 import { AGES, BUILDINGS, BUILDING_COST, bagOf, LOAD, START, UNIT_COST } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
-import { RESOURCES, type ResourceId } from '../../src/sim/map/types.ts'
+import { MAP_TYPES, RESOURCES, type ResourceId } from '../../src/sim/map/types.ts'
 import { InstantPaths, type PathSource } from '../../src/sim/paths/service.ts'
 import type { WalkGrid } from '../../src/sim/paths/walk-grid.ts'
 import { Simulation } from '../../src/sim/simulation.ts'
@@ -278,6 +279,47 @@ describe('cultivos', () => {
     sim.order({ kind: 'stop', player: 0, units: [farmers[0]!] })
     run(sim, 0.1)
     expect(buildings(sim)[1]!.farmer).toBe(-1)
+  })
+
+  it('casan justo alrededor de un centro urbano, dos por lado, y de un molino, uno', () => {
+    const around = (side: number) => plotsAround({ x: 10, y: 10, side }).map(({ x, y }) => [x, y])
+    expect(around(BUILDINGS.centro.lado).slice(0, 8)).toEqual([[10, 7], [13, 7], [7, 10], [16, 10], [7, 13], [16, 13], [10, 16], [13, 16]])
+    expect(around(BUILDINGS.centro.lado).slice(8)).toEqual([[7, 7], [16, 7], [7, 16], [16, 16]])
+    expect(around(BUILDINGS.molino.lado)).toHaveLength(8)
+    // Con cinco casillas, las de los centros de antes, no hay manera.
+    expect(around(5)).toEqual([])
+  })
+
+  it.each(MAP_TYPES)('en %s, los doce del centro urbano caben desde el principio en cualquier base', (tipo) => {
+    for (const semilla of ['corro', 'huerta', 'siega']) {
+      const map = generateMap(normalizeSettings({ semilla, tipo, tamano: 'pequeno', jugadores: 4 }))
+      const sim = simulate(map)
+      for (const base of map.bases) {
+        const center = sim.economy.buildings.get(sim.found('centro', base.jugador, base.x, base.y))!
+        expect(center).toMatchObject(seatOf(base))
+        for (const { x, y } of plotsAround(center)) {
+          expect(sim.economy.site(base.jugador, 'cultivo', x, y).problem, `${semilla}, base ${base.jugador}, en ${x - base.x},${y - base.y}`).toBeNull()
+          sim.economy.found('cultivo', base.jugador, x, y)
+        }
+      }
+    }
+  })
+
+  it('con el centro urbano rodeado del todo, nadie se estorba y los aldeanos nuevos salen igual', () => {
+    const { sim, center, units } = settle(12)
+    rich(sim)
+    sim.economy.found('casa', 0, 34, 20)
+    const fields = plotsAround(sim.economy.buildings.get(center)!).map(({ x, y }) => sim.economy.found('cultivo', 0, x, y).id)
+    fields.forEach((building, k) => sim.order({ kind: 'work', player: 0, units: [units[k]!], building }))
+    run(sim, 20)
+    const before = stock(sim, 'comida')
+    run(sim, 180)
+    expect(stock(sim, 'comida') - before).toBeGreaterThan(BUILDINGS.cultivo.cosecha! * 180 * 12 * 0.75)
+    sim.order({ kind: 'rally', player: 0, building: center, x: 20, y: 38 })
+    sim.order({ kind: 'train', player: 0, building: center, unit: 'aldeano' })
+    run(sim, 40)
+    const newest = sim.units.all.find((id) => !units.includes(id))!
+    expect(position(sim, newest).y).toBeGreaterThan(35)
   })
 })
 

@@ -21,7 +21,7 @@ function begin(map: GameMap, paths = instant): Simulation {
   const sim = new Simulation(map, paths, RULES)
   for (const { jugador, x, y } of map.bases) {
     sim.found('centro', jugador, x, y)
-    sim.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x + 0.5, y + 4.6)
+    sim.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x, y + 4.6)
   }
   sim.begin()
   return sim
@@ -51,8 +51,10 @@ describe('guardar una partida', () => {
   it('al recuperarla sigue paso a paso igual que si no se hubiera parado', { timeout: 120_000 }, () => {
     const original = begin(mapOf('guardada'))
     const seen = { units: 0, shots: 0, fields: 0, attacks: 0 }
-    for (const minute of [1, 6, 11, 14]) {
+    for (const minute of [1, 6, 10, 13]) {
       run(original, minute * 60 - original.tick / TICKS)
+      // Las dos últimas, en plena pelea: se espera a que haya flechas por el aire.
+      while (minute > 9 && original.combat.shots.length === 0) original.step()
       const saved = original.save()
       const copy = reload(original, instant, saved)
       expect(compare(original, copy), `minuto ${minute}, recién cargada`).toEqual([])

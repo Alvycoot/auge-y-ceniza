@@ -26,7 +26,7 @@ Es la primera de varias ediciones sobre la misma base, cada una con su estilo gr
 
 `node tools/try-missions.ts paso,vado facil,normal,dificil 6 detalle` juega misiones enteras, y `todas` las seis; cada dificultad la juega alguien de su nivel. Pásalo al tocar una misión, un arma o un coste. Fácil y normal se tienen que ganar casi siempre, y difícil, más de la mitad de las veces. Una persona tarda entre una vez y media y el doble.
 
-`localhost:5173/?prueba=cuarteles`, `ficha` o `cadena` deja guardada, en «Continuar», una partida ya preparada para probar un cambio. Están en `src/app/trials.ts`, solo existen en desarrollo y conviene añadir una con cada cambio que quien juega tenga que probar.
+`localhost:5173/?prueba=cuarteles`, `ficha`, `cadena` o `centro` deja guardada, en «Continuar», una partida ya preparada para probar un cambio. Están en `src/app/trials.ts`, solo existen en desarrollo y conviene añadir una con cada cambio que quien juega tenga que probar.
 
 Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bucle, y `engine.match.advance(1 / 60)` seguido de `view.render(1 / 60)` avanza un fotograma. Para que se muevan también los paneles y lo que señala el cursor, añade `engine.commander.update()` y `engine.pulse(performance.now())`.
 
@@ -97,6 +97,9 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Un hueco pequeño que se quedaría sin salida se cierra con el edificio (`pockets`). Si lo que se cierra es un paso de verdad, no se puede construir.
 - Al terminar una obra, cada aldeano va a la siguiente que tenga cerca o encargada; si no hay, usa lo que ha levantado o vuelve a lo que hacía.
 
+- Las medidas del centro urbano, el cultivo y el molino están pensadas para casar: seis casillas, tres y tres. `plotsAround` dice dónde van los cultivos, y una prueba comprueba que caben en cualquier base.
+- Con el lado par no hay casilla en medio: dónde cae un edificio lo dicen `cornerOf` y, para el centro con el que se empieza, `seatOf`.
+- Lo que mide un edificio que ya está puesto es `building.side`, no lo que diga `edificios.json`. En las partidas guardadas con la versión 0.8 los centros urbanos son de 5×5: siguen así, y `kitOf` los dibuja con el mismo modelo más pequeño.
 - Un árbol puede formar parte de un muro: `Sides` sabe desde qué lado se llega a cada recurso. Sin eso, los aldeanos lo rodean y acaban al otro lado del mapa.
 
 ## Campaña
@@ -137,6 +140,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - El dibujo y los paneles preguntan a `Lookout` qué se ve, nunca a la economía: los edificios rivales se enseñan como se vieron la última vez, aunque ya no existan.
 - El rival decide con `sight.known` y `sight.seesAt`. Si mira la vida o el sitio de algo que no ve, hace trampas.
 - Cuando un recurso se llena o se agota, los aldeanos pasan solos al de al lado, y puede ser de otro bando. El rival lo mira con `isForeign` antes de recoger o construir.
+- A quien ya ha llegado a donde iba no le repitas la orden. Con ochenta soldados, mandar otra vez a los que se iban parando hacía que se quitaran el puesto unos a otros, y el ataque no seguía nunca.
 - La casa (`household.ts`) y el ejército (`warband.ts`) del rival piensan por turnos; sus órdenes pasan por `refusesBuilding` y `site` como las de cualquiera.
 
 ## Efectos gráficos
@@ -144,6 +148,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Uno que se pueda quitar se apunta en cuatro sitios: `SWITCHES`, en `quality.ts`; los tres niveles de `calidad.json`; `EFFECTS`, en `GraphicsSettings.tsx`, y una medida «sin …» en `benchmark.ts`.
 - Cada pase que vuelve a dibujar la escena cuesta de entrada entre 0,1 y 0,2 ms. Por eso el resplandor solo dibuja lo que arde (`GLOW_LAYER`) y no hace nada si no hay fuego a la vista, y el reflejo, si no hay agua.
 - Las señales para quien juega, como los aros, los números de una ruta y las barras de vida, van en `SIGN_LAYER`: no se reflejan.
+- Las casillas donde se coloca algo y el camino de las órdenes se dibujan dos veces: en `marks` y en `hidden`, que solo enseña lo que queda detrás de un edificio.
 - El sol, el cielo y la bruma de `Daylight` son siempre los mismos objetos, y los sombreadores los leen con `uniform(objeto)`. Cámbialos por dentro, sin sustituirlos.
 - La hora y la niebla salen de `weatherAt` con los segundos de partida: toda partida empieza al amanecer. La `niebla` de una misión solo se ve; quien tapa a los rivales es la niebla de guerra.
 - El contorno compara la profundidad de cada punto con la de al lado, así que solo existe en los pases que se la dan al material (`Scenery`).

@@ -21,6 +21,8 @@ const SQUAD = 8
 /** Pasos que insiste en un edificio al que no consigue hacer daño, y los que lo deja en paz. */
 const INSIST = 25 * TICKS
 const SHUN = 60 * TICKS
+/** Pasos que se tarda, como mucho, en ir a mirar un sitio. */
+const SEEK = 4 * MINUTE
 /** Vuelta que da el explorador alrededor de la base: distancia y paradas. */
 const BEAT = 29
 const STOPS = 10
@@ -278,7 +280,8 @@ export class Warband {
       if (this.victim < 0) return this.retreat()
     }
     const middle = middleOf(units, members)
-    const isNear = (id: number) => gapBetween({ x: Position.x[id]!, y: Position.y[id]! }, middle) < FIELD
+    const at = (id: number) => ({ x: Position.x[id]!, y: Position.y[id]! })
+    const isNear = (id: number) => gapBetween(at(id), middle) < FIELD
     for (const id of this.late) if (isNear(id)) this.late.delete(id)
     if (level.retirada > 0) {
       let theirs = worthOf(units, camp.foes.filter(isNear))
@@ -286,6 +289,10 @@ export class Warband {
       if (theirs > worthOf(units, members.filter(isNear)) * level.retirada) return this.retreat()
     }
 
+    // Un refuerzo que llega cuando los demás ya se han ido va a donde estén.
+    const isIdle = (id: number) => !Fight.foe[id] && !units.isMoving(id)
+    const behind = [...this.late].filter(isIdle)
+    if (behind.length) this.board.order({ kind: 'assault', player, units: behind, ...middle })
     // Los refuerzos van en grupo: de uno en uno no sirven de nada.
     if (level.refuerzos > 0 && camp.danger === 0 && worthOf(units, home) >= Math.max(level.refuerzos, worthOf(units, members) * 0.4)) {
       for (const id of home) {
@@ -296,22 +303,33 @@ export class Warband {
       this.board.order({ kind: 'assault', player, units: [...home], x, y })
     }
 
-    const idle = members.filter((id) => !Fight.foe[id] && !units.isMoving(id))
-    if (this.goal && idle.length === 0) return
+    let idle = members.filter(isIdle)
     const { goal } = this
-    if (goal) {
+    if (goal && !goal.building) {
+      // Un sitio está mirado cuando llega la mitad. A quien ya está allí no se le manda otra vez:
+      // siendo muchos, se quitarían el puesto unos a otros sin acabar nunca.
+      const reach = 4 + Math.sqrt(members.length)
+      const isThere = (id: number) => !Fight.foe[id] && gapBetween(at(id), goal) < reach
+      if (members.filter(isThere).length >= members.length * 0.5 || camp.tick - goal.since > SEEK) this.goal = null
+      else idle = idle.filter((id) => !isThere(id))
+    }
+    if (this.goal && idle.length === 0) return
+    if (goal?.building) {
       const target = this.board.sight.known[player]!.get(goal.building)
+      if (!target) this.goal = null
       // Mientras quede algo que derribar y vaya cayendo, se sigue.
-      const stale = target ? target.health >= goal.health && camp.tick - goal.since > INSIST : idle.length >= members.length * 0.5
-      if (target && target.health < goal.health) Object.assign(goal, { health: target.health, since: camp.tick })
-      if (stale && target) this.shunned.set(goal.building, camp.tick + SHUN)
-      if (stale || (goal.building && !this.board.sight.known[player]!.has(goal.building))) this.goal = null
+      else if (target.health < goal.health) Object.assign(goal, { health: target.health, since: camp.tick })
+      else if (camp.tick - goal.since > INSIST) {
+        this.shunned.set(goal.building, camp.tick + SHUN)
+        this.goal = null
+      }
     }
     const fresh = this.goal === null
     this.goal ??= this.pickGoal(middle, camp.tick, worthOf(units, members))
     const { x, y } = this.goal
-    // Al empezar salen todos juntos; después, según van acabando.
-    this.board.order({ kind: 'assault', player, units: fresh && idle.length > members.length * 0.4 ? members.filter((id) => !Fight.foe[id]) : idle, x, y })
+    // A un sitio nuevo salen todos juntos; de un edificio a otro, según van acabando.
+    const together = fresh && (!goal?.building || idle.length > members.length * 0.4)
+    this.board.order({ kind: 'assault', player, units: together ? members.filter((id) => !Fight.foe[id]) : idle, x, y })
   }
 
   /** Lo siguiente que atacar: un edificio que conozca, o donde pueda haberlos. */
