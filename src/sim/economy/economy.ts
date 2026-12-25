@@ -25,8 +25,8 @@ export type EconomyCommand =
 /** Una orden de las que se pagan, o que cambian lo que hay en una cola. */
 type Deal = Extract<EconomyCommand, { kind: 'train' | 'advance' | 'cancel' }> | { kind: 'build'; type: BuildingType }
 
-/** Por qué no se puede pedir algo. */
-export type Refusal = 'edad' | 'recursos' | 'cola' | 'ya'
+/** Por qué no se puede pedir algo. Con `tope`, ya tiene todas las que puede tener de esa tropa. */
+export type Refusal = 'edad' | 'recursos' | 'cola' | 'ya' | 'tope'
 
 /** Las ventajas de cada bando no se guardan: salen de su civilización. */
 export interface SavedEconomy {
@@ -96,7 +96,9 @@ export class Economy {
   }
 
   refusesTraining(player: number, { queue }: Line, unit: number, mine = this.players[player]!): Refusal | null {
-    if (UNIT_STATS[unit]!.edad > mine.age) return 'edad'
+    const { edad, tope = Infinity } = UNIT_STATS[unit]!
+    if (edad > mine.age) return 'edad'
+    if (mine.count[unit]! >= tope) return 'tope'
     if (queue.length >= MAX_QUEUE) return 'cola'
     return canPay(mine, UNIT_COST[unit]!) ? null : 'recursos'
   }
@@ -113,7 +115,7 @@ export class Economy {
    */
   foresee(player: number, commands: readonly Deal[]): { mine: Player; queues: ReadonlyMap<number, readonly number[]> } {
     const now = this.players[player]!
-    const mine = { ...now, stock: [...now.stock] }
+    const mine = { ...now, stock: [...now.stock], count: [...now.count] }
     const queues = new Map<number, number[]>()
     for (const command of commands) {
       if (command.kind === 'build') {
@@ -208,6 +210,7 @@ export class Economy {
   private train(line: Line, unit: number, mine = this.players[line.player]!): void {
     if (!mine.traits.trains[line.type].includes(unit) || this.refusesTraining(line.player, line, unit, mine)) return
     pay(mine, UNIT_COST[unit]!)
+    mine.count[unit]!++
     line.queue.push(unit)
   }
 
@@ -224,6 +227,7 @@ export class Economy {
     if (item === undefined) return false
     refund(mine, item === ADVANCE ? AGE_COST[mine.age + 1]! : UNIT_COST[item]!)
     if (item === ADVANCE) mine.advancing = false
+    else mine.count[item]!--
     queue.splice(slot, 1)
     return true
   }
@@ -286,16 +290,22 @@ export class Economy {
     for (const building of this.buildings.all) if (building.queue.length) this.produce(building)
   }
 
-  /** Habitantes de cada bando y sitio que hay para ellos. */
+  /** Habitantes de cada bando, sitio que hay para ellos y cuántos son de cada tipo. */
   private countPeople(): void {
-    for (const player of this.players) player.population = player.room = 0
+    for (const player of this.players) {
+      player.population = player.room = 0
+      player.count.fill(0)
+    }
     const { type, player } = this.units.data.Unit
     for (const id of this.units.all) {
       const mine = this.players[player[id]!]
-      if (mine) mine.population += UNIT_STATS[type[id]!]!.plazas
+      if (!mine) continue
+      mine.population += UNIT_STATS[type[id]!]!.plazas
+      mine.count[type[id]!]!++
     }
     for (const building of this.buildings.all) {
       const mine = this.players[building.player]!
+      for (const item of building.queue) if (item !== ADVANCE) mine.count[item]!++
       if (building.done) mine.room = Math.min(MAX_POPULATION, mine.room + (BUILDINGS[building.type].plazas ?? 0))
       if (building.started && building.queue[0] !== ADVANCE) mine.population += UNIT_STATS[building.queue[0]!]!.plazas
     }
@@ -307,7 +317,7 @@ export class Economy {
     if (!building.started) {
       if (item !== ADVANCE) {
         const { plazas } = UNIT_STATS[item]!
-        if (mine.population + plazas > mine.room) {
+        if (plazas > 0 && mine.population + plazas > mine.room) {
           // Un aviso cada diez segundos mientras no haya sitio.
           if (building.spent++ % 200 === 0) this.report({ kind: 'full', player: building.player })
           return
@@ -417,6 +427,10 @@ export class Economy {
     if (opened.length) this.ground.change(opened, 0)
     if (closed.length) this.ground.change(closed, BUILT)
     this.workers.load(tick)
+    // Lo guardado con una versión anterior no lleva la cuenta de cada tipo, o le faltan los que aún no existían.
+    if (players.every(({ count }) => count?.length === UNIT_TYPES.length)) return
+    for (const player of this.players) player.count = UNIT_TYPES.map(() => 0)
+    this.countPeople()
   }
 
   /** Números que resumen el estado, para comparar dos partidas. */

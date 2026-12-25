@@ -8,7 +8,7 @@ import type { Music, Sound } from '../app/music.ts'
 import { ownerOf, sideName, type Choice, type Side } from '../app/sides.ts'
 import { CIV_IDS, CIVS, traitsOf, UNIQUE, type CivId } from '../sim/civs.ts'
 import { AGES, BUILDING_TYPES } from '../sim/economy/rules.ts'
-import { UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
+import { ARMED, UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
 import { Scale } from './fields.tsx'
 import { CivIcon, Sign, UnitIcon } from './icons.tsx'
 import { percentText } from './texts.ts'
@@ -163,7 +163,7 @@ function Listen({ civ, music, sound, onSound }: { civ: CivId } & Listening) {
 }
 
 /** Las tropas que puede tener enfrente cualquiera: las de las tres civilizaciones. */
-const ANYONE: readonly UnitType[] = UNIT_TYPES.filter((_, k) => CIV_IDS.some((civ) => Object.values(traitsOf(civ).trains).some((units) => units.includes(k))))
+const ANYONE: readonly UnitType[] = UNIT_TYPES.filter((_, k) => ARMED[k] && CIV_IDS.some((civ) => Object.values(traitsOf(civ).trains).some((units) => units.includes(k))))
 
 function UniqueUnit({ civ }: { civ: CivId }) {
   const type = UNIQUE[civ]

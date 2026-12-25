@@ -3,13 +3,13 @@ import { Rival } from './ai/rival.ts'
 import { Chains, type Errand, type Party, type Squad, type Step } from './chains.ts'
 import type { CivId } from './civs.ts'
 import { Combat, type Order } from './combat/combat.ts'
-import { centerOf, cornerOf, isDamaged, type Building } from './economy/buildings.ts'
+import { centerOf, cornerOf, isDamaged, seatOf, type Building } from './economy/buildings.ts'
 import { Economy, type EconomyCommand, type SavedEconomy } from './economy/economy.ts'
-import { BUILDINGS, VILLAGER, type BuildingType } from './economy/rules.ts'
+import { BUILDINGS, START, VILLAGER, type BuildingType } from './economy/rules.ts'
 import type { GameEvent } from './events.ts'
 import { arrange, type Member } from './formation.ts'
 import { Ground } from './ground.ts'
-import { Suelo, type GameMap } from './map/types.ts'
+import { Suelo, type Base, type GameMap } from './map/types.ts'
 import type { MissionRules } from './missions/mission.ts'
 import { Script } from './missions/script.ts'
 import { Movement, SLIM } from './movement.ts'
@@ -17,7 +17,7 @@ import { Routes, type SavedRoutes } from './paths/routes.ts'
 import type { PathSource } from './paths/service.ts'
 import { clearLine, type WalkGrid } from './paths/walk-grid.ts'
 import { Sight } from './sight.ts'
-import { Stance, Task, UNIT_STATS, UNIT_TYPES, Units, type SavedUnits, type UnitType } from './units.ts'
+import { ARMED, Stance, Task, UNIT_STATS, UNIT_TYPES, Units, type SavedUnits, type UnitType } from './units.ts'
 
 export { TICKS } from './ticks.ts'
 
@@ -68,6 +68,10 @@ const FIELD_FROM = 5
 
 /** Casillas alrededor de su base que cada bando conoce al empezar. */
 const HOMELAND = 21
+/** Dónde esperan los aldeanos y el explorador con los que se empieza, en casillas desde el medio del centro urbano, y hacia dónde miran. */
+const CROWD = { x: 0, y: 4.6, face: { x: 0, y: 1 } }
+/** De lado, que es como mejor se le reconoce. */
+const LOOKOUT = { x: 4.4, y: 4.6, face: { x: 1, y: 0 } }
 
 export interface Rules {
   /** Con niebla, cada bando solo ve lo que tienen cerca los suyos. */
@@ -176,6 +180,16 @@ export class Simulation {
     for (const player of this.economy.players.keys()) this.sight.look(player)
   }
 
+  /** Todos empiezan igual, salvo en una misión: un centro urbano, unos aldeanos y un explorador. */
+  settle(base: Base): void {
+    const { jugador, x, y } = base
+    const { x: middle } = centerOf(seatOf(base))
+    const people = (type: UnitType, count: number, spot: typeof CROWD) => this.spawn(jugador, Array.from({ length: count }, () => type), middle + spot.x, y + spot.y, spot.face)
+    this.found('centro', jugador, x, y)
+    people('aldeano', START.aldeanos, CROWD)
+    people('explorador', START.exploradores, LOOKOUT)
+  }
+
   /** Coloca un grupo formado alrededor de un punto. Devuelve sus números. */
   spawn(player: number, types: readonly UnitType[], x: number, y: number, face = { x: 0, y: 1 }): number[] {
     const { ground } = this
@@ -234,6 +248,8 @@ export class Simulation {
       if (players[player]) players[player].tally.lost++
       if (players[from]) players[from].tally.killed++
     }
+    // En este mismo paso alguien puede querer reponerla.
+    if (players[player]) players[player].count[Unit.type[id]!]!--
     this.retire(id)
   }
 
@@ -452,7 +468,7 @@ export class Simulation {
 
   /** Van juntos hacia el rival; ya cerca, cada uno busca su sitio. Quien no lleva con qué pegar se queda donde está. */
   private attack(ordered: readonly number[], foe: number, crowd: number): void {
-    const ids = ordered.filter((id) => UNIT_STATS[this.units.data.Unit.type[id]!]!.arma.dano > 0)
+    const ids = ordered.filter((id) => ARMED[this.units.data.Unit.type[id]!])
     if (ids.length === 0) return
     const { Position } = this.units.data
     const { x, y } = foe < 0 ? centerOf(this.economy.buildings.get(-foe)!) : { x: Position.x[foe]!, y: Position.y[foe]! }

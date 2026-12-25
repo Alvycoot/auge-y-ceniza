@@ -4,7 +4,7 @@ import type { Difficulty } from '../sim/ai/levels.ts'
 import { centerOf, seatOf, type Building } from '../sim/economy/buildings.ts'
 import type { Economy, Refusal } from '../sim/economy/economy.ts'
 import type { Site } from '../sim/economy/placement.ts'
-import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, isWalkable, MAX_QUEUE, queueTicks, START, UNIT_COST, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
+import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, isWalkable, MAX_QUEUE, queueTicks, START, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
 import type { Player, Tally } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
@@ -12,10 +12,10 @@ import { CAMPAIGN, rivalsOf, type MissionRules, type Objective } from '../sim/mi
 import type { PathSource } from '../sim/paths/service.ts'
 import type { WalkGrid } from '../sim/paths/walk-grid.ts'
 import { Simulation, TICKS, type SavedSimulation } from '../sim/simulation.ts'
-import { CIVIL, Task, UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
+import { ARMED, CIVIL, Task, UNIT_TYPES, type UnitType } from '../sim/units.ts'
 import { crowdOf } from './crowd.ts'
 import { Lookout } from './lookout.ts'
-import { ALARM_TEXT, eventText, goalText, refusalText, SITE_TEXT, type Message } from './messages.ts'
+import { ALARM_TEXT, eventText, goalText, refusalText, SITE_TEXT, trainingText, type Message } from './messages.ts'
 import { routeOf } from './route.ts'
 import { Selection } from './selection.ts'
 import { PLAYER, sideName, type Side } from './sides.ts'
@@ -36,7 +36,7 @@ const WELCOME_TIME = 12
 const ALARM_REACH = 14
 const ALARM_REST = 10
 /** Segundos de partida sin repetir el mismo aviso de ataque: en una batalla larga cansaría. */
-const HUSH = { tropa: 30, aldeano: 15, carreta: 15, edificio: 15 }
+const HUSH = { tropa: 30, aldeano: 15, carreta: 15, explorador: 15, edificio: 15 }
 /** Segundos de partida a partir de los que merece la pena guardarla, y preguntar antes de cerrar la pestaña. */
 const STAKE = 30
 /** Cada cuántos segundos de partida se apunta cómo va cada bando, para la gráfica del final. */
@@ -137,7 +137,7 @@ export class Match implements Stage {
   history: History = { army: [], gathered: [] }
   private ended = 0
   /** Hasta qué paso no se vuelve a dar cada aviso de ataque. */
-  private readonly hushed = { tropa: 0, aldeano: 0, carreta: 0, edificio: 0 }
+  private readonly hushed = { tropa: 0, aldeano: 0, carreta: 0, explorador: 0, edificio: 0 }
   /** Ataques que está sufriendo, y el último que ha habido. */
   alarms: readonly Alarm[] = []
   lastAlarm: Alarm | null = null
@@ -182,14 +182,16 @@ export class Match implements Stage {
     }
   }
 
-  /** Todos empiezan igual: un centro urbano y unos aldeanos. En una misión, lo que diga su guion. */
+  /** En una misión, lo que hay al empezar lo dice su guion. */
   private begin(map: GameMap, army?: number): void {
     for (const base of this.mission ? [] : map.bases) {
-      const { jugador } = base
-      const { x } = centerOf(seatOf(base))
-      this.simulation.found('centro', jugador, base.x, base.y)
-      if (jugador === PLAYER && army !== undefined) this.simulation.spawn(jugador, composeArmy(army, tropas.ejercito), x, base.y + 7)
-      else this.simulation.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x, base.y + 4.6)
+      const { jugador, x, y } = base
+      if (jugador !== PLAYER || army === undefined) {
+        this.simulation.settle(base)
+        continue
+      }
+      this.simulation.found('centro', jugador, x, y)
+      this.simulation.spawn(jugador, composeArmy(army, tropas.ejercito), centerOf(seatOf(base)).x, y + 7)
     }
     this.simulation.begin()
     this.lookout.update()
@@ -404,10 +406,10 @@ export class Match implements Stage {
     return 0
   }
 
-  /** Las tropas que se puede encontrar enfrente un bando: las que saben entrenar los demás. */
+  /** Las tropas que se puede encontrar enfrente un bando: las que saben entrenar los demás, si llevan armas. */
   foesOf(player: number): UnitType[] {
-    const all = new Set(this.economy.players.flatMap(({ traits }, other) => (other !== player && this.plays(other) ? [...Object.values(traits.trains).flat(), ...(this.sides[other]!.gifts ?? []).map((gift) => UNIT_TYPES.indexOf(gift)).filter((type) => !CIVIL[type])] : [])))
-    return UNIT_TYPES.filter((_, k) => all.has(k))
+    const all = new Set(this.economy.players.flatMap(({ traits }, other) => (other !== player && this.plays(other) ? [...Object.values(traits.trains).flat(), ...(this.sides[other]!.gifts ?? []).map((gift) => UNIT_TYPES.indexOf(gift))] : [])))
+    return UNIT_TYPES.filter((_, k) => all.has(k) && ARMED[k])
   }
 
   /** Cuántas hay de cada tipo, en el orden de `unidades.json`. */
@@ -518,6 +520,16 @@ export class Match implements Stage {
     return this.selected.length > 0 && !this.watching
   }
 
+  /** ¿Hay entre ellas quien salga a pelear? Ni los aldeanos, ni las carretas, ni el explorador. */
+  get fights(): boolean {
+    return this.commands && this.selected.some((id) => !CIVIL[this.units.data.Unit.type[id]!])
+  }
+
+  /** ¿Y quien pueda hacer daño, aunque solo sea cuando se lo mandan? */
+  get armed(): boolean {
+    return this.commands && this.selected.some((id) => ARMED[this.units.data.Unit.type[id]!])
+  }
+
   /** ¿Alguna de las elegidas no se puede mover por ahora? */
   get isStuck(): boolean {
     return this.selected.some((id) => this.script?.holdsBack(id))
@@ -530,7 +542,7 @@ export class Match implements Stage {
     const node = target?.kind === 'node' ? { x: nodes.x[target.id]! + 0.5, y: nodes.y[target.id]! + 0.5 } : null
     if (ready.length > 0) return this.setRally(ready, node?.x ?? x, node?.y ?? y)
     if (!this.commands) return
-    if (target && this.isFoe(target)) return this.attack(target, later)
+    if (target && this.isFoe(target)) return this.armed ? this.attack(target, later) : this.approach(target, later)
     const units = [...this.selected]
     const villagers = this.builders.length > 0
     if (node && villagers) {
@@ -579,6 +591,14 @@ export class Match implements Stage {
     if (this.economy.buildings.get(id)) this.simulation.order({ kind: 'attack', player: PLAYER, units, foe: -id, later })
     else this.simulation.order({ kind: 'assault', player: PLAYER, units, x, y, later })
     this.point([], x, y, building.side * 0.62, true)
+  }
+
+  /** Quien no lleva con qué pegar va a mirar de cerca lo que le señalan de otro bando. */
+  private approach({ kind, id }: Target, later: boolean): void {
+    const { Position } = this.units.data
+    const building = kind === 'building' ? this.lookout.building(id) : null
+    const { x, y } = building ? centerOf(building) : { x: Position.x[id]!, y: Position.y[id]! }
+    this.move(x, y, later)
   }
 
   /** Señala adónde se acaba de mandar a unas unidades; `foe` lo pinta como un ataque. */
@@ -664,7 +684,7 @@ export class Match implements Stage {
     const index = UNIT_TYPES.indexOf(unit)
     if (!next || !me.traits.trains[next.type].includes(index)) return
     const refusal = this.refusesTraining(index)
-    if (refusal) return this.refuse(refusalText(refusal, me, UNIT_COST[index]!, UNIT_STATS[index]!.edad))
+    if (refusal) return this.refuse(trainingText(refusal, me, index))
     this.onCue('clic')
     // De las pedidas, solo las que se puedan pagar. Las colas ya cuentan con lo que se acaba de pedir.
     for (let k = 0; k < count && !this.refusesTraining(index); k++) this.simulation.order({ kind: 'train', player: PLAYER, building: this.next!.id, unit })

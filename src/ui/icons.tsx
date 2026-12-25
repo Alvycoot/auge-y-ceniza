@@ -106,6 +106,13 @@ const UNITS: Record<UnitType, ReactNode> = {
       <path d="M3.500 16C2 9.500 5 5 10.500 5s8.500 4.500 7.500 11M8 5.500C6.500 8.500 6.500 12.500 7.500 16M13 5.500c1.500 3 1.500 7 .5 10.500" />
     </>
   ),
+  explorador: (
+    <>
+      <circle cx="14" cy="14" r="11" />
+      <path d="M19.500 8.500 16 16l-7.500 3.500L12 12zM12 12l4 4" />
+      <path d="M14 3v2.500M14 22.500V25M3 14h2.500M22.500 14H25" />
+    </>
+  ),
 }
 
 const RESOURCE_DRAWINGS: Record<ResourceId, ReactNode> = {

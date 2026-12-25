@@ -7,7 +7,7 @@
   ],
   "final": {
     "dice": "marcia",
-    "texto": "Entre los sacos había una orden: «Quemad el valle antes de la siega». La firma un tal Tizón. Volverá, y no con un puñado de exploradores. Pero esta noche, en la Espiga, hay lumbre y hay pan."
+    "texto": "Entre los sacos había una orden: «Quemad el valle antes de la siega». La firma un tal Tizón. Volverá, y no con un puñado de soldados. Pero esta noche, en la Espiga, hay lumbre y hay pan."
   },
   "minutos": 12,
   "mapa": { "semilla": "espiga", "tipo": "llanura", "tamano": "pequeno", "jugadores": 2, "agua": 30, "bosques": 45, "riqueza": 60 },
@@ -26,6 +26,7 @@
   "inicio": [
     { "pon": "centro", "en": "base0" },
     { "salen": { "aldeano": 5 }, "en": ["base0", 0, 4] },
+    { "salen": { "explorador": 1 }, "grupo": "explorador", "en": ["base0", 6, 4] },
     { "pon": "almacen", "bando": 1, "grupo": "almacen", "en": "campamento" },
     { "pon": "casa", "bando": 1, "grupo": "casas", "en": ["campamento", -7, -3] },
     { "pon": "casa", "bando": 1, "grupo": "casas", "en": ["campamento", 7, -2] },
@@ -87,7 +88,7 @@
     },
     {
       "id": "exploradores",
-      "texto": "Rechaza a los exploradores de la Hueste",
+      "texto": "Rechaza a la avanzadilla de la Hueste",
       "ayuda": "Elige a tus soldados, pulsa {atacar} y haz clic en el camino: avanzarán atacando a quien encuentren. Con {ejercito} eliges a todo el ejército.",
       "oculto": true,
       "hecho": { "acabado": "exploradores" }
@@ -128,6 +129,14 @@
       "hacer": [{ "dice": "marcia", "texto": "Con comida viene gente. Haz clic en el centro urbano y pide aldeanos hasta tener ocho." }]
     },
     {
+      "id": "habla-explorador",
+      "cuando": { "tras": ["bayas", 14], "tiene": { "explorador": 1 } },
+      "hacer": [
+        { "dice": "marcia", "texto": "¿Ves al jinete del estandarte? Es tu explorador: no pelea, pero nadie corre más ni ve más lejos. Elígelo y haz clic derecho donde quieras mirar.", "mira": "explorador" },
+        { "dice": "marcia", "texto": "Con mayúsculas le marcas varios sitios seguidos. Solo puedes tener uno: si lo pierdes, entrena otro en el centro urbano." }
+      ]
+    },
+    {
       "id": "habla-madera",
       "cuando": { "hecho": "gente" },
       "hacer": [{ "dice": "marcia", "texto": "Ocho pares de manos. Manda a tres a los árboles: aquí todo se levanta con madera.", "mira": "arboles" }]
@@ -157,7 +166,7 @@
         { "salen": { "soldado": [2, 3, 4] }, "bando": 1, "grupo": "exploradores", "en": "camino", "orden": { "ataca": "base0" } },
         { "objetivo": "exploradores" },
         { "descubre": "camino", "radio": 6 },
-        { "dice": "marcia", "texto": "¡Ahí vienen! Exploradores de la Hueste, por el camino del este. Que no vuelvan para contarlo.", "mira": "camino" }
+        { "dice": "marcia", "texto": "¡Ahí vienen! Es una avanzadilla de la Hueste, por el camino del este. Que no vuelva nadie para contarlo.", "mira": "camino" }
       ]
     },
     {

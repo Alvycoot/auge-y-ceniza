@@ -42,7 +42,7 @@ const TRIALS: Record<string, (match: Match) => Look | void> = {
     put(match, 'almacen', 7, -6)
     put(match, 'molino', -9, -4)
     for (const dx of [-8, -4, 4, 8]) put(match, 'casa', dx, -11)
-    const people = [...match.units.all.filter(match.isMine), ...match.simulation.spawn(PLAYER, Array(8).fill('aldeano'), x, y + 6)]
+    const people = [...match.units.all.filter(isHand(match)), ...match.simulation.spawn(PLAYER, Array(8).fill('aldeano'), x, y + 6)]
     /** Quién va a cada recurso: dos a cada uno, y tres a la madera. */
     for (const kind of [...RESOURCES.keys(), ...RESOURCES.keys(), 1]) send(match, people.pop()!, kind)
     for (const field of [...match.economy.buildings.all].filter(({ type }) => type === 'cultivo')) {
@@ -77,7 +77,7 @@ const TRIALS: Record<string, (match: Match) => Look | void> = {
     match.me.age = 2
     match.me.stock.fill(2500)
     const seat = seatOf(match.base!)
-    const people = match.units.all.filter(match.isMine)
+    const people = match.units.all.filter(isHand(match))
     for (const { x, y } of plotsAround(seat)) {
       if (y < seat.y || y >= seat.y + seat.side) continue
       const field = match.economy.found('cultivo', PLAYER, x, y)
@@ -89,7 +89,20 @@ const TRIALS: Record<string, (match: Match) => Look | void> = {
     match.simulation.spawn(PLAYER, Array(10).fill('aldeano'), match.base!.x, match.base!.y + 9)
     return { dx: 0, dy: -1, distance: 50 }
   },
+  /** El explorador, algo de tropa para compararlo y, al este, tres torres rivales: las ve antes de que lo alcancen, y entre ellas cae enseguida. */
+  explorador(match) {
+    match.me.age = 1
+    match.me.stock.fill(2500)
+    const { x, y } = match.base!
+    for (const dx of [-9, -5, 5]) put(match, 'casa', dx, -8)
+    match.simulation.spawn(PLAYER, ['soldado', 'soldado', 'arquero', 'arquero', 'jinete', 'jinete'], x - 6, y + 8)
+    for (const [dx, dy] of [[27, 1], [31, 6], [27, 11]]) match.economy.found('torre', 1, x + dx!, y + dy!)
+    return { dx: 3, dy: 1, distance: 50 }
+  },
 }
+
+/** ¿Es un aldeano de quien juega? */
+const isHand = (match: Match) => (id: number) => match.isMine(id) && match.isVillager(id)
 
 /** Manda a un aldeano al recurso de esa clase que tenga más cerca. */
 function send(match: Match, id: number, kind: number): void {

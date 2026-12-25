@@ -35,6 +35,7 @@
     { "pon": "cultivo", "en": ["base0", -5, 1] },
     { "pon": "torre", "en": ["vado", 2, -5] },
     { "salen": { "aldeano": 8 }, "en": ["base0", 0, 4] },
+    { "salen": { "explorador": 1 }, "en": ["base0", 6, 3] },
     { "salen": { "soldado": 5 }, "en": ["vado", 0, -8], "hacia": "vado" },
     { "descubre": "vado", "radio": 14 },
     { "dice": "marcia", "texto": "El río baja con poca agua y el vado se cruza a pie. Por ahí vendrán, comandante.", "mira": "vado" },
@@ -80,6 +81,11 @@
     }
   ],
   "sucesos": [
+    {
+      "id": "vigia",
+      "cuando": { "segundos": 45, "tiene": { "explorador": 1 } },
+      "hacer": [{ "dice": "marcia", "texto": "Manda al explorador a la otra orilla, comandante: así sabremos cuántos vienen antes de que crucen. Ninguno de ellos corre tanto como él.", "mira": "orilla" }]
+    },
     {
       "id": "ola1",
       "cuando": { "segundos": 150 },

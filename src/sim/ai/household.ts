@@ -1,9 +1,9 @@
 import { centerOf, distanceTo, isDamaged, type Building } from '../economy/buildings.ts'
-import { accepts, AGES, AGE_COST, BUILDINGS, BUILDING_COST, FOOD, isWalkable, MAX_POPULATION, UNIT_COST, VILLAGER, type Bag, type BuildingType } from '../economy/rules.ts'
+import { accepts, AGES, AGE_COST, BUILDINGS, BUILDING_COST, FOOD, isWalkable, MAX_POPULATION, SCOUT, UNIT_COST, VILLAGER, type Bag, type BuildingType } from '../economy/rules.ts'
 import { RESOURCES } from '../map/types.ts'
 import { clamp } from '../maths.ts'
 import { TICKS } from '../ticks.ts'
-import { Task, UNIT_STATS, UNIT_TYPES } from '../units.ts'
+import { CIVIL, Task, UNIT_STATS, UNIT_TYPES } from '../units.ts'
 import { gapBetween, nearestTo, WORTH, worthOf, type Board, type Camp, type Point, type Self } from './camp.ts'
 import { findField, findPlot, plotsAround } from './plots.ts'
 
@@ -33,8 +33,9 @@ const AVOID = 11
 /** Casillas alrededor de un edificio rival que da por ajenas, y lo que se aparta del alcance de los que disparan. */
 const THEIRS = 16
 const RESPECT = 2
-/** Segundos antes de volver a buscar sitio para algo que no cupo. */
+/** Segundos antes de volver a buscar sitio para algo que no cupo, y antes de reponer a un explorador que ha caído. */
 const RETRY = 20
+const RELIEF = 90
 
 /** Lo que pide el ejército a la casa. */
 interface Army {
@@ -94,6 +95,7 @@ export class Household {
     // Con el enemigo en casa, o si hay muchos aldeanos y nadie que los guarde, las tropas van primero.
     const { escolta, cuartel } = this.self.level
     this.recruit(Math.max(camp.danger * 1.3, (camp.villagers.length - cuartel) * escolta))
+    this.relieve()
     this.grow()
     this.recruit(this.army.quota(camp.tick))
     this.shelter()
@@ -156,6 +158,15 @@ export class Household {
       order({ kind: 'train', player, building: center.id, unit: 'aldeano' })
       missing--
     }
+  }
+
+  /** Al explorador que cae se le busca relevo, sin prisa y nunca con el enemigo en casa. Va antes que un aldeano: si no, no le tocaría en media partida. */
+  private relieve(): void {
+    const { camp, me, postponed } = this
+    if (camp.scout >= 0) postponed.set('explorador', camp.tick + RELIEF * TICKS)
+    if (me.count[SCOUT]! > 0 || camp.danger > 0 || (postponed.get('explorador') ?? 0) > camp.tick) return
+    const center = camp.buildings.find(({ type, done, queue }) => done && BUILDINGS[type].avanza && queue.length < 2)
+    if (center && this.reserve(UNIT_COST[SCOUT]!)) this.board.order({ kind: 'train', player: this.self.player, building: center.id, unit: 'explorador' })
   }
 
   /** Almacenes, edificios de tropa, torres y centros nuevos. */
@@ -230,7 +241,7 @@ export class Household {
     const open: { building: Building; unit: number; wish: number }[] = []
     for (const building of camp.buildings) {
       for (const unit of building.done ? me.traits.trains[building.type] : []) {
-        if (unit === VILLAGER) continue
+        if (CIVIL[unit]) continue
         for (const item of building.queue) {
           army += UNIT_STATS[item]!.plazas
           strength += WORTH[item]!

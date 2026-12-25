@@ -9,6 +9,7 @@ import type { Board } from '../../src/sim/ai/camp.ts'
 import { Rival } from '../../src/sim/ai/rival.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
+import { SCOUT } from '../../src/sim/economy/rules.ts'
 import type { MapSettings } from '../../src/sim/map/types.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
 import type { WalkGrid } from '../../src/sim/paths/walk-grid.ts'
@@ -62,6 +63,10 @@ describe('partidas guardadas con versiones anteriores', () => {
     expect(match.selection.group(1).length).toBeGreaterThan(0)
     // Los centros urbanos medían entonces una casilla menos por lado, y así se quedan.
     expect([...match.economy.buildings.all].filter(({ type }) => type === 'centro').map(({ side }) => side)).toEqual([5, 5, 5])
+    // Tampoco había exploradores: cada uno puede entrenar el suyo.
+    expect(match.countTypes(match.units.all).some(({ type }) => type === 'explorador')).toBe(false)
+    match.me.stock.fill(500)
+    expect(match.refusesTraining(SCOUT)).toBeNull()
 
     match.paused = false
     const from = match.tick

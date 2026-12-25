@@ -13,6 +13,7 @@ export interface UnitStats {
   civilizacion?: string
   /** Medidas, en casillas. */
   radio: number
+  /** Hasta dónde llega de alto, con lo que lleve: ahí se le puede pulsar, y encima va su barra de vida. */
   alto: number
   /** Casillas y vueltas por segundo. */
   velocidad: number
@@ -26,6 +27,8 @@ export interface UnitStats {
   tiempo: number
   /** Habitantes que cuenta. */
   plazas: number
+  /** Cuántas puede tener a la vez cada bando, contando las que están en cola; si no se dice, las que quiera. */
+  tope?: number
   clase: Exclude<TargetClass, 'edificio'>
   vida: number
   /** Casillas que alcanza a ver. */
@@ -35,8 +38,11 @@ export interface UnitStats {
 }
 
 export const UNIT_STATS = UNIT_TYPES.map((type) => unidades[type] as UnitStats)
-/** Por tipo, si es de los que no salen a pelear: los aldeanos y las carretas. */
+/** Por tipo, si es de los que no salen a pelear. */
 export const CIVIL: readonly boolean[] = UNIT_STATS.map(({ clase }) => clase === 'civil')
+export type Civilian = 'aldeano' | 'carreta' | 'explorador'
+/** Por tipo, si puede hacer daño, aunque solo sea cuando se lo mandan. */
+export const ARMED: readonly boolean[] = UNIT_STATS.map(({ arma }) => arma.dano > 0)
 
 /** Lo que está haciendo un aldeano. */
 export const Task = { None: 0, Gather: 1, Farm: 2, Build: 3, Deliver: 4 } as const

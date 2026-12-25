@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { CivId } from '../../src/sim/civs.ts'
-import { START } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import type { GameMap } from '../../src/sim/map/types.ts'
@@ -19,10 +18,7 @@ const mapOf = (semilla: string): GameMap => generateMap(normalizeSettings({ semi
 /** Tres rivales automáticos, cada uno con su civilización. */
 function begin(map: GameMap, paths = instant): Simulation {
   const sim = new Simulation(map, paths, RULES)
-  for (const { jugador, x, y } of map.bases) {
-    sim.found('centro', jugador, x, y)
-    sim.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x, y + 4.6)
-  }
+  for (const base of map.bases) sim.settle(base)
   sim.begin()
   return sim
 }
@@ -84,7 +80,7 @@ describe('guardar una partida', () => {
     let waiting = 0
     let orders = 0
     // Se guarda y se carga en cada paso: ningún momento es especial.
-    for (let step = 0; step < 12 * TICKS; step++) {
+    for (let step = 0; step < 18 * TICKS; step++) {
       original.step()
       copy.step()
       const saved = copy.save()

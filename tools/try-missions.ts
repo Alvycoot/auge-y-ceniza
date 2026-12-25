@@ -146,7 +146,7 @@ class Bot {
     self.level = { ...skill.level, aldeanos: skill.level.aldeanos.map((amount) => Math.round(amount * people)), edades: sim.script!.rules.id === 'lumbre' ? [99, 99] : skill.level.edades }
     Object.assign(this.rival, { every: Math.round(skill.level.pausa * rng.range(0.9, 1.4) * TICKS) })
     // Las salidas son cosa de aquí; el resto del ejército defiende la casa.
-    Object.assign(warband, { prepare: () => {}, explore: () => {}, quota: (tick: number) => Math.max(0, tick / TICKS / 60 - this.skill.lag) * this.skill.rate })
+    Object.assign(warband, { prepare: () => {}, quota: (tick: number) => Math.max(0, tick / TICKS / 60 - this.skill.lag) * this.skill.rate })
     if (sim.script!.rules.id === 'vado' && skill.careful) Object.assign(warband, { muster: { ...sim.script!.placeOf(['vado', 1, -6])! } })
   }
 

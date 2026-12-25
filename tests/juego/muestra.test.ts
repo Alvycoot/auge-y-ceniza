@@ -23,7 +23,7 @@ describe('pueblo de muestra', () => {
       const mine = units.all.filter((id) => Unit.player[id] === player)
       const { trains } = traitsOf(civ)
       const kinds = new Set(mine.map((id) => UNIT_TYPES[Unit.type[id]!]))
-      for (const kind of [...trains.cuartel, ...trains.galeria, ...trains.establo]) expect([...kinds], civ).toContain(UNIT_TYPES[kind])
+      for (const kind of [...trains.centro, ...trains.cuartel, ...trains.galeria, ...trains.establo]) expect([...kinds], civ).toContain(UNIT_TYPES[kind])
       const busy = mine.filter((id) => Job.task[id] === Task.Gather || Job.task[id] === Task.Deliver)
       expect(busy.length, civ).toBeGreaterThanOrEqual(5)
       const town = [...simulation.economy.buildings.all].filter((building) => building.player === player)

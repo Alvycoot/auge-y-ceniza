@@ -1,6 +1,6 @@
 import type { Bag, BuildingType } from './economy/rules.ts'
 import type { GoalState } from './missions/script.ts'
-import type { UnitType } from './units.ts'
+import type { Civilian, UnitType } from './units.ts'
 
 /** Algo que merece la pena contar en pantalla, dibujar o hacer sonar. */
 export type GameEvent =
@@ -16,7 +16,7 @@ export type GameEvent =
   /** Ha caído un edificio o una obra. `x` e `y` son su centro y `loot`, lo que se lleva quien lo derriba, si es de los que saquean. */
   | { kind: 'razed'; player: number; from: number; building: number; type: BuildingType; x: number; y: number; side: number; done: boolean; loot: Bag | null }
   /** Han hecho daño a un bando. Como mucho, un aviso por bando y paso. */
-  | { kind: 'hurt'; player: number; from: number; what: 'tropa' | 'aldeano' | 'carreta' | 'edificio'; x: number; y: number }
+  | { kind: 'hurt'; player: number; from: number; what: 'tropa' | Civilian | 'edificio'; x: number; y: number }
   /** Ha caído una piedra. */
   | { kind: 'crash'; x: number; y: number }
   /** Un bando se ha quedado sin centros urbanos: deja la partida. */

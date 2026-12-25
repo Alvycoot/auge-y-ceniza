@@ -26,7 +26,7 @@ Es la primera de varias ediciones sobre la misma base, cada una con su estilo gr
 
 `node tools/try-missions.ts paso,vado facil,normal,dificil 6 detalle` juega misiones enteras, y `todas` las seis; cada dificultad la juega alguien de su nivel. Pásalo al tocar una misión, un arma o un coste. Fácil y normal se tienen que ganar casi siempre, y difícil, más de la mitad de las veces. Una persona tarda entre una vez y media y el doble.
 
-`localhost:5173/?prueba=cuarteles`, `ficha`, `cadena` o `centro` deja guardada, en «Continuar», una partida ya preparada para probar un cambio. Están en `src/app/trials.ts`, solo existen en desarrollo y conviene añadir una con cada cambio que quien juega tenga que probar.
+`localhost:5173/?prueba=cuarteles`, `ficha`, `cadena`, `centro` o `explorador` deja guardada, en «Continuar», una partida ya preparada para probar un cambio. Están en `src/app/trials.ts`, solo existen en desarrollo y conviene añadir una con cada cambio que quien juega tenga que probar.
 
 Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bucle, y `engine.match.advance(1 / 60)` seguido de `view.render(1 / 60)` avanza un fotograma. Para que se muevan también los paneles y lo que señala el cursor, añade `engine.commander.update()` y `engine.pulse(performance.now())`.
 
@@ -95,6 +95,8 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Cada aldeano reserva su casilla de trabajo. Los que tienen trabajo se atraviesan siempre entre compañeros: si no, se taponan yendo y viniendo de la misma mina.
 - Una obra no cierra el suelo hasta que llega el primer aldeano (`solid`). Entonces sale quien esté encima.
 - Un hueco pequeño que se quedaría sin salida se cierra con el edificio (`pockets`). Si lo que se cierra es un paso de verdad, no se puede construir.
+- Con qué empieza cada bando lo dicen `partida.json` y `settle`, en `simulation.ts`; en la campaña, el guion.
+- Una tropa con `tope`, como el explorador, solo se entrena mientras haya menos de esas. `count` cuenta las vivas y las que están en cola; si una partida guardada no lo trae, se rehace al abrirla.
 - Al terminar una obra, cada aldeano va a la siguiente que tenga cerca o encargada; si no hay, usa lo que ha levantado o vuelve a lo que hacía.
 
 - Las medidas del centro urbano, el cultivo y el molino están pensadas para casar: seis casillas, tres y tres. `plotsAround` dice dónde van los cultivos, y una prueba comprueba que caben en cualquier base.
@@ -140,8 +142,9 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - El dibujo y los paneles preguntan a `Lookout` qué se ve, nunca a la economía: los edificios rivales se enseñan como se vieron la última vez, aunque ya no existan.
 - El rival decide con `sight.known` y `sight.seesAt`. Si mira la vida o el sitio de algo que no ve, hace trampas.
 - Cuando un recurso se llena o se agota, los aldeanos pasan solos al de al lado, y puede ser de otro bando. El rival lo mira con `isForeign` antes de recoger o construir.
+- `CIVIL` y `ARMED` no son lo mismo. El aldeano es civil, porque no sale a pelear por su cuenta, pero puede hacer daño si se lo mandan; la carreta y el explorador, ni eso.
 - A quien ya ha llegado a donde iba no le repitas la orden. Con ochenta soldados, mandar otra vez a los que se iban parando hacía que se quitaran el puesto unos a otros, y el ataque no seguía nunca.
-- La casa (`household.ts`) y el ejército (`warband.ts`) del rival piensan por turnos; sus órdenes pasan por `refusesBuilding` y `site` como las de cualquiera.
+- La casa (`household.ts`), el ejército (`warband.ts`) y el explorador (`scouting.ts`) del rival piensan por turnos; sus órdenes pasan por `refusesBuilding` y `site` como las de cualquiera.
 
 ## Efectos gráficos
 
@@ -164,6 +167,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Lo que se recorta con `maskNode`, como las obras, va en la capa `CUT_LAYER`: el cálculo de los rincones no sabe de recortes y pintaría sombras en el aire. `allowOverride = false` no sirve para eso, porque rompe las sombras.
 - Un número entero que llega interpolado al sombreador de píxeles puede quedarse corto por muy poco: súmale medio antes de compararlo.
 - `Scatter` es para lo que se queda quieto y `Copies` para lo que cambia en cada imagen. Las herramientas y cargas de los aldeanos son piezas de quita y pon (`PARTS`) del mismo modelo.
+- Un estandarte o un escudo va en su propio grupo (`emblem`, en `recipes.ts`): el simplificador se come las piezas sueltas y planas, y dejaba el palo sin tela.
 - Las unidades no llevan normales: sin ese atributo las caras salen planas, que es lo que se busca.
 - Sin WebGPU, `vertexIndex` se cuenta desde el vértice más bajo que use la malla: si ninguno de sus triángulos usa el 0, las figuras salen deformadas. Pruébalo con `?webgl` al tocar los modelos.
 - `MeshSSSNodeMaterial` supone que se mira hacia la luz, y aquí el sol queda siempre detrás de la cámara. `letSunThrough` pone lo que falta.

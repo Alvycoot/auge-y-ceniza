@@ -1,5 +1,6 @@
 import { traitsOf, type CivId, type Traits } from '../civs.ts'
 import { RESOURCES } from '../map/types.ts'
+import { UNIT_TYPES } from '../units.ts'
 import { bagOf, START, type Bag } from './rules.ts'
 
 /** Lo que tiene cada bando. */
@@ -15,6 +16,8 @@ export interface Player {
   /** Habitantes, contando los que se están entrenando, y sitio que hay para ellos. */
   population: number
   room: number
+  /** Las que tiene de cada tipo, en el orden de `UNIT_TYPES`, contando también las que esperan en una cola. */
+  count: number[]
   /** Ha tenido un centro urbano: juega de verdad, y sin ninguno queda fuera. */
   seated: boolean
   fallen: boolean
@@ -42,6 +45,7 @@ export const createPlayer = (civ: CivId | null = null): Player => ({
   advancing: false,
   population: 0,
   room: 0,
+  count: UNIT_TYPES.map(() => 0),
   seated: false,
   fallen: false,
   tally: { trained: 0, lost: 0, killed: 0, built: 0, ruined: 0, razed: 0, gathered: 0 },

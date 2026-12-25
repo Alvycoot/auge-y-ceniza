@@ -127,7 +127,9 @@ export class Showcase implements Stage {
       const count = UNIT_STATS[kind]!.clase === 'caballeria' ? RANK.mounted : RANK.foot
       simulation.spawn(player, Array.from({ length: count }, () => UNIT_TYPES[kind]!), middle + (k - (kinds.length - 1) / 2) * 3.4, y + 6.5)
     }
-    const hands = simulation.spawn(player, Array.from({ length: HANDS }, () => 'aldeano' as const), middle, y + 10.5)
+    // El explorador, delante de todos y de lado: es quien lleva más tela del color del bando.
+    simulation.spawn(player, ['explorador'], middle, y + 9, { x: 1, y: 0 })
+    const hands = simulation.spawn(player, Array.from({ length: HANDS }, () => 'aldeano' as const), middle, y + 11)
     const jobs = RESOURCES.map((_, kind) => this.nearest(kind, x, y)).filter((node) => node >= 0)
     for (const [k, id] of hands.entries()) simulation.order({ kind: 'gather', player, units: [id], node: jobs[k % jobs.length]! })
   }

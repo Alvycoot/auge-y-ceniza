@@ -178,7 +178,7 @@ export class Commander {
     const { match, pointer } = this
     if (!match) return
     if (this.placing && match.builders.length === 0) this.place(null)
-    if (this.aiming && !match.commands) this.aim(false)
+    if (this.aiming && !match.fights) this.aim(false)
     if (!pointer) return
     if (this.placing) return this.moveGhost(match, pointer, this.placing)
     const now = performance.now()
@@ -292,7 +292,7 @@ export class Commander {
   private look(match: Match, at: Pointer): void {
     const spot = this.spotAt(at)
     const target = spot && this.targetAt(at, spot)
-    const attacks = target !== null && match.commands && match.isFoe(target)
+    const attacks = target !== null && match.armed && match.isFoe(target)
     match.hover = null
     let text = ''
     if (target?.kind === 'unit') {
@@ -340,7 +340,7 @@ export class Commander {
 
   /** El siguiente clic dirá hacia dónde avanzar atacando, o lo deja. */
   aim(on: boolean): void {
-    const next = on && this.match !== null && this.match.commands
+    const next = on && this.match !== null && this.match.fights
     if (next === this.aiming) return
     this.place(null)
     this.aiming = next

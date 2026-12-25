@@ -14,13 +14,13 @@ import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import type { Difficulty } from '../src/sim/ai/levels.ts'
 import { CIV_IDS, type CivId } from '../src/sim/civs.ts'
-import { BUILDING_COST, START, UNIT_COST, VILLAGER } from '../src/sim/economy/rules.ts'
+import { BUILDING_COST, UNIT_COST, VILLAGER } from '../src/sim/economy/rules.ts'
 import { generateMap } from '../src/sim/map/generate.ts'
 import { normalizeSettings } from '../src/sim/map/settings.ts'
 import { MAP_TYPES, type MapType } from '../src/sim/map/types.ts'
 import { InstantPaths, type PathQuery } from '../src/sim/paths/service.ts'
 import { Simulation, TICKS } from '../src/sim/simulation.ts'
-import { Task, UNIT_TYPES } from '../src/sim/units.ts'
+import { CIVIL, Task, UNIT_TYPES } from '../src/sim/units.ts'
 
 interface Job {
   tipo: MapType
@@ -35,7 +35,7 @@ interface Result {
   job: Job
   winner: number
   minute: number
-  /** Minuto del primer golpe a cada bando, y habitantes de cada uno cada cinco minutos. */
+  /** Minuto del primer golpe a cada bando, sin contar a los exploradores, y habitantes de cada uno cada cinco minutos. */
   hurt: number[]
   growth: string[]
   ages: number[][]
@@ -66,10 +66,7 @@ function play(job: Job): Result {
   const civs = sides.map(([, civ]) => civ ?? null)
   let paths!: TimedPaths
   const sim = new Simulation(map, (grid) => (paths = new TimedPaths(grid)), { fog: true, rivals, civs })
-  for (const { jugador, x, y } of map.bases) {
-    sim.found('centro', jugador, x, y)
-    sim.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x, y + 4.6)
-  }
+  for (const base of map.bases) sim.settle(base)
   sim.begin()
   const { Unit, Job: Work } = sim.units.data
   const hurt = job.players.map(() => NaN)
@@ -91,12 +88,12 @@ function play(job: Job): Result {
     if (sim.tick > 200) worst = Math.max(worst, cost)
     const minute = sim.tick / TICKS / 60
     for (const event of sim.events) {
-      if (event.kind === 'hurt' && Number.isNaN(hurt[event.player])) hurt[event.player] = Math.round(minute * 10) / 10
+      if (event.kind === 'hurt' && event.what !== 'explorador' && Number.isNaN(hurt[event.player])) hurt[event.player] = Math.round(minute * 10) / 10
       if (event.kind === 'aged') ages[event.player]!.push(Math.round(minute * 10) / 10)
       if (event.kind === 'trained') trained[event.player]!.set(event.unit, (trained[event.player]!.get(event.unit) ?? 0) + 1)
     }
     if (sim.tick % TICKS) continue
-    if (sim.tick % (300 * TICKS) === 0) for (const k of growth.keys()) growth[k] += ` ${sim.units.all.filter((id) => Unit.player[id] === k && Unit.type[id] === VILLAGER).length}+${sim.units.all.filter((id) => Unit.player[id] === k && Unit.type[id] !== VILLAGER).length}`
+    if (sim.tick % (300 * TICKS) === 0) for (const k of growth.keys()) growth[k] += ` ${sim.units.all.filter((id) => Unit.player[id] === k && Unit.type[id] === VILLAGER).length}+${sim.units.all.filter((id) => Unit.player[id] === k && !CIVIL[Unit.type[id]!]).length}`
     for (const id of sim.units.all) {
       if (Unit.type[id] !== VILLAGER || Work.task[id] !== Task.None || sim.units.isMoving(id) || job.players[Unit.player[id]!] === 'nadie') still.delete(id)
       else {

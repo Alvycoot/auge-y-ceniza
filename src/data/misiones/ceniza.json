@@ -41,6 +41,7 @@
     { "pon": "cultivo", "en": ["base0", -5, 1] },
     { "pon": "cultivo", "en": ["base0", 4, -2] },
     { "salen": { "aldeano": 14 }, "en": ["base0", 1, 4] },
+    { "salen": { "explorador": 1 }, "en": ["base0", 8, 0] },
     { "salen": { "soldado": 8, "arquero": 6, "jinete": 3 }, "en": ["base0", 14, -1], "hacia": "sur" },
 
     { "pon": "centro", "bando": 1, "en": "base1" },
@@ -59,6 +60,7 @@
     { "pon": "cultivo", "bando": 1, "en": ["base1", -5, -2] },
     { "pon": "cultivo", "bando": 1, "en": ["base1", -5, 1] },
     { "salen": { "aldeano": [10, 13, 14] }, "bando": 1, "en": ["base1", 0, 4] },
+    { "salen": { "explorador": 1 }, "bando": 1, "en": ["base1", -5, 5] },
     { "salen": { "soldado": [4, 6, 7], "arquero": [2, 4, 5], "carro": [0, 2, 2] }, "bando": 1, "grupo": "guardia-ciudad", "en": ["base1", -11, -3], "hacia": "sur" },
 
     { "pon": "torre", "bando": 1, "grupo": "puerta-norte", "en": ["norte", 0, -2] },

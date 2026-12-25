@@ -119,7 +119,7 @@
   "centro": {
     "nombre": "Centro urbano",
     "plural": "Centros urbanos",
-    "descripcion": "Forma aldeanos, guarda de todo y es donde se pasa de edad.",
+    "descripcion": "Forma aldeanos, repone al explorador, guarda de todo y es donde se pasa de edad.",
     "lado": 6,
     "alto": 5.4,
     "edad": 2,
@@ -127,7 +127,7 @@
     "tiempo": 80,
     "plazas": 10,
     "guarda": ["comida", "madera", "oro", "piedra"],
-    "entrena": ["aldeano"],
+    "entrena": ["aldeano", "explorador"],
     "avanza": true,
     "vida": 2600,
     "vista": 11,

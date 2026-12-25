@@ -4,13 +4,13 @@ import { plotsAround } from '../../src/sim/ai/plots.ts'
 import { BUILDINGS, START, VILLAGER } from '../../src/sim/economy/rules.ts'
 import type { WalkGrid } from '../../src/sim/paths/walk-grid.ts'
 import { TICKS, type Simulation } from '../../src/sim/simulation.ts'
-import { Task } from '../../src/sim/units.ts'
+import { CIVIL, Task } from '../../src/sim/units.ts'
 import { position, run, SlowPaths } from './ayudas.ts'
 import { start } from './partida-real.ts'
 
 const peopleOf = (sim: Simulation, player: number) => sim.units.all.filter((id) => sim.units.data.Unit.player[id] === player)
 const villagersOf = (sim: Simulation, player: number) => peopleOf(sim, player).filter((id) => sim.units.data.Unit.type[id] === VILLAGER)
-const troopsOf = (sim: Simulation, player: number) => peopleOf(sim, player).filter((id) => sim.units.data.Unit.type[id] !== VILLAGER)
+const troopsOf = (sim: Simulation, player: number) => peopleOf(sim, player).filter((id) => !CIVIL[sim.units.data.Unit.type[id]!])
 const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 
 describe('rival automático', () => {

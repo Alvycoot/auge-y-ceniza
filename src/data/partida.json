@@ -1,6 +1,7 @@
 {
   "reserva": { "comida": 200, "madera": 200, "oro": 100, "piedra": 100 },
   "aldeanos": 5,
+  "exploradores": 1,
   "poblacionMaxima": 200,
   "cola": 10,
   "carga": 10,

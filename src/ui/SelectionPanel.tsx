@@ -3,7 +3,7 @@ import type { KeyMap } from '../app/keys.ts'
 import type { Match } from '../app/match.ts'
 import { GROUPS } from '../app/selection.ts'
 import { describeWork } from '../app/work.ts'
-import { CIVIL, UNIT_TYPES } from '../sim/units.ts'
+import { UNIT_TYPES } from '../sim/units.ts'
 import { BuildingPanel } from './BuildingPanel.tsx'
 import { BuildingsPanel } from './BuildingsPanel.tsx'
 import { BuildMenu } from './BuildMenu.tsx'
@@ -77,9 +77,6 @@ function onlyType({ units }: Match, ids: readonly number[]) {
   return ids.every((id) => type[id] === type[ids[0]!]) ? UNIT_TYPES[type[ids[0]!]!]! : null
 }
 
-/** Ni los aldeanos ni las carretas pelean. */
-const isArmed = ({ units, selected }: Match) => selected.some((id) => !CIVIL[units.data.Unit.type[id]!])
-
 interface Props {
   engine: Engine
   match: Match
@@ -129,7 +126,7 @@ function Orders({ engine, match, keys }: Props) {
   const free = NUMBERS.find((n) => match.selection.group(n).length === 0)
   return (
     <div className="ordenes">
-      {isArmed(match) && <Assault engine={engine} code={match.builders.length ? undefined : keys.atacar[0]} />}
+      {match.fights && <Assault engine={engine} code={match.builders.length ? undefined : keys.atacar[0]} />}
       <button type="button" onClick={() => match.stop()}>
         Parar <Key code={keys.parar[0]} />
       </button>
@@ -150,7 +147,7 @@ function March({ engine, match }: Omit<Props, 'keys'>) {
   if (match.route.stops.length > 1) return <Ahead count={match.route.stops.length} />
   return (
     <>
-      Clic derecho para {isArmed(match) ? 'ir o atacar' : 'ir a un sitio'}. <Later count={match.selected.length} />
+      Clic derecho para {match.fights ? 'ir o atacar' : 'ir a un sitio'}. <Later count={match.selected.length} />
     </>
   )
 }

@@ -2,6 +2,7 @@ import { Matrix4, Vector3 } from 'three/webgpu'
 import { along, blend, carry, ease, reach } from './fight.ts'
 import { GAITS, poseHorse, SEAT, type GaitName } from './horse.ts'
 import { human, STRETCH, type Character } from './kaykit.ts'
+import { YAW } from './standards.ts'
 
 /** Posturas del jinete: las del cuerpo van seguidas de las del caballo. */
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
@@ -92,6 +93,9 @@ export function tumblePose(who: Character, seconds: number): Matrix4[] {
   // Suelto ya de la silla, cae de espaldas junto al caballo.
   const air = ease((seconds - 0.18) / 0.62)
   const down = who.pose('Death_A', Math.min(1, seconds / 0.85) * who.seconds('Death_A') * 0.999)
+  // La lanza o el estandarte queda tendido en el suelo, hacia fuera y con la tela plana.
+  const slot = human('handslotr')
+  down[slot] = carry(who.joints[slot]!, rotX(-Math.PI / 2).multiply(new Matrix4().makeRotationY(-YAW)), who.joints[slot]!.clone().applyMatrix4(down[slot]!))
   const spot = along([[0, v(0.2, 0.85, 0)], [0.4, v(0.95, 0.75, 0.1)], [0.8, v(1.42, 0, 0.25)], [TUMBLE, v(1.45, 0, 0.25)]], seconds)
   const ground = new Matrix4().makeTranslation(spot).multiply(new Matrix4().makeRotationY(-1.1 * air))
   return [...blend(held, down.map((m) => ground.clone().multiply(m)), air), ...horse]

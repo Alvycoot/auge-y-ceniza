@@ -1,5 +1,4 @@
 import type { Difficulty } from '../../src/sim/ai/levels.ts'
-import { START } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import type { MapType } from '../../src/sim/map/types.ts'
@@ -14,10 +13,7 @@ export function start(semilla: string, players: Player[], paths: (grid: WalkGrid
   const map = generateMap(normalizeSettings({ semilla, tipo, tamano: 'pequeno', jugadores: players.length }))
   const rivals = Object.fromEntries(players.flatMap((level, player) => (level === 'nadie' ? [] : [[player, level]])))
   const sim = new Simulation(map, paths, { fog: true, rivals })
-  for (const { jugador, x, y } of map.bases) {
-    sim.found('centro', jugador, x, y)
-    sim.spawn(jugador, Array.from({ length: START.aldeanos }, () => 'aldeano'), x, y + 4.6)
-  }
+  for (const base of map.bases) sim.settle(base)
   sim.begin()
   return sim
 }

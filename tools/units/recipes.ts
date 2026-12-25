@@ -10,8 +10,9 @@ import { createHorse, HORSE_BONES } from './horse.ts'
 import { human, HUMAN_BONES, type Character } from './kaykit.ts'
 import type { Group, Vertex } from './mesh.ts'
 import { mask } from './paint.ts'
-import { galea, parma, pauldron, plates, plume, pointed, scutum, skirt } from './romans.ts'
+import { galea, parma, pauldron, petasus, plates, plume, pointed, scutum, skirt } from './romans.ts'
 import { createSiege, SIEGE_BONES, stone } from './siege.ts'
+import { baggage, browFeather, fanStandard, ravenBanner, vexillum } from './standards.ts'
 import { roundel, spangenhelm, woolCap } from './vikings.ts'
 import { pennant, wagon } from './wagon.ts'
 
@@ -26,8 +27,8 @@ export interface Recipe {
   /** Triángulos de cada nivel de detalle. */
   levels: readonly number[]
   soup: Vertex[]
-  /** El escudo se simplifica aparte: es lo que más se ve y su dibujo se estropea enseguida. */
-  shield?: Vertex[]
+  /** El escudo o el estandarte se simplifica aparte: es lo que más se ve y su dibujo se estropea enseguida. */
+  emblem?: Omit<Group, 'part'>
   /** Lo de quita y pon. */
   parts: Group[]
 }
@@ -38,8 +39,7 @@ export interface Cast {
   barbarian: Character
 }
 
-const LEVELS = { person: [2000, 850, 320], guarded: [1840, 740, 270], rider: [2740, 1230, 700], cart: [3900, 1800, 960], siege: [1000, 640, 380], tool: [90, 60, 26], load: [220, 120, 40] }
-export const SHIELD_LEVELS = [180, 120, 60]
+const LEVELS = { person: [2000, 850, 320], guarded: [1840, 740, 270], rider: [2740, 1230, 700], cart: [3900, 1800, 960], siege: [1000, 640, 380], shield: [180, 120, 60], scout: [2740, 1230, 640], tool: [90, 60, 26], load: [220, 120, 40] }
 const WALKS = ['quieto', 'andar', 'correr']
 const FALLS = ['caer', 'desplomarse']
 const TRADES = ['talar', 'picar', 'martillar', 'recoger']
@@ -91,9 +91,12 @@ export function recipes({ knight, rogue, hooded, barbarian }: Cast): Record<stri
     ...loads().map((shape, k) => ({ part: FIRST_LOAD + k, soup: wear(shape, CHEST), targets: LEVELS.load })),
   ]
   const villager = (soup: Vertex[]): Recipe => ({ rig: 'persona', clips: [...WALKS, ...TRADES, ...FALLS], levels: LEVELS.person, parts: work, soup })
-  const shielded = (shield: Shape, soup: Vertex[]): Recipe => ({ rig: 'guardia', clips: [...WALKS, 'martillar', 'cortar', ...FALLS], levels: LEVELS.guarded, parts: [], soup, shield: wear(shield, GUARD) })
+  const shielded = (shield: Shape, soup: Vertex[]): Recipe => ({ rig: 'guardia', clips: [...WALKS, 'martillar', 'cortar', ...FALLS], levels: LEVELS.guarded, parts: [], soup, emblem: { soup: wear(shield, GUARD), targets: LEVELS.shield } })
   const archer = (soup: Vertex[]): Recipe => ({ rig: 'persona', clips: [...WALKS, 'tirar', ...FALLS], levels: LEVELS.person, parts: extra('flecha', arrow(rightHand), RIGHT), soup: [...soup, ...wear(bow(leftHand), LEFT), ...wear(quiver(), CHEST)] })
-  const rider = (shield: Shape, soup: Vertex[], horse: Vertex[] = []): Recipe => ({ rig: 'jinete', clips: RIDES, levels: LEVELS.rider, parts: [], soup: [...soup, ...wear(lance(rightHand), RIGHT), ...horseSoup(HUMAN_BONES.length), ...horse], shield: wear(shield, RIDER_GUARD) })
+  const rider = (shield: Shape, soup: Vertex[], horse: Vertex[] = []): Recipe => ({ rig: 'jinete', clips: RIDES, levels: LEVELS.rider, parts: [], soup: [...soup, ...wear(lance(rightHand), RIGHT), ...horseSoup(HUMAN_BONES.length), ...horse], emblem: { soup: wear(shield, RIDER_GUARD), targets: LEVELS.shield } })
+
+  /** Va a caballo como el jinete, pero sin escudo ni lanza: lo que lleva es un estandarte y su equipaje. */
+  const scout = (standard: Shape, soup: Vertex[]): Recipe => ({ rig: 'jinete', clips: RIDES.filter((clip) => clip !== 'lancear'), levels: LEVELS.scout, parts: [], soup: [...soup, ...horseSoup(HUMAN_BONES.length), ...wear(baggage(), HUMAN_BONES.length + HORSE_BONES.indexOf('caballo'))], emblem: { soup: wear(standard, RIGHT), targets: LEVELS.scout } })
 
   // --- Romanos: túnica corta, brazos y piernas al aire, bronce y hierro. ---
   const roman: Outfit = { [ROGUE.skin]: ROMAN, [ROGUE.gloves]: ROMAN, [ROGUE.shorts]: ROMAN, [ROGUE.boots]: LEATHER, [ROGUE.strap]: LEATHER, [ROGUE.belt]: LEATHER, [ROGUE.tunic]: 'primary', [ROGUE.scarf]: 'secondary', [ROGUE.earring]: 'metal' }
@@ -131,6 +134,8 @@ export function recipes({ knight, rogue, hooded, barbarian }: Cast): Record<stri
     arquero_romanos: archer([...dress(pick(rogue, body('Rogue')), roman), ...romanHead, ...wear(pointed(), HEAD)]),
     jinete_romanos: rider(parma(), [...mail, ...romanLimbs, ...romanHead, ...cape, ...drape(skirt(), mail), ...wear(galea(STEEL, GILT), HEAD), ...wear(plume(tinted(mask('secondary')), 0.24), HEAD)]),
 
+    explorador_romanos: scout(vexillum(rightHand), [...dress(pick(rogue, body('Rogue')), { ...roman, [ROGUE.tunic]: '#dccfb2' }), ...romanHead, ...cape, ...wear(petasus(), HEAD)]),
+
     aldeano_vikingos: villager([...norseman({ [BARBARIAN.tunic]: WOOL, [BARBARIAN.sleeves]: WOOL }), ...wear(woolCap(), HEAD)]),
     soldado_vikingos: shielded(roundel(), [...norseman(), ...axe, ...wear(spangenhelm(), HEAD)]),
     berserker: {
@@ -143,10 +148,13 @@ export function recipes({ knight, rogue, hooded, barbarian }: Cast): Record<stri
     arquero_vikingos: archer([...dress(pick(barbarian, body('Barbarian')), { ...norse, [BARBARIAN.tunic]: 'secondary', [BARBARIAN.sleeves]: 'secondary' }), ...dress(pick(hooded, ['Rogue_Head_Hooded', 'Rogue_Cape']), { [ROGUE.skin]: NORSE, [ROGUE.scarf]: 'primary' })]),
     jinete_vikingos: rider(roundel(), [...norseman(), ...pelt, ...wear(spangenhelm(), HEAD)]),
 
+    explorador_vikingos: scout(ravenBanner(rightHand), [...dress(pick(barbarian, body('Barbarian')), { ...norse, [BARBARIAN.tunic]: WOOL, [BARBARIAN.sleeves]: WOOL }), ...dress(pick(hooded, ['Rogue_Head_Hooded', 'Rogue_Cape']), { [ROGUE.skin]: NORSE, [ROGUE.scarf]: 'primary' })]),
+
     aldeano_egipcios: villager([...nileBody(false, { [ROGUE.tunic]: '#ece3cf', 'Rogue_ArmLeft/0,1': NILE, 'Rogue_ArmRight/0,1': NILE, [ROGUE.scarf]: 'primary' }), ...wear(khat(), HEAD)]),
     soldado_egipcios: shielded(targe(), [...nileBody(true), ...clothes, ...wear(khopesh(rightHand), RIGHT), ...wear(nemes(), HEAD)]),
     arquero_egipcios: archer([...nileBody(true), ...clothes, ...wear(wig(), HEAD)]),
     jinete_egipcios: rider(targe(), [...nileBody(false), ...clothes, ...wear(khepresh(), HEAD)], wear(horsePlume(), HUMAN_BONES.length + HORSE_BONES.indexOf('cabeza'))),
+    explorador_egipcios: scout(fanStandard(rightHand), [...nileBody(true), ...clothes, ...wear(wig(), HEAD), ...wear(browFeather(), HEAD), ...wear(horsePlume(), HUMAN_BONES.length + HORSE_BONES.indexOf('cabeza'))]),
     carro: {
       rig: 'carro',
       clips: ['quieto', 'andar', 'trotar', 'correr', 'tirar', 'caer'],

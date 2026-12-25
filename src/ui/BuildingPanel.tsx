@@ -2,7 +2,7 @@ import { BATCH, TRAINING } from '../app/commander.ts'
 import type { Engine } from '../app/engine.ts'
 import type { KeyMap } from '../app/keys.ts'
 import type { Match } from '../app/match.ts'
-import { refusalText } from '../app/messages.ts'
+import { refusalText, trainingText } from '../app/messages.ts'
 import { PLAYER } from '../app/sides.ts'
 import unidades from '../data/unidades.json'
 import type { Building } from '../sim/economy/buildings.ts'
@@ -95,15 +95,16 @@ export function Training({ match, type, keys }: { match: Match; type: BuildingTy
       {units.map((k, place) => {
         const unit = UNIT_TYPES[k]!
         const refusal = match.refusesTraining(k)
-        const why = refusal ? refusalText(refusal, me, UNIT_COST[k]!, UNIT_STATS[k]!.edad) : ''
+        const why = refusal ? trainingText(refusal, me, k) : ''
         const strong = strongAgainst(unit, foes)
+        const { edad, tope } = UNIT_STATS[k]!
         return (
           <li key={unit}>
-            <button type="button" className="pieza" data-no={refusal ?? undefined} title={`${why ? `${why}. ` : ''}${unidades[unit].descripcion} Con mayúsculas, ${BATCH} de una vez.`} onClick={(e) => match.train(unit, e.shiftKey ? BATCH : 1)}>
+            <button type="button" className="pieza" data-no={refusal ?? undefined} title={`${why ? `${why}. ` : ''}${unidades[unit].descripcion}${tope === undefined ? ` Con mayúsculas, ${BATCH} de una vez.` : ''}`} onClick={(e) => match.train(unit, e.shiftKey ? BATCH : 1)}>
               <UnitIcon type={unit} />
               <span className="nombre">Entrenar {unidades[unit].nombre.toLowerCase()}</span>
               {strong && <small>Contra {strong}</small>}
-              {refusal === 'edad' ? <NeedsAge age={UNIT_STATS[k]!.edad} /> : <Cost cost={UNIT_COST[k]!} stock={me.stock} />}
+              {refusal === 'edad' ? <NeedsAge age={edad} /> : refusal === 'tope' ? <span className="coste">Ya tienes uno</span> : <Cost cost={UNIT_COST[k]!} stock={me.stock} />}
               <Key code={keys[TRAINING[place]!][0]} />
             </button>
           </li>

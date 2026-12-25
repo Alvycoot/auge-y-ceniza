@@ -1,5 +1,5 @@
 import { Vector3 } from 'three/webgpu'
-import { Shape, tinted, type Paint, type Shade } from '../../src/render/shape.ts'
+import { Shape, solid, tinted, type Paint, type Shade } from '../../src/render/shape.ts'
 import { board, boss, BRONZE, DARK_STEEL, GILT, LEATHER, oval, round, STEEL, strips, v, wrap } from './craft.ts'
 import { mask } from './paint.ts'
 
@@ -42,6 +42,14 @@ export function plume(paint: Paint, tall: number): Shape {
   }
   strip(0.05, () => -0.06, () => 0.05, GILT)
   strip(0.085, () => 0.05, height, paint)
+  return s
+}
+
+/** Sombrero de viaje, de ala ancha y copa baja, con su cinta. */
+export function petasus(): Shape {
+  const s = new Shape()
+  const felt = solid('#8f5f3c')
+  s.loft([round([1.95, 0.87, 0.84, -0.02]), round([2.03, 0.85, 0.82, -0.02]), round([2.09, 0.52, 0.51]), round([2.2, 0.5, 0.49]), round([2.33, 0.36, 0.36]), round([2.39, 0.12, 0.12])], 11, (r) => (r === 2 ? PRIMARY : felt), (p) => (p.y < 2 ? 0.62 : 0.95 + 0.4 * (p.y - 2)))
   return s
 }
 

@@ -71,6 +71,8 @@ describe('archivo de unidades', () => {
   it('en todas las posturas los pies quedan en el suelo y nadie se sale de su tamaño', () => {
     for (const [who, model] of MODELS) {
       const { width, data, clips } = bakeUnit(model, file.rigs[model.rig]!)
+      // El estandarte del explorador asoma por encima de todos: para eso lo lleva.
+      const ceiling = typeOf(who) === 'explorador' ? 2.7 : 2.2
       for (const [name, { row, frames, once }] of Object.entries(clips)) {
         if (once) continue
         for (let f = 0; f < frames; f++) {
@@ -83,7 +85,7 @@ describe('archivo de unidades', () => {
           }
           expect(low, `${who} ${name} ${f}`).toBeGreaterThan(-0.12)
           expect(low, `${who} ${name} ${f}`).toBeLessThan(0.3)
-          expect(high, `${who} ${name} ${f}`).toBeLessThan(2.2)
+          expect(high, `${who} ${name} ${f}`).toBeLessThan(ceiling)
         }
       }
     }

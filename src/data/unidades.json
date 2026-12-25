@@ -172,5 +172,25 @@
     "vista": 7,
     "defensa": { "filo": 2, "flecha": 3, "piedra": 0 },
     "arma": { "tipo": "filo", "dano": 0, "alcance": 0.3, "cadencia": 2, "golpe": 0.5, "ventaja": {} }
+  },
+  "explorador": {
+    "nombre": "Explorador",
+    "plural": "Exploradores",
+    "radio": 0.46,
+    "alto": 2.35,
+    "velocidad": 5,
+    "giro": 1.15,
+    "fila": 4,
+    "edad": 0,
+    "coste": { "comida": 60 },
+    "tiempo": 20,
+    "plazas": 0,
+    "tope": 1,
+    "descripcion": "Nadie corre más ni ve más lejos, pero no sabe pelear. Solo se puede tener uno.",
+    "clase": "civil",
+    "vida": 75,
+    "vista": 18,
+    "defensa": { "filo": 0, "flecha": 2, "piedra": 0 },
+    "arma": { "tipo": "filo", "dano": 0, "alcance": 0.3, "cadencia": 2, "golpe": 0.5, "ventaja": {} }
   }
 }

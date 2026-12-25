@@ -8,6 +8,7 @@ import { plotsAround } from '../../src/sim/ai/plots.ts'
 import { describeWork, loadsOf } from '../../src/app/work.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
+import { SCOUT } from '../../src/sim/economy/rules.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
 import type { WalkGrid } from '../../src/sim/paths/walk-grid.ts'
 import { TICKS } from '../../src/sim/ticks.ts'
@@ -457,5 +458,28 @@ describe('partidas de prueba', () => {
     for (const { x, y } of free) expect(match.build('cultivo', x, y, true)).toBe(true)
     for (let k = 0; k < 60 * TICKS && fields().length < 12; k++) match.advance(1 / TICKS)
     expect(fields()).toHaveLength(12)
+  })
+
+  it('la del explorador trae tres torres rivales: las ve sin que lo alcancen, cae si se mete entre ellas y sale otro', async () => {
+    const match = await open('explorador')
+    match.paused = false
+    const { Position, Unit, Health } = match.units.data
+    const scoutsOf = () => match.units.all.filter((id) => match.isMine(id) && Unit.type[id] === SCOUT)
+    const towers = () => match.buildings.all.filter(({ player }) => player !== PLAYER)
+    const [scout] = scoutsOf()
+    expect(towers(), 'al empezar no se sabe que están').toHaveLength(0)
+    match.selection.set([scout!])
+    match.command(null, Position.x[scout!]! + 10, Position.y[scout!]!)
+    for (let k = 0; k < 4 * TICKS; k++) match.advance(1 / TICKS)
+    expect(towers()).toHaveLength(3)
+    expect(Health.now[scout!]).toBe(75)
+    const [x, y] = [towers().reduce((sum, tower) => sum + tower.x + 1, 0) / 3, towers().reduce((sum, tower) => sum + tower.y + 1, 0) / 3]
+    match.command(null, x, y)
+    for (let k = 0; k < 20 * TICKS && scoutsOf().length; k++) match.advance(1 / TICKS)
+    expect(scoutsOf()).toHaveLength(0)
+    match.selection.setBuildings([match.home!.building!.id])
+    match.train('explorador')
+    for (let k = 0; k < 21 * TICKS; k++) match.advance(1 / TICKS)
+    expect(scoutsOf()).toHaveLength(1)
   })
 })

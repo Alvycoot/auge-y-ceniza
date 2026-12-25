@@ -1,11 +1,11 @@
 import type { Building } from '../economy/buildings.ts'
 import type { Economy } from '../economy/economy.ts'
-import { UNIT_COST, VILLAGER, type BuildingType } from '../economy/rules.ts'
+import { UNIT_COST, type BuildingType } from '../economy/rules.ts'
 import type { Ground } from '../ground.ts'
-import type { GameMap } from '../map/types.ts'
+import { Suelo, type GameMap } from '../map/types.ts'
 import type { Sight } from '../sight.ts'
 import type { Command } from '../simulation.ts'
-import { UNIT_TYPES, type Units } from '../units.ts'
+import { CIVIL, UNIT_TYPES, type Units } from '../units.ts'
 import type { Level } from './levels.ts'
 
 export interface Point {
@@ -40,18 +40,23 @@ export interface Camp {
   readonly tick: number
   readonly villagers: readonly number[]
   readonly soldiers: readonly number[]
+  /** El explorador, o -1 si no lo tiene. */
+  readonly scout: number
   readonly buildings: readonly Building[]
-  /** Tropas de otros a la vista. */
+  /** Tropas de otros a la vista. Un explorador no hace daño a nadie, así que no cuenta. */
   readonly foes: readonly number[]
   /** Las que están encima de lo suyo, y lo que suman. */
   readonly intruders: readonly number[]
   readonly danger: number
 }
 
+/** Lado de las zonas en las que divide el mapa para explorarlo y para buscar a quien se esconde. */
+const ZONE = 14
+
 const total = (cost: readonly number[]) => cost.reduce((sum, amount) => sum + amount, 0)
 const SOLDIER = total(UNIT_COST[UNIT_TYPES.indexOf('soldado')]!)
 /** Lo que vale cada tipo en una pelea, contado en soldados: sale de lo que cuesta. */
-export const WORTH = UNIT_COST.map((cost, type) => (type === VILLAGER ? 0 : total(cost) / SOLDIER))
+export const WORTH = UNIT_COST.map((cost, type) => (CIVIL[type] ? 0 : total(cost) / SOLDIER))
 /** Y lo que valen los edificios que disparan. */
 export const FORT: Partial<Record<BuildingType, number>> = { centro: 9, torre: 4 }
 
@@ -82,4 +87,15 @@ export function middleOf({ data: { Position } }: Units, ids: readonly number[]):
     y += Position.y[id]!
   }
   return { x: x / ids.length, y: y / ids.length }
+}
+
+/** La zona del mapa en la que cae un punto. */
+export const zoneOf = ({ x, y }: Point) => Math.floor(y / ZONE) * 64 + Math.floor(x / ZONE)
+
+/** El centro de cada zona del mapa a la que se puede llegar desde un punto. */
+export function* zonesFrom({ map, ground }: Board, from: Point): Iterable<Point> {
+  const region = ground.regionAt(from.x, from.y)
+  for (let y = ZONE / 2; y < map.size; y += ZONE) {
+    for (let x = ZONE / 2; x < map.size; x += ZONE) if (map.ground[ground.cellAt(x, y)] !== Suelo.Agua && ground.regionAt(x, y) === region) yield { x, y }
+  }
 }

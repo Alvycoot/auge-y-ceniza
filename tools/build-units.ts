@@ -21,7 +21,7 @@ import { dropGuard, guard, held } from './units/guard.ts'
 import { GAITS, HORSE_BONES, strideOf } from './units/horse.ts'
 import { human, HUMAN_BONES, loadCharacter, type Character } from './units/kaykit.ts'
 import { buildModel, dropHidden } from './units/mesh.ts'
-import { recipes, SHIELD_LEVELS, type Cast } from './units/recipes.ts'
+import { recipes, type Cast } from './units/recipes.ts'
 import { ridePose, THRUST, thrustPose, TUMBLE, tumblePose } from './units/ride.ts'
 import { fireSiege, poseSiege, SIEGE_BONES, SIEGE_SHOT, TURN, WRECK, wreckSiege } from './units/siege.ts'
 
@@ -180,14 +180,14 @@ interface Done {
 async function build({ rigs, names }: Job): Promise<void> {
   const list = recipes(await cast())
   for (const name of names) {
-    const { rig, clips, levels, parts, soup: body, shield = [] } = list[name]!
-    const soup = [...body, ...shield]
+    const { rig, clips, levels, parts, soup: body, emblem } = list[name]!
+    const soup = [...body, ...(emblem?.soup ?? [])]
     const poses = samples(rigs[rig]!, clips)
     const visible = dropHidden(soup, poses)
-    const mine = new Set(shield)
+    const mine = new Set(emblem?.soup)
     // Lo de quita y pon se mira aparte: no tapa el cuerpo, porque a veces no está.
     const extra = parts.map((group) => ({ ...group, soup: dropHidden(group.soup, poses.slice(0, 1)) }))
-    const model = await buildModel(rig, clips, [{ part: 0, soup: visible.filter((vertex) => !mine.has(vertex)), targets: levels }, { part: 0, soup: visible.filter((vertex) => mine.has(vertex)), targets: SHIELD_LEVELS }, ...extra])
+    const model = await buildModel(rig, clips, [{ part: 0, soup: visible.filter((vertex) => !mine.has(vertex)), targets: levels }, { part: 0, soup: visible.filter((vertex) => mine.has(vertex)), targets: emblem?.targets ?? levels }, ...extra])
     const text = `${name}: ${soup.length / 3} triángulos, ${visible.length / 3} a la vista → ${model.levels.map((l) => l.count / 3).join(' / ')} con ${model.position.length / 3} vértices`
     parentPort!.postMessage({ name, model, text } satisfies Done)
   }

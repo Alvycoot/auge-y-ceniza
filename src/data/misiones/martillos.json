@@ -36,6 +36,7 @@
     { "pon": "cultivo", "en": ["base0", -5, -2] },
     { "pon": "cultivo", "en": ["base0", -5, 1] },
     { "salen": { "aldeano": 10 }, "en": ["base0", 0, 4] },
+    { "salen": { "explorador": 1 }, "en": ["base0", 5, 6] },
     { "salen": { "berserker": 6, "jinete": 2 }, "en": ["base0", -5, 9], "hacia": "cruce" },
 
     { "pon": "centro", "bando": 1, "en": "base1" },
@@ -43,6 +44,7 @@
     { "pon": "casa", "bando": 1, "en": ["base1", 7, -1] },
     { "pon": "cuartel", "bando": 1, "en": ["base1", -1, -9] },
     { "salen": { "aldeano": 8 }, "bando": 1, "en": ["base1", 0, 4] },
+    { "salen": { "explorador": 1 }, "bando": 1, "en": ["base1", 5, 6] },
 
     { "pon": "taller", "bando": 1, "grupo": "taller1", "en": "camino" },
     { "salen": { "soldado": [3, 4, 6], "arquero": [1, 2, 3] }, "bando": 1, "grupo": "guardia1", "en": ["camino", 5, 4], "hacia": "cruce" },

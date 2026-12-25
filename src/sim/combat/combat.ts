@@ -1,13 +1,13 @@
 import { PLAIN } from '../civs.ts'
 import type { Building, Buildings } from '../economy/buildings.ts'
-import { BUILDINGS, isWalkable, VILLAGER, WALLS, type BuildingType } from '../economy/rules.ts'
+import { BUILDINGS, isWalkable, WALLS, type BuildingType } from '../economy/rules.ts'
 import type { Player } from '../economy/treasury.ts'
 import type { GameEvent, Report } from '../events.ts'
 import type { Ground } from '../ground.ts'
 import type { March, Movement } from '../movement.ts'
 import type { Routes } from '../paths/routes.ts'
 import type { Sight } from '../sight.ts'
-import { CIVIL, MAX_UNITS, Stance, UNIT_STATS, UNIT_TYPES, type Units, type UnitStats, type UnitType } from '../units.ts'
+import { CIVIL, MAX_UNITS, Stance, UNIT_STATS, UNIT_TYPES, type Civilian, type Units, type UnitStats, type UnitType } from '../units.ts'
 import { damageOf, ticksOf, type Weapon } from './weapons.ts'
 
 /** Lado de las celdas con las que se busca a los rivales cercanos. */
@@ -701,7 +701,7 @@ export class Combat {
       this.hurt[id] = 0
       if (Health.now[id] === 0) fallen.push(id)
       else this.answer(id, this.hurtBy[id]!)
-      tell(Unit.player[id]!, this.hurtBy[id]!, this.hurtFrom[id]!, !CIVIL[Unit.type[id]!] ? 'tropa' : Unit.type[id] === VILLAGER ? 'aldeano' : 'carreta', Position.x[id]!, Position.y[id]!)
+      tell(Unit.player[id]!, this.hurtBy[id]!, this.hurtFrom[id]!, CIVIL[Unit.type[id]!] ? (UNIT_TYPES[Unit.type[id]!] as Civilian) : 'tropa', Position.x[id]!, Position.y[id]!)
     }
     const razed: { building: Building; from: number }[] = []
     for (const [building, { damage, by, from }] of this.shaken) {

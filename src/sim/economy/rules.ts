@@ -95,6 +95,7 @@ export const patchOf = (type: BuildingType) => Math.ceil(BUILDINGS[type].vida / 
 export const mendOf = (type: BuildingType, work: number) => Math.max(1, Math.round((BUILDINGS[type].vida * work * REPAIR.ritmo) / effortOf(type)))
 
 export const VILLAGER = UNIT_TYPES.indexOf('aldeano')
+export const SCOUT = UNIT_TYPES.indexOf('explorador')
 /** En una cola, el turno de pasar de edad. El resto de los números son posiciones en `UNIT_TYPES`. */
 export const ADVANCE = 255
 

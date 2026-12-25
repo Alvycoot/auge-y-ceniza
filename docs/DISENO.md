@@ -18,6 +18,7 @@ Esta es la primera. Las siguientes usarán la misma base con otro estilo artíst
 - **Edades:** tres, que desbloquean edificios y unidades.
 - **Tropas:** infantería, arqueros, caballería y asedio, cada una con fortalezas y debilidades.
 - **Mapa:** niebla de guerra y minimapa.
+- **Explorador:** uno por bando. No pelea, pero nadie corre más ni ve más lejos.
 - **Rival:** IA con tres dificultades.
 - **Civilizaciones:** romanos, vikingos y egipcios. Cada una tiene una unidad única, dos ventajas, edificios y música propios.
 - **Colores:** principal y secundario, de una paleta o a elección libre, con vista previa en 3D. Tiñen ropa, escudos, banderas, edificios y minimapa. Dos bandos no pueden llevar colores casi iguales.
@@ -46,11 +47,11 @@ Todas comparten recursos, edades y tropas básicas. Lo que las distingue está e
 
 ## Economía
 
-Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los costes, tiempos y ritmos están en `src/data`: `edificios.json`, `unidades.json`, `edades.json`, `recursos.json` y `partida.json`.
+Se empieza con un centro urbano, cinco aldeanos, un explorador y unas pocas reservas. Los costes, tiempos y ritmos están en `src/data`: `edificios.json`, `unidades.json`, `edades.json`, `recursos.json` y `partida.json`.
 
 | Edad | Edificios nuevos | Unidades nuevas |
 | --- | --- | --- |
-| Lumbre | Casa, almacén, molino, cultivo y cuartel | Aldeano y soldado |
+| Lumbre | Casa, almacén, molino, cultivo y cuartel | Aldeano, explorador y soldado |
 | Fragua | Galería de tiro, establo y torre | Arquero, jinete y la unidad propia |
 | Auge | Taller de asedio y más centros urbanos | Catapulta |
 
@@ -61,6 +62,7 @@ Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los coste
 - **Medidas.** El centro urbano ocupa seis casillas por lado y un cultivo, tres. Por eso caben justos a su alrededor, sin huecos: dos por lado y uno en cada esquina, doce en total. Alrededor de un molino caben ocho. En toda base hay sitio llano para los doce desde el principio, y el rival también los pone así.
 - **Población.** Casas y centros urbanos dan sitio, hasta 200 habitantes. La catapulta ocupa tres plazas.
 - **Entrenar.** Hasta diez en cola por edificio, y se paga al pedir. Cancelar lo devuelve todo; derribar una obra devuelve lo que no se había gastado. Cada edificio tiene un punto de reunión, y si está sobre un recurso, los aldeanos nuevos van directos a él.
+- **Explorador.** Solo se puede tener uno. Si cae, un aviso lo dice y el centro urbano entrena otro por 60 de comida en 20 segundos. No ocupa plaza de población.
 - **Edades.** Se pasa desde el centro urbano, pagando comida y oro.
 
 ## Combate
@@ -79,12 +81,15 @@ Se empieza con un centro urbano, cinco aldeanos y unas pocas reservas. Los coste
 - **Órdenes.** Clic derecho sobre un rival lo ataca. Con «Avanzar atacando», el grupo va hacia un sitio y se para a pelear con lo que encuentre. Andando sin más, no se detiene por nadie.
 - **Por su cuenta.** Quien está quieto ataca a los que se acercan, acude si golpean a un compañero cercano y luego vuelve a su sitio. Los aldeanos solo pelean si se lo mandan.
 - **Edificios.** Flechas y espadas les hacen poco; para derribarlos están las catapultas. Los dañados arden y los aldeanos los reparan. Las torres y el centro urbano disparan solos.
+- **Explorador.** Corre a 5 casillas por segundo, cuando el jinete, el siguiente, va a 3,9, y ve a 18, cuando los demás ven entre 7 y 10. Así descubre una torre mucho antes de que lo alcance. No lleva armas: si se le señala a un rival, va a verlo de cerca. Cada pueblo tiene el suyo, con un estandarte de los colores de su bando para reconocerlo desde lejos.
 - **Niebla de guerra.** Se ve lo que ven las propias unidades y edificios. Lo ya visitado queda en penumbra, con los edificios rivales tal como se vieron la última vez. El minimapa enseña lo mismo.
 - **Final.** Quien se queda sin centros urbanos deja la partida con todo lo que tenga. Gana el último en pie.
 
 ## Rival automático
 
 Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta lo que recoge y manda con las mismas órdenes. Lo único que sabe de antemano es dónde empieza cada bando. Las tres dificultades cambian lo bien que juega, sin regalarle recursos; se ajustan en `src/data/dificultades.json`.
+
+Su explorador recorre primero lo que falta por ver y luego vuelve a lo que hace más que no mira, sin acercarse a las bases ni a las torres de otros. Si lo pierde, minuto y medio después entrena otro.
 
 | Dificultad | Cómo juega |
 | --- | --- |
@@ -109,6 +114,7 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 - **Diálogos.** No paran la partida: se pasan solos, con un clic o con Intro, y se puede repetir el último.
 - **Dificultad.** Las tres de siempre. Cambian cuántos enemigos vienen, lo que se tiene al empezar, los plazos y lo bien que juega la Hueste donde tiene ciudad propia.
 - **Progreso.** Cada misión se abre al ganar la anterior y las ganadas se pueden repetir. De cada una se recuerda la dificultad más alta, los secundarios y el mejor tiempo. Vive en el navegador, como las partidas, y una misión a medias se guarda igual que cualquier otra.
+- **Explorador.** Lo hay en todas menos en la tercera, que no tiene pueblo y vive de las emboscadas. En la primera, Marcia explica para qué sirve.
 - **Cómo están hechas.** Cada una es un JSON de `src/data/misiones`: el mapa con su semilla, lo que hay al empezar, los objetivos, lo que va pasando y lo que dice cada cual. Qué se puede escribir en ellos está explicado en `src/sim/missions/mission.ts`.
 - **Cómo se ajustan.** `tools/try-missions.ts` las juega solas de principio a fin con tres clases de jugador: quien empieza, en fácil; quien ya conoce el juego, en normal, y quien juega bien, en difícil. La fácil y la normal se tienen que ganar casi siempre; la difícil, más de la mitad de las veces.
 
@@ -124,7 +130,7 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
   - Firefox abre siempre su propio menú con mayúsculas y clic derecho, y una página no lo puede evitar. En Chrome y Edge no pasa.
 - Con varios edificios iguales elegidos, lo que se pide se reparte: cada encargo va al que antes acabaría lo que tiene en marcha. Cinco soldados en cinco cuarteles salen a la vez, uno de cada uno. Solo se eligen juntos edificios iguales y terminados, y derribar es siempre de uno en uno.
 - Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos. Lo que se coloca y el camino de las órdenes se adivinan a través de lo que los tape, como un templo. En una ventana estrecha, la lista de edificios se recoge mientras se busca dónde poner uno.
-- En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la propia de la civilización.
+- En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la segunda: la propia de la civilización o, en el centro urbano, el explorador.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
 - Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar. Una misma tecla puede servir para una cosa con tropas y para otra con aldeanos o en un edificio.
 - La ficha de lo elegido cabe en una franja: quién es, una barra corta con los puntos de vida que le quedan y los que tiene, y siete cifras (ataque, cadencia, alcance, armadura, armadura ante flechas, velocidad y visión). Ya cuentan las ventajas de su civilización, y las que mejora van en dorado. Al pasar el cursor por cada una se lee qué quiere decir. También sirve con un rival al que se vea.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { matchupOf } from '../../src/app/matchups.ts'
 import { TICKS } from '../../src/sim/simulation.ts'
-import { UNIT_STATS, UNIT_TYPES, type UnitType } from '../../src/sim/units.ts'
+import { ARMED, UNIT_STATS, UNIT_TYPES, type UnitType } from '../../src/sim/units.ts'
 import { flatMap, simulate, squad } from '../simulacion/ayudas.ts'
 
 const against = (type: UnitType) => matchupOf(type, UNIT_TYPES)
@@ -9,8 +9,8 @@ const against = (type: UnitType) => matchupOf(type, UNIT_TYPES)
 const SIZE = 72
 const BUDGET = 1400
 const priceOf = (type: UnitType) => Object.values(UNIT_STATS[UNIT_TYPES.indexOf(type)]!.coste).reduce((a, b) => a + b, 0)
-/** Las que se entrenan: las carretas solo salen en la campaña. */
-const TRAINED = UNIT_TYPES.filter((type) => priceOf(type) > 0)
+/** Las que se pueden encontrar enfrente: ni el explorador ni las carretas pelean. */
+const FIGHTERS = UNIT_TYPES.filter((_, k) => ARMED[k])
 
 const crowd = (type: UnitType, budget = BUDGET) => squad(Math.round(budget / priceOf(type)), type)
 
@@ -41,8 +41,8 @@ describe('ventajas que se enseñan', () => {
   })
 
   it('lo que promete la ficha se cumple con ejércitos del mismo precio', { timeout: 60_000 }, () => {
-    for (const a of TRAINED) {
-      for (const b of against(a).strong.filter((type) => TRAINED.includes(type))) {
+    for (const a of FIGHTERS) {
+      for (const b of matchupOf(a, FIGHTERS).strong) {
         const won = [14, -14, 18, -18, 22, -22].filter((gap) => wins(crowd(a), crowd(b), gap))
         expect(won.length, `${a} contra ${b}`).toBeGreaterThanOrEqual(5)
       }
@@ -57,8 +57,10 @@ describe('ventajas que se enseñan', () => {
   })
 
   it('quien no lleva armas no es fuerte contra nadie', () => {
-    expect(against('carreta').strong).toEqual([])
-    expect(against('carreta').breaker).toBe(false)
+    for (const type of ['carreta', 'explorador'] as const) {
+      expect(against(type).strong, type).toEqual([])
+      expect(against(type).breaker, type).toBe(false)
+    }
   })
 
   it('una coraza que para el golpe quita la ventaja', () => {

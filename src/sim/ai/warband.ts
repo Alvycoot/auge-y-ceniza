@@ -1,12 +1,11 @@
 import type { TargetClass } from '../combat/weapons.ts'
 import { distanceTo } from '../economy/buildings.ts'
 import { BUILDINGS, type BuildingType } from '../economy/rules.ts'
-import { Suelo } from '../map/types.ts'
 import type { Sighting } from '../sight.ts'
 import { clamp } from '../maths.ts'
 import { TICKS } from '../ticks.ts'
 import { UNIT_STATS, UNIT_TYPES, type UnitType } from '../units.ts'
-import { FORT, gapBetween, middleOf, WORTH, worthOf, type Board, type Camp, type Point, type Self } from './camp.ts'
+import { FORT, gapBetween, middleOf, WORTH, worthOf, zoneOf, zonesFrom, type Board, type Camp, type Point, type Self } from './camp.ts'
 
 const MINUTE = 60 * TICKS
 /** Casillas delante de su base donde se reúne el ejército. */
@@ -23,11 +22,6 @@ const INSIST = 25 * TICKS
 const SHUN = 60 * TICKS
 /** Pasos que se tarda, como mucho, en ir a mirar un sitio. */
 const SEEK = 4 * MINUTE
-/** Vuelta que da el explorador alrededor de la base: distancia y paradas. */
-const BEAT = 29
-const STOPS = 10
-/** Lado de las zonas en las que divide el mapa para buscar a quien se esconde. */
-const ZONE = 14
 
 /** Lo que apetece atacar cada edificio, en casillas: cuanto menos, antes. */
 const TASTE: Partial<Record<BuildingType, number>> = { casa: 3, cultivo: 25, torre: 5, almacen: -2, molino: -2 }
@@ -42,6 +36,7 @@ const MIX: Record<UnitType, { base: number; against: Partial<Record<TargetClass,
   carro: { base: 0.6, against: { caballeria: 0.8, asedio: 1 } },
   catapulta: { base: 0.45, against: {} },
   carreta: { base: 0, against: {} },
+  explorador: { base: 0, against: {} },
 }
 
 /** A por qué va un ataque. */
@@ -77,9 +72,6 @@ export class Warband {
   private readonly seen = UNIT_TYPES.map(() => 0)
   private muster: Point | null = null
   private readonly led = new Set<number>()
-  private scout = -1
-  private stop = -1
-  private rested = 0
 
   /** `haste` adelanta o retrasa el primer ataque: dos rivales iguales no atacan a la vez. */
   constructor(board: Board, self: Self, haste: number) {
@@ -90,8 +82,8 @@ export class Warband {
   }
 
   save() {
-    const { force, late, phase, waves, since, next, victim, goal, alarm, reply, shunned, searched, seen, muster, led, scout, stop, rested } = this
-    return structuredClone({ force, late, phase, waves, since, next, victim, goal, alarm, reply, shunned, searched, seen, muster, led, scout, stop, rested })
+    const { force, late, phase, waves, since, next, victim, goal, alarm, reply, shunned, searched, seen, muster, led } = this
+    return structuredClone({ force, late, phase, waves, since, next, victim, goal, alarm, reply, shunned, searched, seen, muster, led })
   }
 
   /** Puede haber tipos de tropa que no existían cuando se guardó. */
@@ -122,10 +114,6 @@ export class Warband {
   forget(id: number): void {
     this.force.delete(id)
     this.late.delete(id)
-    if (this.scout !== id) return
-    this.scout = -1
-    this.stop = -1
-    this.rested = Infinity
   }
 
   /** Ha caído alguien de otro bando a manos de los suyos. */
@@ -162,14 +150,13 @@ export class Warband {
     this.muster ??= this.findMuster()
     this.remember(camp)
     this.lead(camp)
-    const home = camp.soldiers.filter((id) => !this.force.has(id) && id !== this.scout)
+    const home = camp.soldiers.filter((id) => !this.force.has(id))
     this.watch(camp)
     if (camp.intruders.length > 0) this.defend(camp, home)
     else this.regroup(home)
     if (this.phase === 'atacar') this.press(camp, home)
     else if (this.phase === 'volver') this.comeBack(camp)
     else if (camp.danger === 0) this.prepare(camp, home)
-    this.explore(camp, home)
   }
 
   // --- En casa ---
@@ -348,7 +335,7 @@ export class Warband {
     }
     if (best) return { x: best.x + best.side / 2, y: best.y + best.side / 2, building: best.id, health: best.health, since: tick }
     const base = map.bases.find(({ jugador }) => jugador === this.victim)!
-    const zone = this.zoneOf(base)
+    const zone = zoneOf(base)
     if (!this.searched.has(zone)) {
       this.searched.add(zone)
       return { x: base.x + 0.5, y: base.y + 0.5, building: 0, health: 0, since: tick }
@@ -356,28 +343,19 @@ export class Warband {
     return { ...this.search(from), building: 0, health: 0, since: tick }
   }
 
-  private zoneOf({ x, y }: Point): number {
-    return Math.floor(y / ZONE) * 64 + Math.floor(x / ZONE)
-  }
-
   /** El rival tiene algo escondido: recorre el mapa, de lo más cercano a lo más lejano. */
   private search(from: Point): Point {
-    const { map, ground } = this.board
-    const region = ground.regionAt(from.x, from.y)
     let best: Point = from
     let least = Infinity
-    for (let y = ZONE / 2; y < map.size; y += ZONE) {
-      for (let x = ZONE / 2; x < map.size; x += ZONE) {
-        if (this.searched.has(this.zoneOf({ x, y })) || map.ground[ground.cellAt(x, y)] === Suelo.Agua || ground.regionAt(x, y) !== region) continue
-        const far = gapBetween({ x, y }, from)
-        if (far >= least) continue
-        least = far
-        best = { x, y }
-      }
+    for (const at of zonesFrom(this.board, from)) {
+      const far = gapBetween(at, from)
+      if (this.searched.has(zoneOf(at)) || far >= least) continue
+      least = far
+      best = at
     }
     // Lo ha mirado todo: vuelve a empezar.
     if (least === Infinity) this.searched.clear()
-    this.searched.add(this.zoneOf(best))
+    this.searched.add(zoneOf(best))
     return best
   }
 
@@ -403,34 +381,4 @@ export class Warband {
     this.since = tick
     this.next = tick + Math.round(this.self.level.ataque.descanso * MINUTE)
   }
-
-  // --- Explorar ---
-
-  /** El primero que se entrena da una vuelta por los alrededores, para saber qué hay. */
-  private explore({ tick, danger }: Camp, home: readonly number[]): void {
-    const { units, ground, map } = this.board
-    if (this.scout < 0) {
-      if (this.stop >= STOPS || danger > 0 || home.length === 0 || tick < this.rested) return
-      this.scout = home[0]!
-    }
-    if (units.isMoving(this.scout) || units.data.Fight.foe[this.scout]) return
-    if (++this.stop >= STOPS) {
-      // Ya ha dado la vuelta: se une a los demás.
-      this.scout = -1
-      return
-    }
-    const { base, front, player } = this.self
-    const gap = gapBetween(base, front) || 1
-    // Empieza por el lado del enemigo y gira.
-    let ax = (front.x - base.x) / gap
-    let ay = (front.y - base.y) / gap
-    const [cos, sin] = TURN
-    for (let k = 0; k < this.stop; k++) [ax, ay] = [ax * cos - ay * sin, ax * sin + ay * cos]
-    const x = Math.max(3, Math.min(map.size - 4, base.x + ax * BEAT))
-    const y = Math.max(3, Math.min(map.size - 4, base.y + ay * BEAT))
-    if (ground.inside(x, y)) this.board.order({ kind: 'move', player, units: [this.scout], x, y })
-  }
 }
-
-/** Coseno y seno de una décima de vuelta. */
-const TURN = [0.8090169943749475, 0.5877852522924731] as const

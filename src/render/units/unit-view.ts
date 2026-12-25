@@ -35,13 +35,14 @@ const STRIKES: Record<UnitType, { clips: readonly string[]; part: string; ready:
   arquero: { clips: ['tirar'], part: 'flecha', ready: false },
   catapulta: { clips: ['disparar'], part: 'bala', ready: true },
   carreta: { clips: ['quieto'], part: '', ready: false },
+  explorador: { clips: ['quieto'], part: '', ready: false },
 }
 const FALLS = ['caer', 'desplomarse']
 /** Esqueletos de quien va a pie: los demás se inclinan con el terreno. */
 const ON_FOOT = ['persona', 'guardia']
 
 /** Los que van a caballo o tirados por uno, y casillas por segundo desde las que se les oye andar. */
-const HOOVES: readonly UnitType[] = ['jinete', 'carro', 'carreta']
+const HOOVES: readonly UnitType[] = ['jinete', 'carro', 'carreta', 'explorador']
 const AUDIBLE = 0.5
 
 /** Unidades de recurso a partir de las que se ve la carga. */

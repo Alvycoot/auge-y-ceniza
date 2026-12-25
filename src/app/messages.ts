@@ -2,11 +2,12 @@ import recursos from '../data/recursos.json' with { type: 'json' }
 import { CIVS } from '../sim/civs.ts'
 import type { Refusal } from '../sim/economy/economy.ts'
 import type { SiteProblem } from '../sim/economy/placement.ts'
-import { AGES, BUILDINGS, isWalkable, type Bag } from '../sim/economy/rules.ts'
+import { AGES, BUILDINGS, isWalkable, UNIT_COST, type Bag } from '../sim/economy/rules.ts'
 import { missing, type Player } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES, type ResourceId } from '../sim/map/types.ts'
 import type { Mission } from '../sim/missions/mission.ts'
+import { UNIT_STATS } from '../sim/units.ts'
 import { sideName, type Side } from './sides.ts'
 
 /** Aviso corto en pantalla. */
@@ -43,7 +44,15 @@ export function shortage(player: Pick<Player, 'stock'>, cost: Bag): string {
 export function refusalText(refusal: Refusal, player: Pick<Player, 'stock'>, cost: Bag, age = 0): string {
   if (refusal === 'recursos') return shortage(player, cost)
   if (refusal === 'edad') return `Llega con la ${AGES[age]!.nombre}`
+  if (refusal === 'tope') return 'Ya tienes todos los que puedes tener'
   return refusal === 'cola' ? 'La cola está llena' : 'Ya estás pasando de edad'
+}
+
+/** Por qué no se puede entrenar una tropa. */
+export function trainingText(refusal: Refusal, player: Pick<Player, 'stock'>, unit: number): string {
+  const { nombre, edad, tope } = UNIT_STATS[unit]!
+  if (refusal === 'tope' && tope === 1) return `Ya tienes un ${nombre.toLowerCase()}: solo podrás entrenar otro si lo pierdes`
+  return refusalText(refusal, player, UNIT_COST[unit]!, edad)
 }
 
 export const SITE_TEXT: Record<SiteProblem, string> = {
@@ -56,7 +65,7 @@ export const SITE_TEXT: Record<SiteProblem, string> = {
 }
 
 /** Lo que se dice cuando atacan a alguien de los tuyos. */
-export const ALARM_TEXT = { tropa: 'Atacan a tus tropas', aldeano: 'Atacan a tus aldeanos', carreta: 'Atacan a las carretas', edificio: 'Atacan tus edificios' } as const
+export const ALARM_TEXT = { tropa: 'Atacan a tus tropas', aldeano: 'Atacan a tus aldeanos', carreta: 'Atacan a las carretas', explorador: 'Atacan a tu explorador', edificio: 'Atacan tus edificios' } as const
 
 /** Lo que se dice cuando cambia un objetivo de una misión. De los nuevos ya habla quien los encarga. */
 export function goalText({ goal, state }: Extract<GameEvent, { kind: 'goal' }>, { objetivos }: Mission): Pick<Message, 'text' | 'tone'> | null {
@@ -76,6 +85,8 @@ export function eventText(event: GameEvent, player: number, sides: readonly Side
   }
   if (event.kind === 'fallen') return event.player === player ? null : { text: `${nameOf(event.player)} (${CIVS[sides[event.player]!.civ].nombre.toLowerCase()}) se queda sin centro urbano y deja la partida`, tone: 'bien' }
   if (!('player' in event) || event.player !== player) return null
+  // De quien solo puede haber uno se echa de menos cada baja, y conviene saber que tiene remedio.
+  if (event.kind === 'died') return event.from >= 0 && UNIT_STATS[event.type]!.tope === 1 ? { text: `Has perdido a tu ${UNIT_STATS[event.type]!.nombre.toLowerCase()}. Puedes entrenar otro en el centro urbano`, tone: 'mal' } : null
   // Los cultivos se plantan de diez en diez: contarlos todos taparía lo demás.
   if (event.kind === 'built') return isWalkable(event.building) ? null : { text: `${BUILDINGS[event.building].nombre}: obra terminada`, tone: 'bien' }
   if (event.kind === 'aged') return { text: `Empieza la ${AGES[event.age]!.nombre}`, tone: 'bien' }

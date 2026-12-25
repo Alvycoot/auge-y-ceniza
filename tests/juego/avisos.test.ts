@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { eventText, listOf, refusalText, shortage } from '../../src/app/messages.ts'
+import { eventText, listOf, refusalText, shortage, trainingText } from '../../src/app/messages.ts'
 import { resolveSides } from '../../src/app/sides.ts'
+import { SCOUT, VILLAGER } from '../../src/sim/economy/rules.ts'
 import type { GameEvent } from '../../src/sim/events.ts'
 
 const free = { primary: null, secondary: null }
@@ -35,6 +36,16 @@ describe('avisos', () => {
     expect(told({ kind: 'broke', player: 0 })?.tone).toBe('mal')
     expect(told({ kind: 'trained', player: 0, unit: 'soldado', x: 0, y: 0 })).toBeNull()
     expect(told({ kind: 'built', player: 1, building: 'casa', x: 0, y: 0 }), 'lo de otros no se cuenta').toBeNull()
+  })
+
+  it('del explorador se avisa si cae, y se explica por qué no se puede entrenar otro', () => {
+    const died = { kind: 'died', unit: 7, x: 0, y: 0 } as const
+    expect(told({ ...died, player: 0, type: SCOUT, from: 1 } as GameEvent)).toEqual({ text: 'Has perdido a tu explorador. Puedes entrenar otro en el centro urbano', tone: 'mal' })
+    expect(told({ ...died, player: 0, type: VILLAGER, from: 1 } as GameEvent), 'de los demás ya avisa el ataque').toBeNull()
+    expect(told({ ...died, player: 1, type: SCOUT, from: 0 } as GameEvent)).toBeNull()
+    const player = { stock: [10, 0, 0, 0] }
+    expect(trainingText('tope', player, SCOUT)).toBe('Ya tienes un explorador: solo podrás entrenar otro si lo pierdes')
+    expect(trainingText('recursos', player, SCOUT)).toBe('Faltan 50 de comida')
   })
 
   it('dice quién derriba qué, y quién deja la partida', () => {

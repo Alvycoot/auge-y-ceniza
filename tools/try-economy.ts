@@ -16,7 +16,7 @@ import { normalizeSettings } from '../src/sim/map/settings.ts'
 import { MAP_TYPES, RESOURCES, type MapType, type ResourceId } from '../src/sim/map/types.ts'
 import { InstantPaths } from '../src/sim/paths/service.ts'
 import { Simulation, TICKS } from '../src/sim/simulation.ts'
-import { Task, UNIT_TYPES, type UnitType } from '../src/sim/units.ts'
+import { CIVIL, Task, UNIT_TYPES, type UnitType } from '../src/sim/units.ts'
 
 interface Job {
   tipo: MapType
@@ -138,7 +138,7 @@ class Bot {
 
     for (const b of mine) {
       if (!b.done || b.queue.length || saving || villagers.length < 24) continue
-      for (const unit of BUILDINGS[b.type].entrena ?? []) if (unit !== 'aldeano') this.sim.order({ kind: 'train', player: 0, building: b.id, unit })
+      for (const unit of BUILDINGS[b.type].entrena ?? []) if (!CIVIL[typeOf(unit)]) this.sim.order({ kind: 'train', player: 0, building: b.id, unit })
     }
   }
 
@@ -200,8 +200,7 @@ function play(job: Job): Result {
   const map = generateMap(normalizeSettings({ semilla: job.semilla, tipo: job.tipo, tamano: 'mediano', jugadores: 2 }))
   const sim = new Simulation(map, (grid) => new InstantPaths(grid))
   const base = map.bases[0]!
-  sim.found('centro', 0, base.x, base.y)
-  sim.spawn(0, Array.from({ length: 5 }, () => 'aldeano'), base.x, base.y + 4.6)
+  sim.settle(base)
   const bot = new Bot(sim, base)
   const { Position, Job, Unit } = sim.units.data
   const goals: Record<string, number> = { '10 ald': NaN, '20 ald': NaN, '30 ald': NaN, [AGES[1]!.corto]: NaN, [AGES[2]!.corto]: NaN }

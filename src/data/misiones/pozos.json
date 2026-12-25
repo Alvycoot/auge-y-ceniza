@@ -36,6 +36,7 @@
     { "pon": "cultivo", "en": ["base0", -5, -2] },
     { "pon": "cultivo", "en": ["base0", -5, 1] },
     { "salen": { "aldeano": 9 }, "en": ["base0", 0, 4] },
+    { "salen": { "explorador": 1 }, "en": ["base0", 4, -5] },
     { "salen": { "soldado": 6, "arquero": 4 }, "en": ["base0", 0, -7], "hacia": "centro" },
 
     { "pon": "molino", "bando": 1, "grupo": "poniente", "en": "poniente" },
@@ -105,7 +106,7 @@
       "secundario": true,
       "oculto": true,
       "texto": "Encuentra la caravana perdida",
-      "ayuda": "Se la vio por última vez junto a las ruinas del centro del mapa.",
+      "ayuda": "Se la vio por última vez junto a las ruinas del centro del mapa. Nadie llegará antes que tu explorador.",
       "hecho": { "llega": { "a": "ruinas", "radio": 7 } },
       "marca": "ruinas"
     },
