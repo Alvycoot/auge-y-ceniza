@@ -8,9 +8,10 @@ import { UNIT_STATS } from '../sim/units.ts'
 import { isTyping } from './controls.ts'
 import { actionOf, defaultKeys, type Action, type KeyMap, type Section } from './keys.ts'
 import type { Match, Target } from './match.ts'
-import { SITE_TEXT } from './messages.ts'
+import { resourceName, SITE_TEXT } from './messages.ts'
 import { buildingsIn, hitBuilding, hitNode, hitUnit, nearest, unitAt, unitsIn, type Hit, type Rect } from './picking.ts'
 import { PLAYER } from './sides.ts'
+import { villagerText } from './work.ts'
 
 /** Píxeles que hay que arrastrar para que un clic pase a ser un recuadro. */
 const DRAG = 6
@@ -44,6 +45,9 @@ interface Spot {
   z: number
 }
 type Pointer = { clientX: number; clientY: number }
+
+/** Una tropa escondida detrás de un edificio no se elige ni se señala al apuntar a él. */
+const inSight = (hit: Hit | null, building: Hit | null): number | null => (hit && building && building.depth < hit.depth && hit.gap >= building.gap ? null : (hit?.id ?? null))
 
 /** Letrero que acompaña al cursor. */
 export interface Hint {
@@ -204,11 +208,9 @@ export class Commander {
     const { shown } = this.view.units
     const project = this.view.projector()
     const building = this.buildingAt(match, event)
-    // Una tropa escondida detrás de un edificio no se elige al pulsar sobre él.
-    const inSight = (hit: Hit | null) => (hit && building && building.depth < hit.depth && hit.gap >= building.gap ? null : (hit?.id ?? null))
     // Primero las propias: en una pelea es a quien se quiere dar órdenes.
-    const mine = inSight(hitUnit(match.units, shown, project, x, y, match.isMine))
-    const other = mine ?? inSight(hitUnit(match.units, shown, project, x, y, match.shows))
+    const mine = inSight(hitUnit(match.units, shown, project, x, y, match.isMine), building)
+    const other = mine ?? inSight(hitUnit(match.units, shown, project, x, y, match.shows), building)
     const type = mine === null ? -1 : match.units.data.Unit.type[mine]!
     // Las tropas se mueven entre un clic y otro: vale cualquiera igual. Un edificio tiene que ser el mismo.
     const what = mine !== null ? `tropa ${type}` : other === null && building ? `edificio ${building.id}` : ''
@@ -276,6 +278,13 @@ export class Commander {
     return best && { kind: best === foe ? 'unit' : best === building ? 'building' : 'node', id: best.id }
   }
 
+  /** El aldeano propio al que se apunta. Con algo más bajo el cursor, solo si se le da de lleno. */
+  private villagerAt(match: Match, at: Pointer, target: Target | null): number | null {
+    const hit = hitUnit(match.units, this.view.units.shown, this.view.projector(), at.clientX, at.clientY, (id) => match.isMine(id) && match.isVillager(id))
+    if (!hit || target?.kind === 'unit' || (target && hit.gap > 0)) return null
+    return inSight(hit, target?.kind === 'building' ? this.buildingAt(match, at) : null)
+  }
+
   /** Señala lo que hay bajo el cursor y dice qué es. */
   private look(match: Match, at: Pointer): void {
     const spot = this.spotAt(at)
@@ -291,8 +300,8 @@ export class Commander {
     } else if (target?.kind === 'node') {
       const { nodes } = match.economy
       const kind = nodes.kind[target.id]!
-      const { fuente, nombre } = recursos.tipos[RESOURCES[kind]!]
-      text = `${fuente}: quedan ${nodes.left[target.id]!} de ${nombre.toLowerCase()}`
+      const id = RESOURCES[kind]!
+      text = `${recursos.tipos[id].fuente}: quedan ${nodes.left[target.id]!} de ${resourceName(id)}`
       if (match.builders.length > 0) match.hover = { x: nodes.x[target.id]! + 0.5, z: nodes.y[target.id]! + 0.5, radius: 0.72 }
     } else if (target?.kind === 'building') {
       const building = match.lookout.building(target.id)!
@@ -306,6 +315,9 @@ export class Commander {
       }
       if (attacks) match.hover = { x, z: y, radius: side / 2, side, foe: true }
     }
+    // Junto a su árbol o en su cultivo, interesa más lo que lleva que lo que tiene al lado.
+    const villager = this.villagerAt(match, at, target)
+    if (villager !== null) text = villagerText(match, villager)
     const clickable = target?.kind === 'building' || match.hover !== null || unitAt(match.units, this.view.units.shown, this.view.projector(), at.clientX, at.clientY, match.shows) !== null
     this.canvas.style.cursor = attacks || this.aiming ? 'crosshair' : clickable ? 'pointer' : ''
     this.onHint(text && !this.drag?.open ? { text, x: at.clientX, y: at.clientY, bad: false } : null)

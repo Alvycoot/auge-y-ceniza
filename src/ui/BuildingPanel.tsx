@@ -13,7 +13,7 @@ import { Cost, NeedsAge } from './Cost.tsx'
 import { BuildingIcon, Sign, UnitIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
 import { Life } from './Life.tsx'
-import { strongAgainst } from './UnitFacts.tsx'
+import { strongAgainst } from './UnitCard.tsx'
 import { usePulse } from './use-match.ts'
 import { useSure } from './use-sure.ts'
 
@@ -51,9 +51,9 @@ export function BuildingPanel({ engine, match, building, keys }: Props) {
       <header>
         <BuildingIcon type={type} />
         <h2>{nombre}</h2>
+        {done && <Life now={building.health} whole={building.strength} />}
         {own && <Demolish key={building.id} match={match} done={done} />}
       </header>
-      {(building.health < building.strength || BUILDINGS[type].arma) && done && <Life now={building.health} whole={building.strength} />}
       {!own ? (
         <p className="rival">
           <Blazon side={match.sides[player]!} />

@@ -26,7 +26,7 @@ Es la primera de varias ediciones sobre la misma base, cada una con su estilo gr
 
 `node tools/try-missions.ts paso,vado facil,normal,dificil 6 detalle` juega misiones enteras, y `todas` las seis; cada dificultad la juega alguien de su nivel. Pásalo al tocar una misión, un arma o un coste. Fácil y normal se tienen que ganar casi siempre, y difícil, más de la mitad de las veces. Una persona tarda entre una vez y media y el doble.
 
-`localhost:5173/?prueba=cuarteles` deja guardada, en «Continuar», una partida ya preparada para probar un cambio. Están en `src/app/trials.ts`, solo existen en desarrollo y conviene añadir una con cada cambio que quien juega tenga que probar.
+`localhost:5173/?prueba=cuarteles`, o `ficha`, deja guardada, en «Continuar», una partida ya preparada para probar un cambio. Están en `src/app/trials.ts`, solo existen en desarrollo y conviene añadir una con cada cambio que quien juega tenga que probar.
 
 Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bucle, y `engine.match.advance(1 / 60)` seguido de `view.render(1 / 60)` avanza un fotograma. Para que se muevan también los paneles y lo que señala el cursor, añade `engine.commander.update()` y `engine.pulse(performance.now())`.
 
@@ -35,7 +35,7 @@ Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bu
 Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 
 - `src/ui`: pantallas en React. Hablan con el juego a través de `Engine`. `App.tsx` decide cuál toca y `texts.ts` escribe horas, fechas y resúmenes.
-- `src/app`: bucle, partida en curso (`match.ts`), selección, órdenes, teclas, ajustes guardados y medición. `sides.ts` reparte civilizaciones y colores, `showcase.ts` es el pueblo de muestra, `scene.ts` el fondo del menú, `campaign.ts` lo conseguido en la campaña, `talk.ts` los diálogos, `saves.ts` las partidas guardadas, `weather.ts` la hora y la niebla de cada momento, `music.ts` la música, `sounds.ts` lo que hace sonar un ruido y `soundscape.ts`, qué suena y cuándo.
+- `src/app`: bucle, partida en curso (`match.ts`), selección, órdenes, teclas, ajustes guardados y medición. `sides.ts` reparte civilizaciones y colores, `showcase.ts` es el pueblo de muestra, `scene.ts` el fondo del menú, `sheet.ts` las cifras de la ficha de una tropa, `work.ts` lo que hace y lleva cada aldeano, `campaign.ts` lo conseguido en la campaña, `talk.ts` los diálogos, `saves.ts` las partidas guardadas, `weather.ts` la hora y la niebla de cada momento, `music.ts` la música, `sounds.ts` lo que hace sonar un ruido y `soundscape.ts`, qué suena y cuándo.
 - `src/render`: Three.js. No decide nada del juego. Las unidades, en `units/`; los edificios, en `buildings/`. Los efectos, cada uno en su archivo: `glow.ts` (resplandor), `units/contour.ts`, `water.ts` y `mirror.ts` (agua y reflejo), `mist.ts` (niebla de los valles), `daylight.ts` (sol y cielo) y `translucent.ts` (hojas).
 - `src/worker`: hilos aparte, para mapas, rutas y fotos de las partidas.
 - `src/sim`: reglas y generación de mapas. Sin Three.js, React ni página. `simulation.ts` es la partida; `paths/`, los caminos; `economy/`, recursos, edificios, aldeanos y colas; `combat/`, armas y pelea; `civs.ts`, las ventajas de cada civilización; `sight.ts`, la niebla de guerra; `missions/`, los guiones de la campaña; `ai/`, el rival automático.
@@ -109,6 +109,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - Un texto de `ventajas` tiene que decir los mismos números que sus `efectos`: una prueba los compara.
 - Un modelo propio se llama como el común y el nombre de la civilización detrás (`soldado_romanos`). Si no existe, se usa el común.
 - Los materiales leen los colores de `TeamColors` en cada imagen: cambiar un color no rehace nada. Cambiar de civilización sí rehace el pueblo de muestra.
+- Las cifras de la ficha (`sheet.ts`) también salen de `player.traits`. Una tropa con una cifra nueva la enseña sola si se añade ahí, con su frase y su dibujo en `SIGNS`.
 - «Fuerte contra» y «Débil ante» salen de las armas y las corazas (`matchups.ts`), y `ventajas.test.ts` lo comprueba con batallas. Si cambias un arma y falla, la ficha estaría mintiendo.
 
 ## Música y sonidos

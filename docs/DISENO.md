@@ -120,6 +120,8 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 - En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la propia de la civilización.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
 - Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar. Una misma tecla puede servir para una cosa con tropas y para otra con aldeanos o en un edificio.
+- La ficha de lo elegido cabe en una franja: quién es, una barra corta con los puntos de vida que le quedan y los que tiene, y siete cifras (ataque, cadencia, alcance, armadura, armadura ante flechas, velocidad y visión). Ya cuentan las ventajas de su civilización, y las que mejora van en dorado. Al pasar el cursor por cada una se lee qué quiere decir. También sirve con un rival al que se vea.
+- De un aldeano se lee qué recoge, cuánto lleva y cuánto le cabe, elegido o con solo pasar el cursor por encima. De varios, la suma por recursos.
 - Un aviso dice cuándo y dónde atacan, y con una tecla se va allí. La pausa deja mirar el mapa y dar órdenes, y cuenta cuántas esperan. Lo que se manda construir se queda dibujado en su sitio, y lo que cuesta se descuenta al momento: no se puede encargar más de lo que se puede pagar. Elegir una velocidad la quita.
 - Un grupo anda al paso del más lento y forma al llegar: infantería delante, caballería, arqueros, asedio y, detrás, aldeanos.
 - Ctrl+W cierra la pestaña en cualquier navegador. En pantalla completa, Chrome y Edge permiten evitarlo; por eso el juego la propone. Si la partida ya va avanzada, el navegador pregunta antes de cerrar y, en cualquier caso, queda guardada.

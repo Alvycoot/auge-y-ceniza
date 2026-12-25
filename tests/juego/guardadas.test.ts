@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Match, RECORD } from '../../src/app/match.ts'
 import { canOpen, EVERY, FORMAT, Keeper, KEPT, Saves, troubleText, type Card, type SavedGame, type Shelf } from '../../src/app/saves.ts'
+import { lifeOf } from '../../src/app/sheet.ts'
 import { PLAYER, resolveSides } from '../../src/app/sides.ts'
 import { prepareTrial } from '../../src/app/trials.ts'
+import { describeWork, loadsOf } from '../../src/app/work.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
@@ -391,14 +393,30 @@ describe('guardar en el navegador', () => {
 })
 
 describe('partidas de prueba', () => {
-  it('se preparan, quedan guardadas y se pueden seguir', async () => {
+  /** Prepara una y la abre como quien pulsa en «Continuar». */
+  async function open(name: string): Promise<Match> {
     const saves = new Saves(new Memory())
-    expect(await prepareTrial(saves, 'cuarteles')).toBe(true)
+    expect(await prepareTrial(saves, name)).toBe(true)
     const [card] = saves.cards!
     const { match: saved } = (await saves.read(card!.id))!
-    const match = new Match(generateMap(card!.settings), paths, { sides: card!.sides, difficulty: card!.difficulty, saved })
+    return new Match(generateMap(card!.settings), paths, { sides: card!.sides, difficulty: card!.difficulty, saved })
+  }
+
+  it('se preparan, quedan guardadas y se pueden seguir', async () => {
+    const match = await open('cuarteles')
     expect(match.buildings.all.filter(({ id }) => match.joins(id, 'cuartel'))).toHaveLength(6)
+    const saves = new Saves(new Memory())
     expect(await prepareTrial(saves, 'toString'), 'las que no existen no hacen nada').toBe(false)
-    expect(saves.cards).toHaveLength(1)
+    expect(saves.cards ?? []).toHaveLength(0)
+  })
+
+  it('la de la ficha trae aldeanos en todas las tareas, tropas heridas y rivales a la vista', async () => {
+    const match = await open('ficha')
+    const villagers = match.units.all.filter((id) => match.isMine(id) && match.isVillager(id))
+    for (const task of ['madera', 'comida', 'oro', 'piedra', 'cultivos', 'construyendo', 'sin trabajo']) expect(describeWork(match, villagers)).toContain(task)
+    expect(loadsOf(match, villagers).every(({ load }) => load > 0)).toBe(true)
+    const { now, whole } = lifeOf(match.units, match.army)
+    expect(now).toBeLessThan(whole)
+    expect(match.units.all.filter((id) => !match.isMine(id) && match.shows(id)).length).toBeGreaterThan(0)
   })
 })

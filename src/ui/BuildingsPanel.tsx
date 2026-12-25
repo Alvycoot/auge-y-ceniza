@@ -1,8 +1,7 @@
 import type { Engine } from '../app/engine.ts'
 import type { KeyMap } from '../app/keys.ts'
 import type { Match } from '../app/match.ts'
-import { listOf } from '../app/messages.ts'
-import recursos from '../data/recursos.json'
+import { listOf, resourceName } from '../app/messages.ts'
 import type { Building } from '../sim/economy/buildings.ts'
 import { ADVANCE, BUILDINGS, isWalkable, queueTicks, type BuildingType } from '../sim/economy/rules.ts'
 import { isBlocked, itemName, NO_ROOM, percent, QueueIcon, Training } from './BuildingPanel.tsx'
@@ -13,7 +12,7 @@ import { usePulse } from './use-match.ts'
 /** Varios edificios iguales elegidos a la vez. Lo que se pide se reparte entre todos. */
 export function BuildingsPanel({ engine, match, buildings, keys }: { engine: Engine; match: Match; buildings: readonly Building[]; keys: KeyMap }) {
   const { type } = buildings[0]!
-  const { plural, entrena, arma } = BUILDINGS[type]
+  const { plural, entrena } = BUILDINGS[type]
   usePulse(engine, () => {
     const { stock, age, advancing } = match.me
     const each = buildings.map((one) => [match.queueOf(one).join('/'), one.started, Math.ceil(one.health), Math.floor(one.spent / 3), one.farmer >= 0, one.rally?.x, one.rally?.y].join(':'))
@@ -31,8 +30,8 @@ export function BuildingsPanel({ engine, match, buildings, keys }: { engine: Eng
         <h2>
           {buildings.length} {plural.toLowerCase()}
         </h2>
+        <Life now={now} whole={whole} />
       </header>
-      {(now < whole || arma) && <Life now={now} whole={whole} />}
       {entrena ? (
         <>
           <p className="nota">
@@ -121,5 +120,5 @@ function Together({ type, buildings }: { type: BuildingType; buildings: readonly
     return <p className="nota">{busy === buildings.length ? 'Hay un aldeano en cada uno.' : `Hay aldeanos en ${busy} de los ${buildings.length}. Para trabajar los demás, elige a otros y haz clic derecho en ellos.`}</p>
   }
   if (plazas) return <p className="nota">Dan sitio a {plazas * buildings.length} habitantes.</p>
-  return guarda ? <p className="nota">Aquí se deja {listOf(guarda.map((id) => recursos.tipos[id].nombre.toLowerCase()))}.</p> : null
+  return guarda ? <p className="nota">Aquí se deja {listOf(guarda.map(resourceName))}.</p> : null
 }

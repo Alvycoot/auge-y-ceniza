@@ -1,4 +1,3 @@
-import recursos from '../data/recursos.json' with { type: 'json' }
 import tropas from '../data/tropas.json' with { type: 'json' }
 import type { Stage } from '../render/view.ts'
 import type { Difficulty } from '../sim/ai/levels.ts'
@@ -16,7 +15,7 @@ import { Simulation, TICKS, type SavedSimulation } from '../sim/simulation.ts'
 import { CIVIL, Task, UNIT_STATS, UNIT_TYPES, type UnitType } from '../sim/units.ts'
 import { crowdOf } from './crowd.ts'
 import { Lookout } from './lookout.ts'
-import { ALARM_TEXT, eventText, goalText, listOf, refusalText, SITE_TEXT, type Message } from './messages.ts'
+import { ALARM_TEXT, eventText, goalText, refusalText, SITE_TEXT, type Message } from './messages.ts'
 import { Selection } from './selection.ts'
 import { PLAYER, sideName, type Side } from './sides.ts'
 import type { SoundName } from './sounds.ts'
@@ -368,7 +367,7 @@ export class Match implements Stage {
 
   isMine = (id: number): boolean => this.units.has(id) && this.units.data.Unit.player[id] === PLAYER
 
-  private isVillager = (id: number): boolean => this.units.data.Unit.type[id] === VILLAGER
+  isVillager = (id: number): boolean => this.units.data.Unit.type[id] === VILLAGER
 
   /** Todas las tropas propias que pelean. */
   get army(): number[] {
@@ -398,22 +397,6 @@ export class Match implements Stage {
     if (!this.me.advancing) return null
     for (const { player, queue, spent, started } of this.economy.buildings.all) if (player === PLAYER && started && queue[0] === ADVANCE) return spent / queueTicks(ADVANCE, this.me.age)
     return 0
-  }
-
-  /** Qué está haciendo cada aldeano, contado: «3 a por madera y 1 sin trabajo». */
-  describeWork(ids: readonly number[]): string {
-    const { Job } = this.units.data
-    const counts = new Map<string, number>()
-    const add = (what: string) => counts.set(what, (counts.get(what) ?? 0) + 1)
-    for (const id of ids) {
-      const task = Job.task[id]
-      if (task === Task.Gather) add(`a por ${recursos.tipos[RESOURCES[this.economy.nodes.kind[Job.target[id]!]!]!].nombre.toLowerCase()}`)
-      else if (task === Task.Farm) add('en los cultivos')
-      else if (task === Task.Build) add('construyendo')
-      else if (task === Task.Deliver) add('llevando su carga')
-      else add(this.units.isMoving(id) ? 'de camino' : 'sin trabajo')
-    }
-    return listOf([...counts].sort((a, b) => b[1] - a[1]).map(([what, count]) => `${count} ${what}`))
   }
 
   /** Las tropas que se puede encontrar enfrente un bando: las que saben entrenar los demás. */

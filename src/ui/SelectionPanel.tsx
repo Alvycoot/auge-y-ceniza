@@ -2,15 +2,13 @@ import type { Engine } from '../app/engine.ts'
 import type { KeyMap } from '../app/keys.ts'
 import type { Match } from '../app/match.ts'
 import { GROUPS } from '../app/selection.ts'
-import unidades from '../data/unidades.json'
+import { describeWork } from '../app/work.ts'
 import { CIVIL, UNIT_TYPES } from '../sim/units.ts'
-import { Blazon } from './Blazon.tsx'
 import { BuildingPanel } from './BuildingPanel.tsx'
 import { BuildingsPanel } from './BuildingsPanel.tsx'
 import { BuildMenu } from './BuildMenu.tsx'
-import { UnitIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
-import { UnitFacts } from './UnitFacts.tsx'
+import { Figures, Identity, Loads, Matchups, TotalLife, Types } from './UnitCard.tsx'
 import { useClickMode, usePulse } from './use-match.ts'
 
 const NUMBERS = Array.from({ length: GROUPS }, (_, i) => i + 1)
@@ -18,13 +16,8 @@ const SIDES = ['arriba', 'izquierda', 'abajo', 'derecha'] as const
 
 /** Lo que hay elegido, sus órdenes y los grupos guardados. */
 export function SelectionPanel({ engine, match, keys }: { engine: Engine; match: Match; keys: KeyMap }) {
-  const { selection, selected, watching, chosen, builders } = match
+  const { selection, selected, chosen, builders } = match
   const saved = NUMBERS.filter((n) => selection.group(n).length > 0)
-  const free = NUMBERS.find((n) => selection.group(n).length === 0)
-  const kinds = match.countTypes(selected)
-  const typeOf = (id: number) => UNIT_TYPES[match.units.data.Unit.type[id]!]!
-  /** Ni los aldeanos ni las carretas pelean. */
-  const armed = selected.some((id) => !CIVIL[match.units.data.Unit.type[id]!])
 
   return (
     <section className="tropas" aria-label="Tropas elegidas">
@@ -68,68 +61,93 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
             )}
             llevando el cursor al borde.
           </p>
+        ) : builders.length > 0 ? (
+          <Villagers engine={engine} match={match} keys={keys} />
         ) : (
-          <>
-            <div className="encabezado">
-              <ul className="tipos-elegidos">
-                {kinds.map(({ type, count }) => (
-                  <li key={type}>
-                    <button
-                      type="button"
-                      disabled={watching}
-                      title={watching ? undefined : `Quedarse solo con ${unidades[type].plural.toLowerCase()}. Con mayúsculas, quitarlos.`}
-                      onClick={(e) => selection.set(selected.filter((id) => (typeOf(id) === type) !== e.shiftKey))}
-                    >
-                      <UnitIcon type={type} />
-                      <strong>{count}</strong>
-                      <span>{count === 1 ? unidades[type].nombre : unidades[type].plural}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {!watching && (
-                <div className="ordenes">
-                  {armed && <Assault engine={engine} code={builders.length ? undefined : keys.atacar[0]} />}
-                  <button type="button" onClick={() => match.stop()}>
-                    Parar <Key code={keys.parar[0]} />
-                  </button>
-                  {free && (
-                    <button type="button" onClick={() => match.saveGroup(free)}>
-                      Guardar grupo <kbd>Ctrl</kbd>
-                      <kbd>{free}</kbd>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-            {builders.length === 0 && <UnitFacts engine={engine} match={match} ids={selected} />}
-            {watching ? (
-              <p className="rival">
-                <Blazon side={match.sides[match.units.data.Unit.player[selected[0]!]!]!} />
-                Es de otro bando: solo puedes mirarlo.
-              </p>
-            ) : builders.length > 0 ? (
-              <Work engine={engine} match={match} ids={builders} />
-            ) : (
-              <March engine={engine} match={match} armed={armed} />
-            )}
-            {builders.length > 0 && <BuildMenu engine={engine} match={match} keys={keys} />}
-          </>
+          <Troops engine={engine} match={match} keys={keys} />
         )}
       </div>
     </section>
   )
 }
 
-/** Cómo mandar a la tropa elegida, o que por ahora no se puede. */
-function March({ engine, match, armed }: { engine: Engine; match: Match; armed: boolean }) {
-  usePulse(engine, () => String(match.isStuck))
-  if (match.isStuck) return <p className="nota">Por ahora no se {match.selected.length === 1 ? 'puede' : 'pueden'} mover de aquí.</p>
+/** El tipo de unas unidades si son todas iguales, o `null`. */
+function onlyType({ units }: Match, ids: readonly number[]) {
+  const { type } = units.data.Unit
+  return ids.every((id) => type[id] === type[ids[0]!]) ? UNIT_TYPES[type[ids[0]!]!]! : null
+}
+
+/** Ni los aldeanos ni las carretas pelean. */
+const isArmed = ({ units, selected }: Match) => selected.some((id) => !CIVIL[units.data.Unit.type[id]!])
+
+interface Props {
+  engine: Engine
+  match: Match
+  keys: KeyMap
+}
+
+/** La tropa elegida, propia o de otro bando: su vida, sus cifras y sus órdenes. */
+function Troops({ engine, match, keys }: Props) {
+  const { selected, watching } = match
+  const type = onlyType(match, selected)
   return (
-    <p className="nota">
-      Clic derecho para mandar{match.selected.length === 1 ? 'lo' : 'los'} a un sitio{armed && ', o sobre un rival para atacarlo'}.
-    </p>
+    <>
+      {!type && <Types engine={engine} match={match} ids={selected} />}
+      <div className="encabezado">
+        {type ? <Identity engine={engine} match={match} ids={selected} type={type} /> : <TotalLife engine={engine} match={match} ids={selected} />}
+        {!watching && <Orders engine={engine} match={match} keys={keys} />}
+      </div>
+      {type && <Figures match={match} ids={selected} />}
+      <p className="nota">
+        {type && <Matchups match={match} ids={selected} />}
+        {watching ? 'De otro bando: solo puedes mirarlo.' : <March engine={engine} match={match} />}
+      </p>
+    </>
   )
+}
+
+/** Los aldeanos elegidos, solos o con más gente: qué hacen, qué llevan encima y lo que pueden construir. */
+function Villagers({ engine, match, keys }: Props) {
+  const { selected, builders } = match
+  const type = onlyType(match, selected)
+  return (
+    <>
+      <div className="encabezado">
+        {type ? <Identity engine={engine} match={match} ids={selected} type={type} /> : <Types engine={engine} match={match} ids={selected} />}
+        <Loads engine={engine} match={match} ids={builders} />
+        {selected.length === 1 && <Figures match={match} ids={selected} brief />}
+        <Orders engine={engine} match={match} keys={keys} />
+      </div>
+      <Work engine={engine} match={match} ids={builders} />
+      <BuildMenu engine={engine} match={match} keys={keys} />
+    </>
+  )
+}
+
+/** Los botones de lo que se puede mandar a cualquiera. */
+function Orders({ engine, match, keys }: Props) {
+  const free = NUMBERS.find((n) => match.selection.group(n).length === 0)
+  return (
+    <div className="ordenes">
+      {isArmed(match) && <Assault engine={engine} code={match.builders.length ? undefined : keys.atacar[0]} />}
+      <button type="button" onClick={() => match.stop()}>
+        Parar <Key code={keys.parar[0]} />
+      </button>
+      {free && (
+        <button type="button" title={`Guardar lo elegido como el grupo ${free}: después lo vuelves a elegir pulsando el ${free}.`} onClick={() => match.saveGroup(free)}>
+          Grupo <kbd>Ctrl</kbd>
+          <kbd>{free}</kbd>
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Cómo mandar a la tropa elegida, o que por ahora no se puede. */
+function March({ engine, match }: Omit<Props, 'keys'>) {
+  usePulse(engine, () => String(match.isStuck))
+  if (match.isStuck) return <>Por ahora no se {match.selected.length === 1 ? 'puede' : 'pueden'} mover de aquí.</>
+  return <>Clic derecho para {isArmed(match) ? 'ir o atacar' : 'ir a un sitio'}.</>
 }
 
 /** Avanzar peleando con lo que salga al paso. Después hay que decir hacia dónde. */
@@ -142,12 +160,15 @@ function Assault({ engine, code }: { engine: Engine; code: string | undefined })
   )
 }
 
-/** Qué hacen los aldeanos elegidos; si no hacen nada, cómo ponerlos a trabajar. */
+/** Qué hacen los aldeanos elegidos, si son varios; y si alguno no hace nada, cómo ponerlo a trabajar. */
 function Work({ engine, match, ids }: { engine: Engine; match: Match; ids: readonly number[] }) {
-  usePulse(engine, () => match.describeWork(ids))
+  const idle = () => ids.some((id) => match.idle.includes(id))
+  usePulse(engine, () => `${describeWork(match, ids)} ${idle()}`)
+  if (ids.length === 1 && !idle()) return null
   return (
     <p className="nota">
-      <strong>{match.describeWork(ids)}.</strong> Clic derecho en un árbol, unas bayas, una mina o una obra para que {ids.length === 1 ? 'se ponga' : 'se pongan'} con ello.
+      {ids.length > 1 && <strong>{describeWork(match, ids)}. </strong>}
+      {idle() && 'Clic derecho en un recurso o en una obra.'}
     </p>
   )
 }

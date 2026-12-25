@@ -1,6 +1,7 @@
 import type { BuildingType } from '../sim/economy/rules.ts'
 import { generateMap } from '../sim/map/generate.ts'
 import { normalizeSettings } from '../sim/map/settings.ts'
+import { RESOURCES } from '../sim/map/types.ts'
 import { InstantPaths } from '../sim/paths/service.ts'
 import { TICKS } from '../sim/ticks.ts'
 import { Match } from './match.ts'
@@ -22,22 +23,67 @@ const TRIALS: Record<string, (match: Match) => void> = {
     for (const dx of [21, 30]) put(match, 'torre', dx, 3)
     put(match, 'cuartel', 36, 3)
   },
+  /** Aldeanos en cada tarea, con la carga a medias, y tropas de todas las clases, algunas heridas y con unos rivales delante. */
+  ficha(match) {
+    match.me.age = 2
+    match.me.stock.fill(1500)
+    const { x, y } = match.base!
+    const { Health } = match.units.data
+    for (const dx of [-5, 5]) put(match, 'cultivo', dx, 1)
+    put(match, 'almacen', 7, -6)
+    put(match, 'molino', -9, -4)
+    for (const dx of [-8, -4, 4, 8]) put(match, 'casa', dx, -11)
+    const people = [...match.units.all.filter(match.isMine), ...match.simulation.spawn(PLAYER, Array(8).fill('aldeano'), x, y + 6)]
+    /** Quién va a cada recurso: dos a cada uno, y tres a la madera. */
+    for (const kind of [...RESOURCES.keys(), ...RESOURCES.keys(), 1]) send(match, people.pop()!, kind)
+    for (const field of [...match.economy.buildings.all].filter(({ type }) => type === 'cultivo')) {
+      match.selection.set([people.pop()!])
+      match.command({ kind: 'building', id: field.id }, field.x + 1.5, field.y + 1.5)
+    }
+    match.selection.set([people.pop()!])
+    const site = gapFor(match, 'taller', 8, 6)
+    match.build('taller', site.x, site.y, false)
+    const troops = match.simulation.spawn(PLAYER, ['soldado', 'soldado', 'soldado', 'soldado', 'legionario', 'legionario', 'jinete', 'jinete', 'arquero', 'arquero', 'arquero', 'catapulta'], x, y + 12)
+    for (const [k, left] of [[0, 41], [1, 22], [4, 30], [6, 60], [8, 9]]) Health.now[troops[k!]!] = left!
+    match.selection.set([])
+    for (let k = 0; k < 22 * TICKS; k++) match.advance(1 / TICKS)
+    match.simulation.spawn(1, ['berserker', 'berserker', 'arquero', 'arquero'], x - 11, y + 13)
+  },
 }
 
-/** Levanta un edificio en el hueco más cercano a un punto, en casillas desde el centro de la base. */
-function put(match: Match, type: BuildingType, dx: number, dy: number): void {
+/** Manda a un aldeano al recurso de esa clase que tenga más cerca. */
+function send(match: Match, id: number, kind: number): void {
+  const { nodes } = match
   const { x, y } = match.base!
+  let best = -1
+  let least = Infinity
+  for (const node of nodes.kind.keys()) {
+    const far = Math.hypot(nodes.x[node]! - x, nodes.y[node]! - y)
+    if (nodes.kind[node] !== kind || !nodes.has(node) || far >= least) continue
+    best = node
+    least = far
+  }
+  match.selection.set([id])
+  match.command({ kind: 'node', id: best }, nodes.x[best]!, nodes.y[best]!)
+}
+
+/** El hueco para un edificio más cercano a un punto, en casillas desde el centro de la base. */
+function gapFor(match: Match, type: BuildingType, dx: number, dy: number): { x: number; y: number } {
+  const [cx, cy] = [Math.round(match.base!.x + dx), Math.round(match.base!.y + dy)]
   for (let r = 0; r < 12; r++) {
-    for (let ty = y + dy - r; ty <= y + dy + r; ty++) {
-      for (let tx = x + dx - r; tx <= x + dx + r; tx++) {
-        if (Math.max(Math.abs(tx - x - dx), Math.abs(ty - y - dy)) < r || match.economy.site(PLAYER, type, tx, ty).problem) continue
-        match.economy.found(type, PLAYER, tx, ty)
-        // Cada edificio deja ver un poco más allá: sin eso no se podría poner el siguiente.
-        match.advance(1 / TICKS)
-        return
-      }
+    for (let y = cy - r; y <= cy + r; y++) {
+      for (let x = cx - r; x <= cx + r; x++) if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) === r && !match.economy.site(PLAYER, type, x, y).problem) return { x, y }
     }
   }
+  throw new Error(`No hay sitio para: ${type}`)
+}
+
+/** Levanta ahí un edificio. */
+function put(match: Match, type: BuildingType, dx: number, dy: number): void {
+  const { x, y } = gapFor(match, type, dx, dy)
+  match.economy.found(type, PLAYER, x, y)
+  // Cada edificio deja ver un poco más allá: sin eso no se podría poner el siguiente.
+  match.advance(1 / TICKS)
 }
 
 /** Prepara una de esas partidas y la guarda. ¿Existía? */

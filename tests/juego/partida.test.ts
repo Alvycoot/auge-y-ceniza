@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import tropas from '../../src/data/tropas.json' with { type: 'json' }
 import { composeArmy, Match } from '../../src/app/match.ts'
 import { PLAYER, resolveSides } from '../../src/app/sides.ts'
+import { describeWork } from '../../src/app/work.ts'
 import { ADVANCE, BUILDINGS, START, UNIT_COST } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
@@ -144,15 +145,15 @@ describe('órdenes', () => {
     match.command({ kind: 'node', id: closest(match, 'madera') }, 0, 0)
     play(match, 0.2)
     expect(match.workers).toEqual([0, 5, 0, 0])
-    expect(match.describeWork(ids)).toBe('5 a por madera')
+    expect(describeWork(match, ids)).toBe('5 a por madera')
     match.selection.set(ids.slice(0, 2))
     match.command({ kind: 'node', id: closest(match, 'comida') }, 0, 0)
     play(match, 0.2)
     expect(match.workers).toEqual([2, 3, 0, 0])
-    expect(match.describeWork(ids)).toBe('3 a por madera y 2 a por comida')
+    expect(describeWork(match, ids)).toBe('3 a por madera y 2 a por comida')
     match.command(null, 48, 48)
     play(match, 0.2)
-    expect(match.describeWork(ids)).toBe('3 a por madera y 2 de camino')
+    expect(describeWork(match, ids)).toBe('3 a por madera y 2 de camino')
     match.stop()
     play(match, 1)
     expect(match.idle).toEqual(ids.slice(0, 2))
@@ -195,7 +196,7 @@ describe('edificios', () => {
     expect(match.build('casa', ...room(match, 'casa'), false)).toBe(true)
     play(match, 0.2)
     expect(match.me.stock[1]).toBe(START.reserva.madera - 40)
-    expect(match.describeWork(mine(match))).toBe('5 construyendo')
+    expect(describeWork(match, mine(match))).toBe('5 construyendo')
     play(match, 25)
     expect(match.me.room).toBe(before + 6)
     expect([...match.buildings.all].filter(({ player, done }) => player === PLAYER && done)).toHaveLength(2)

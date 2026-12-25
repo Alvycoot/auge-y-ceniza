@@ -7,6 +7,7 @@ import type { Building } from '../../src/sim/economy/buildings.ts'
 import { BUILDINGS, type BuildingType } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
+import { RESOURCES } from '../../src/sim/map/types.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
 
 const map = generateMap(normalizeSettings({ semilla: 'pruebas', tipo: 'llanura', tamano: 'pequeno', jugadores: 2 }))
@@ -14,7 +15,7 @@ const sides = resolveSides([{ civ: 'romanos', primary: null, secondary: null }, 
 /** Pantalla de prueba, con una cámara que mira desde el sur inclinada 45 grados. */
 const [WIDE, TALL, TILE, TILT] = [1200, 800, 16, Math.SQRT1_2]
 
-describe('elegir edificios con el ratón', () => {
+describe('el ratón sobre el mapa', () => {
   let match: Match
   let commander: Commander
   let clock: number
@@ -42,7 +43,15 @@ describe('elegir edificios con el ratón', () => {
     const toggleAttribute = (name: string, on: boolean) => (on ? marks.add(name) : marks.delete(name))
     canvas = Object.assign(new EventTarget(), { style: {}, toggleAttribute, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, right: WIDE, bottom: TALL, width: WIDE, height: TALL }) }) as unknown as HTMLElement
     const { Position } = match.units.data
-    const view = { projector: () => project, terrainAt: () => null, floorOf: () => 0, tallOf: ({ type }: Building) => BUILDINGS[type].alto, units: { shown: { x: Position.x, y: new Float32Array(Position.x.length), z: Position.y } } }
+    const terrainAt = (u: number, v: number) => ({ x: look.x + ((u - 0.5) * WIDE) / TILE, y: 0, z: look.z + ((v - 0.5) * TALL) / TILT / TILE })
+    const view = {
+      projector: () => project,
+      terrainAt,
+      landscape: { heightAt: () => 0 },
+      floorOf: () => 0,
+      tallOf: ({ type }: Building) => BUILDINGS[type].alto,
+      units: { shown: { x: Position.x, y: new Float32Array(Position.x.length), z: Position.y } },
+    }
     commander = new Commander(canvas, view as unknown as View)
     commander.match = match
     commander.setEnabled(true)
@@ -72,6 +81,26 @@ describe('elegir edificios con el ratón', () => {
     for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(Object.assign(new Event(type), { button: 0, clientX: at.x, clientY: at.y, shiftKey: shift, ctrlKey: ctrl, pointerId: 1 }))
   }
   const ids = (...list: Building[]) => list.map(({ id }) => id).sort((a, b) => a - b)
+  /** Lo que dice el letrero al llevar el cursor a un punto del mapa, a la altura del pecho de una tropa. */
+  function hintAt(x: number, y: number): string | null {
+    clock += 1000
+    const at = { x: 0, y: 0, depth: 0 }
+    project(x, 0.5, y, at)
+    let said: string | null = null
+    commander.onHint = (hint) => {
+      said = hint && hint.text
+    }
+    canvas.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: at.x, clientY: at.y }))
+    commander.update()
+    return said
+  }
+  const hintOver = (unit: number) => hintAt(match.units.data.Position.x[unit]!, match.units.data.Position.y[unit]!)
+  /** Deja a una tropa en un punto del mapa. */
+  function stand(unit: number, x: number, y: number): void {
+    const { Position } = match.units.data
+    Position.x[unit] = x
+    Position.y[unit] = y
+  }
 
   it('un clic elige uno, y un doble clic todos los iguales que se ven', () => {
     const [first, second, third] = [put('cuartel'), put('cuartel'), put('cuartel')]
@@ -156,5 +185,42 @@ describe('elegir edificios con el ratón', () => {
     expect(match.selection.buildings).toEqual([barracks.id])
     click(barracks, { after: 100 })
     expect(match.selection.buildings, 'la obra no obedece: no entra').toEqual([barracks.id])
+  })
+
+  it('al señalar a un aldeano propio se lee lo que lleva, aunque esté pegado a su árbol', () => {
+    const [one] = match.units.all.filter(match.isMine)
+    expect(hintOver(one!)).toBe('Sin trabajo')
+    const { nodes } = match
+    const { load } = match.units.data.Job
+    const far = (k: number) => Math.hypot(nodes.x[k]! - look.x, nodes.y[k]! - look.z)
+    const tree = [...nodes.kind.keys()].filter((k) => RESOURCES[nodes.kind[k]!] === 'madera').reduce((a, b) => (far(b) < far(a) ? b : a))
+    match.selection.set([one!])
+    match.command({ kind: 'node', id: tree }, nodes.x[tree]!, nodes.y[tree]!)
+    for (let k = 0; k < 60 * 60 && load[one!]! < 6; k++) match.advance(1 / 60)
+    const cut = match.units.data.Job.target[one!]!
+    look = { x: nodes.x[cut]! + 0.5, z: nodes.y[cut]! + 0.5 }
+    stand(one!, look.x, look.z + 0.2)
+    expect(hintOver(one!)).toBe('Recoge madera: 6 / 10')
+    expect(match.hover, 'el árbol se sigue señalando: es adonde iría la orden').not.toBeNull()
+    stand(one!, look.x + 6, look.z)
+    expect(hintAt(look.x, look.z), 'sin nadie delante, el árbol').toBe(`Árbol: quedan ${nodes.left[cut]!} de madera`)
+  })
+
+  it('delante de un edificio se lee lo del aldeano, y si está detrás, lo del edificio', () => {
+    const [one] = match.units.all.filter(match.isMine)
+    const barracks = put('cuartel')
+    stand(one!, barracks.x + 2, barracks.y + barracks.side + 0.4)
+    expect(hintOver(one!)).toBe('Sin trabajo')
+    stand(one!, barracks.x + 2, barracks.y - 0.6)
+    expect(hintOver(one!)).toBe('Cuartel')
+  })
+
+  it('de los demás no se cuenta: ni de los soldados propios ni de los aldeanos rivales', () => {
+    const { x, y } = match.base!
+    const [soldier] = match.simulation.spawn(PLAYER, ['soldado'], x, y + 9)
+    const [rival] = match.simulation.spawn(1, ['aldeano'], x + 3, y + 9)
+    match.advance(0.06)
+    expect(hintOver(soldier!)).toBeNull()
+    expect(hintOver(rival!)).toBe('Aldeano rival')
   })
 })

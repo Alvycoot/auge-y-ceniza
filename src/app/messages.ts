@@ -5,7 +5,7 @@ import type { SiteProblem } from '../sim/economy/placement.ts'
 import { AGES, BUILDINGS, isWalkable, type Bag } from '../sim/economy/rules.ts'
 import { missing, type Player } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
-import { RESOURCES } from '../sim/map/types.ts'
+import { RESOURCES, type ResourceId } from '../sim/map/types.ts'
 import type { Mission } from '../sim/missions/mission.ts'
 import { sideName, type Side } from './sides.ts'
 
@@ -21,7 +21,8 @@ export interface Message {
   place?: { x: number; y: number }
 }
 
-const nameOf = (id: (typeof RESOURCES)[number]) => recursos.tipos[id].nombre.toLowerCase()
+/** Un recurso en mitad de una frase: «madera». */
+export const resourceName = (id: ResourceId): string => recursos.tipos[id].nombre.toLowerCase()
 
 /** «a», «a y b», «a, b y c». La y pasa a ser e delante de i. */
 export function listOf(words: readonly string[]): string {
@@ -30,7 +31,7 @@ export function listOf(words: readonly string[]): string {
 }
 
 /** Unos recursos con sus cantidades: «30 de madera y 10 de oro». */
-const amounts = (bag: Bag): string => listOf(bag.flatMap((count, k) => (count > 0 ? [`${count} de ${nameOf(RESOURCES[k]!)}`] : [])))
+const amounts = (bag: Bag): string => listOf(bag.flatMap((count, k) => (count > 0 ? [`${count} de ${resourceName(RESOURCES[k]!)}`] : [])))
 
 /** Lo que falta para pagar algo, con cantidades. */
 export function shortage(player: Pick<Player, 'stock'>, cost: Bag): string {

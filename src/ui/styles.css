@@ -1742,24 +1742,174 @@ button kbd {
   color: var(--hueso);
 }
 
+/* El texto ocupa el ancho que haya: el del panel lo deciden las cifras y los botones. */
+.elegidas > .nota {
+  width: 0;
+  min-width: 100%;
+}
+
 .encabezado {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.5rem;
+  gap: 0.5rem 1.2rem;
+}
+
+.encabezado .ordenes {
+  margin-left: auto;
+}
+
+/* Quién es: su dibujo y, al lado, el nombre y la vida. */
+.identidad {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  gap: 0.15rem 0.65rem;
+}
+
+.identidad > svg {
+  grid-row: span 2;
+  width: 2.8rem;
+  height: 2.8rem;
+  padding: 0.35rem;
+  border: 1px solid var(--ceniza-4);
+  border-radius: var(--radio);
+  background: var(--ceniza-3);
+  color: var(--laton);
+}
+
+.identidad h2 {
+  font-size: 1.2rem;
+}
+
+/* Cuadros con un rótulo pequeño y, debajo, la cifra: los de cómo es una tropa y los de lo que lleva un aldeano. */
+.cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.cifras > div,
+.carga li {
+  flex: 1 0 auto;
+  padding: 0.2rem 0.55rem 0.3rem;
+  border-radius: 2px;
+  background: var(--ceniza-3);
+  line-height: 1.2;
+}
+
+.cifras dt,
+.carga span {
+  color: var(--humo);
+  font-size: 0.82rem;
+}
+
+.cifras dt,
+.carga strong {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.cifras svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--laton);
+}
+
+.cifras dd,
+.carga strong {
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cifras [data-mejor] dd {
+  color: var(--laton);
+}
+
+/* En pequeño: el dibujo y el número seguidos, en dos filas. */
+.cifras[data-breves] {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 0.2rem;
+}
+
+.cifras[data-breves] > div {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.45rem;
+}
+
+.cifras[data-breves] dt span {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.cifras[data-breves] dd {
+  font-size: 0.95rem;
+}
+
+.tropas .carga {
+  gap: 0.35rem;
+}
+
+.carga li {
+  position: relative;
+  min-width: 5.4rem;
+  padding-bottom: 0.45rem;
+  overflow: hidden;
+}
+
+/* De uno solo dice lo que hace: con sitio para la frase más larga, lo de al lado no se mueve al cambiar de tarea. */
+.carga li:only-child {
+  min-width: 10.8rem;
+}
+
+.carga svg {
+  width: 1.2rem;
+  height: 1.2rem;
 }
 
 .tipos-elegidos button {
+  position: relative;
   display: grid;
   grid-template-columns: auto auto;
   align-items: center;
   justify-content: start;
   gap: 0 0.55rem;
   min-width: 6.6rem;
-  padding: 0.35rem 0.8rem 0.4rem 0.55rem;
+  padding: 0.3rem 0.8rem 0.55rem 0.55rem;
+  overflow: hidden;
   text-align: left;
   line-height: 1.15;
+}
+
+/* Barra fina al pie de un cuadro. El hueco va delante en el orden para que lo lleno se pinte encima. */
+.carga li::before,
+.tipos-elegidos button::before,
+.turnos button::before {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.3rem;
+  background: var(--ceniza-1);
+  content: '';
+}
+
+.carga i,
+.tipos-elegidos i,
+.turnos i {
+  position: absolute;
+  inset: auto auto 0 0;
+  height: 0.3rem;
+  background: var(--brasa);
+}
+
+.carga i {
+  background: var(--laton);
 }
 
 .tipos-elegidos svg {
@@ -1779,11 +1929,6 @@ button kbd {
   font-size: 0.88rem;
 }
 
-.tipos-elegidos button:disabled {
-  opacity: 1;
-  cursor: default;
-}
-
 .ordenes {
   display: flex;
   flex-wrap: wrap;
@@ -1793,11 +1938,6 @@ button kbd {
 .ordenes button[aria-pressed='true'] {
   border-color: var(--brasa);
   background: rgb(226 105 44 / 0.3);
-}
-
-.hechos {
-  display: grid;
-  gap: 0.35rem;
 }
 
 /* ---------- Construir y entrenar ---------- */
@@ -1931,8 +2071,9 @@ button kbd {
   color: var(--laton);
 }
 
-.edificio header h2 {
-  flex: 1;
+.edificio header .confirmar,
+.edificio header > button {
+  margin-left: auto;
 }
 
 .confirmar {
@@ -2029,22 +2170,7 @@ button kbd {
   font-variant-numeric: tabular-nums;
 }
 
-/* La barra: el hueco va delante en el orden para que lo hecho se pinte encima. En rojo, no hay sitio para que salga nadie. */
-.turnos button::before {
-  position: absolute;
-  inset: auto 0 0;
-  height: 0.3rem;
-  background: var(--ceniza-1);
-  content: '';
-}
-
-.turnos i {
-  position: absolute;
-  inset: auto auto 0 0;
-  height: 0.3rem;
-  background: var(--brasa);
-}
-
+/* No hay sitio para que salga nadie. */
 .turnos [data-no]::before {
   background: #a83420;
 }
@@ -2073,23 +2199,29 @@ button kbd {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
 }
 
+/* Corta: cabe junto al nombre, y se lee igual de bien que una larga. */
 .vida {
-  height: 1.2rem;
+  width: 8.5rem;
+  height: 1.15rem;
 }
 
 .vida span {
-  line-height: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15rem;
 }
 
-.vida i {
+.vida i,
+.tipos-elegidos i {
   background: #4f8f3f;
 }
 
-.vida[data-estado='regular'] i {
+.vida[data-estado='regular'] i,
+.tipos-elegidos [data-estado='regular'] {
   background: #b07f1f;
 }
 
-.vida[data-estado='mal'] i {
+.vida[data-estado='mal'] i,
+.tipos-elegidos [data-estado='mal'] {
   background: #a83420;
 }
 
@@ -2507,6 +2639,53 @@ button kbd {
 
   .partida {
     --minimapa: 10.5rem;
+  }
+
+  /* Lo elegido, más apretado, para que no tape la barra de arriba. De un aldeano basta con su vida y lo que lleva. */
+  .encabezado {
+    column-gap: 0.6rem;
+  }
+
+  .encabezado .vida {
+    width: 6.5rem;
+  }
+
+  .ordenes {
+    gap: 0.3rem;
+  }
+
+  .ordenes button {
+    padding-inline: 0.6rem;
+  }
+
+  .cifras {
+    gap: 0.25rem;
+  }
+
+  .cifras > div,
+  .carga li {
+    padding-inline: 0.4rem;
+  }
+
+  .cifras dt {
+    font-size: 0.76rem;
+  }
+
+  .cifras[data-breves],
+  .carga li:not(:only-child) span {
+    display: none;
+  }
+
+  .carga li {
+    min-width: 0;
+  }
+
+  .carga li:only-child {
+    min-width: 8.2rem;
+  }
+
+  .pieza {
+    min-height: 2.9rem;
   }
 }
 
