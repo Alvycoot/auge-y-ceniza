@@ -16,11 +16,16 @@ import type { WalkGrid } from '../../src/sim/paths/walk-grid.ts'
 import { TICKS } from '../../src/sim/simulation.ts'
 
 /**
- * Una partida guardada de verdad, con la que se comprueba que las que la gente tiene en su
- * navegador se siguen abriendo. Si esta prueba falla es que ya no se abren: o se arregla, o se
- * sube `FORMAT` y se rehace la muestra, borrando el archivo y pasando esta misma prueba.
+ * Partidas guardadas de verdad, con las que se comprueba que las que la gente tiene en su
+ * navegador se siguen abriendo: una por cada versión publicada que empezó a guardar algo nuevo.
+ * Si esta prueba falla es que ya no se abren. O se arregla, o se sube `FORMAT`, se quitan de aquí
+ * las anteriores y se rehace la última, borrando su archivo y pasando esta misma prueba.
  */
-const FILE = new URL('./partida-guardada.bin', import.meta.url)
+const SAMPLES = [
+  // Los centros urbanos medían una casilla menos por lado, y así se quedan. Tampoco había exploradores.
+  { version: '0.6', side: 5, scouts: false },
+  { version: '0.9', side: 6, scouts: true },
+]
 /** Lo bastante para que haya de todo: otra edad, cultivos, ejércitos y alguna batalla. */
 const MINUTES = 13
 
@@ -35,7 +40,7 @@ interface Sample {
 
 const paths = (grid: WalkGrid) => new InstantPaths(grid)
 
-function makeSample(): void {
+function makeSample(file: URL): void {
   const map = generateMap(normalizeSettings({ semilla: 'muestra', tipo: 'bosque', tamano: 'pequeno', jugadores: 3 }))
   const sides = resolveSides(defaultChoices(), 3, 'muestra')
   const match = new Match(map, paths, { sides, difficulty: 'dificil' })
@@ -47,26 +52,37 @@ function makeSample(): void {
   rivals.pop()
   match.selection.set(match.army.slice(0, 12))
   match.saveGroup(1)
+  // Tres paradas en fila: la primera orden borra lo que estuvieran haciendo.
+  const { x, y } = match.base!
+  for (const [dx, dy] of [[9, 0], [9, 9], [0, 9]] as const) match.move(x + dx, y + dy, dy > 0)
+  match.advance(1 / TICKS)
   const sample: Sample = { format: FORMAT, settings: map.settings, fingerprint: map.report.fingerprint, sides, hash: match.simulation.hash(), match: match.save() }
-  writeFileSync(FILE, gzipSync(serialize(sample), { level: 9 }))
+  writeFileSync(file, gzipSync(serialize(sample), { level: 9 }))
 }
 
 describe('partidas guardadas con versiones anteriores', () => {
-  it('se siguen abriendo', { timeout: 60_000 }, () => {
-    if (!existsSync(FILE) && !process.env.CI) makeSample()
-    const sample = deserialize(gunzipSync(readFileSync(FILE))) as Sample
+  it.each(SAMPLES)('las de la $version se siguen abriendo', { timeout: 60_000 }, ({ version, side, scouts }) => {
+    const file = new URL(`./partida-${version}.bin`, import.meta.url)
+    if (!existsSync(file) && !process.env.CI) makeSample(file)
+    const sample = deserialize(gunzipSync(readFileSync(file))) as Sample
     expect(sample.format).toBe(FORMAT)
     const map = generateMap(sample.settings)
     expect(map.report.fingerprint).toBe(sample.fingerprint)
     const match = new Match(map, paths, { sides: sample.sides, difficulty: 'dificil', saved: sample.match })
     expect(match.simulation.hash()).toBe(sample.hash)
     expect(match.selection.group(1).length).toBeGreaterThan(0)
-    // Los centros urbanos medían entonces una casilla menos por lado, y así se quedan.
-    expect([...match.economy.buildings.all].filter(({ type }) => type === 'centro').map(({ side }) => side)).toEqual([5, 5, 5])
-    // Tampoco había exploradores: cada uno puede entrenar el suyo.
-    expect(match.countTypes(match.units.all).some(({ type }) => type === 'explorador')).toBe(false)
+    const seats = [...match.economy.buildings.all].filter(({ type }) => type === 'centro')
+    expect(seats.map((seat) => seat.side)).toEqual([side, side, side])
+    match.selection.set(match.units.all.filter(match.isMine))
+    expect(match.scouts).toHaveLength(scouts ? 1 : 0)
+    expect(match.exploring).toBe(scouts)
+    // Quien no tiene explorador puede entrenar el suyo.
     match.me.stock.fill(500)
-    expect(match.refusesTraining(SCOUT)).toBeNull()
+    match.selection.setBuildings([seats.find(({ player }) => player === PLAYER)!.id])
+    expect(match.chosen).toHaveLength(1)
+    expect(match.refusesTraining(SCOUT)).toBe(scouts ? 'tope' : null)
+    match.selection.set(match.selection.group(1))
+    expect(match.route.stops).toHaveLength(scouts ? 3 : 0)
 
     match.paused = false
     const from = match.tick

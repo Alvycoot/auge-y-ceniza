@@ -72,7 +72,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 
 - Se guarda el estado entero, no las órdenes. Cada parte guarda y recupera lo suyo con `save` y `load`: si le añades algo que influya en lo que viene después, ponlo también ahí. `guardado.test.ts` compara paso a paso una partida recuperada con otra que no se paró, y falla si falta algo.
 - Lo que se guarda tiene que poder copiarlo `structuredClone`: nada de funciones ni objetos con ellas detrás.
-- `tests/juego/partida-guardada.bin` es una partida de una versión publicada. Si `compatibilidad.test.ts` deja de abrirla, a quien juega le pasará lo mismo: rellena lo que falte al cargar o, si no hay manera, sube `FORMAT` en `saves.ts`, borra ese archivo y pasa la prueba, que crea otro.
+- `tests/juego/partida-0.6.bin` y `partida-0.9.bin` son partidas de versiones publicadas. Si `compatibilidad.test.ts` deja de abrir alguna, a quien juega le pasará lo mismo: rellena lo que falte al cargar o, si no hay manera, sube `FORMAT` en `saves.ts`, deja solo la última, borra su archivo y pasa la prueba, que crea otro. Al publicar una versión que guarde algo nuevo, añade la suya.
 - Cambiar los mapas que da cada semilla también invalida las partidas de esos mapas: se comprueba con la huella.
 - La foto solo sale si se pide justo después de dibujar. Encogerla en el hilo de la página da un tirón.
 
@@ -161,7 +161,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 ## Efectos gráficos
 
 - Uno que se pueda quitar se apunta en cuatro sitios: `SWITCHES`, en `quality.ts`; los tres niveles de `calidad.json`; `EFFECTS`, en `GraphicsSettings.tsx`, y una medida «sin …» en `benchmark.ts`.
-- Cada pase que vuelve a dibujar la escena cuesta de entrada entre 0,1 y 0,2 ms. Por eso el resplandor solo dibuja lo que arde (`GLOW_LAYER`) y no hace nada si no hay fuego a la vista, y el reflejo, si no hay agua.
+- Cada pase que vuelve a dibujar la escena cuesta de entrada entre 0,1 y 0,2 ms. Por eso el resplandor solo dibuja lo que arde (`GLOW_LAYER`) y no hace nada si no hay fuego a la vista, y el reflejo, si no hay agua. Un edificio que queda justo fuera de la imagen también se dibuja, por su sombra: sus llamas no cuentan.
 - Las señales para quien juega, como los aros, los números de una ruta y las barras de vida, van en `SIGN_LAYER`: no se reflejan.
 - Las casillas donde se coloca algo y el camino de las órdenes se dibujan dos veces: en `marks` y en `hidden`, que solo enseña lo que queda detrás de un edificio.
 - El sol, el cielo y la bruma de `Daylight` son siempre los mismos objetos, y los sombreadores los leen con `uniform(objeto)`. Cámbialos por dentro, sin sustituirlos.
