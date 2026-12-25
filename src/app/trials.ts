@@ -87,7 +87,7 @@ const TRIALS: Record<string, (match: Match) => Look | void> = {
     match.selection.set([])
     for (const dx of [-13, -9, 9, 13]) put(match, 'casa', dx, -9)
     match.simulation.spawn(PLAYER, Array(10).fill('aldeano'), match.base!.x, match.base!.y + 9)
-    return { dx: 0, dy: 2, distance: 36 }
+    return { dx: 0, dy: -1, distance: 50 }
   },
 }
 

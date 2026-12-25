@@ -2687,6 +2687,12 @@ button kbd {
   .pieza {
     min-height: 2.9rem;
   }
+
+  /* La lista de edificios tapa medio mapa: mientras se busca dónde poner uno, se recoge. */
+  .construir:has(.nota) ul,
+  .elegidas:has(.construir .nota) > .nota {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

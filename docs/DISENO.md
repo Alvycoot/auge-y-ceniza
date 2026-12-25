@@ -123,7 +123,7 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
   - Lo que ya no se puede cumplir se salta: un rival que ha caído, una obra que ha acabado otro.
   - Firefox abre siempre su propio menú con mayúsculas y clic derecho, y una página no lo puede evitar. En Chrome y Edge no pasa.
 - Con varios edificios iguales elegidos, lo que se pide se reparte: cada encargo va al que antes acabaría lo que tiene en marcha. Cinco soldados en cinco cuarteles salen a la vez, uno de cada uno. Solo se eligen juntos edificios iguales y terminados, y derribar es siempre de uno en uno.
-- Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos. Lo que se coloca y el camino de las órdenes se adivinan a través de lo que los tape, como un templo.
+- Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos. Lo que se coloca y el camino de las órdenes se adivinan a través de lo que los tape, como un templo. En una ventana estrecha, la lista de edificios se recoge mientras se busca dónde poner uno.
 - En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la propia de la civilización.
 - Cámara con WASD, los bordes de la pantalla y la rueda.
 - Grupos con Ctrl+1 a Ctrl+9. Las demás teclas se pueden cambiar. Una misma tecla puede servir para una cosa con tropas y para otra con aldeanos o en un edificio.
