@@ -26,6 +26,8 @@ Es la primera de varias ediciones sobre la misma base, cada una con su estilo gr
 
 `node tools/try-missions.ts paso,vado facil,normal,dificil 6 detalle` juega misiones enteras, y `todas` las seis; cada dificultad la juega alguien de su nivel. Pásalo al tocar una misión, un arma o un coste. Fácil y normal se tienen que ganar casi siempre, y difícil, más de la mitad de las veces. Una persona tarda entre una vez y media y el doble.
 
+`localhost:5173/?prueba=cuarteles` deja guardada, en «Continuar», una partida ya preparada para probar un cambio. Están en `src/app/trials.ts`, solo existen en desarrollo y conviene añadir una con cada cambio que quien juega tenga que probar.
+
 Para probar a mano en la consola de `npm run dev`: `engine.stop()` congela el bucle, y `engine.match.advance(1 / 60)` seguido de `view.render(1 / 60)` avanza un fotograma. Para que se muevan también los paneles y lo que señala el cursor, añade `engine.commander.update()` y `engine.pulse(performance.now())`.
 
 ## Partes
@@ -46,6 +48,7 @@ Cada parte solo usa las que tiene debajo; `tests/base.test.ts` lo vigila.
 - **La partida solo cambia con `simulation.order`.** El dibujo y los menús la miran sin tocarla. Las rutas se recogen siempre dos pasos después de pedirlas, tarde lo que tarde el hilo.
 - **El suelo solo se cambia con `Ground.change`**, que avisa también al hilo de rutas. Si se toca la rejilla por otro lado, las dos copias dejan de coincidir.
 - Lo que se puede hacer o no lo dice la economía (`refusesBuilding`, `refusesTraining`, `refusesAdvance`, `site`). Los paneles preguntan ahí en vez de repetir las cuentas.
+- Puede haber varios edificios elegidos a la vez, siempre iguales y terminados: `match.chosen` es una lista. Lo que se les pide pasa por `match`, que lo reparte de uno en uno y vuelve a mirar a quién le toca tras cada encargo.
 - Recorre las unidades con `units.all`: el orden de bitECS depende de las altas y bajas anteriores. Los números se reutilizan enseguida: quien guarde alguno tiene que olvidarlo con el suceso `died`.
 - Si cambian a propósito los mapas que da cada semilla, actualiza las huellas con `npx vitest run -u` y dilo: los enlaces compartidos darán otro mapa.
 - **Sombreadores solo en TSL**, con materiales `*NodeMaterial`. Ni `ShaderMaterial` ni GLSL.

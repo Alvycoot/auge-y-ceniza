@@ -6,6 +6,7 @@ import unidades from '../data/unidades.json'
 import { CIVIL, UNIT_TYPES } from '../sim/units.ts'
 import { Blazon } from './Blazon.tsx'
 import { BuildingPanel } from './BuildingPanel.tsx'
+import { BuildingsPanel } from './BuildingsPanel.tsx'
 import { BuildMenu } from './BuildMenu.tsx'
 import { UnitIcon } from './icons.tsx'
 import { Key } from './Key.tsx'
@@ -43,8 +44,8 @@ export function SelectionPanel({ engine, match, keys }: { engine: Engine; match:
           ))}
         </ul>
       )}
-      {chosen ? <BuildingPanel engine={engine} match={match} building={chosen} keys={keys} /> : null}
-      <div className="panel elegidas" data-panel hidden={chosen !== null}>
+      {chosen.length > 1 ? <BuildingsPanel engine={engine} match={match} buildings={chosen} keys={keys} /> : chosen[0] ? <BuildingPanel engine={engine} match={match} building={chosen[0]} keys={keys} /> : null}
+      <div className="panel elegidas" data-panel hidden={chosen.length > 0}>
         {match.outcome === 'pierde' ? (
           <p className="vacio">{match.mission ? 'La misión se ha perdido' : 'Tu bando ha caído'}. Puedes recorrer el mapa y ver cómo sigue la partida.</p>
         ) : selected.length === 0 ? (

@@ -34,6 +34,8 @@ const SLACK = 5
 const NODE_SHAPE = { comida: [0.95, 0.5], madera: [2.1, 0.5], oro: [0.95, 0.6], piedra: [0.95, 0.65] } as const
 /** Los tejados terminan en punta: por arriba el edificio no llena su caja. */
 const ROOF = 0.86
+/** Parte de un edificio que tiene que asomar en la pantalla, por cada lado, para contarlo entre los que se ven. */
+const CORNER = 0.2
 
 /** Primero, acertar de lleno; entre lo acertado, lo de delante. */
 export const nearest = (a: Hit | null, b: Hit | null): Hit | null => (!a || (b && b.gap * 1000 + b.depth < a.gap * 1000 + a.depth) ? b : a)
@@ -126,25 +128,43 @@ export interface Heights {
   tallOf(building: BuildingLook): number
 }
 
+/** Las esquinas de abajo y las de arriba de la caja en la que cabe un edificio, o `null` si alguna queda detrás de la cámara. */
+function boxOf(building: BuildingLook, { floorOf, tallOf }: Heights, project: Projector): { bottom: Point[]; top: Point[] } | null {
+  const { type, side, done } = building
+  const low = floorOf(building)
+  const high = low + (isWalkable(type) ? 0.35 : done ? tallOf(building) * ROOF : 0.9)
+  const corners = (at: number): Point[] =>
+    [[0, 0], [side, 0], [side, side], [0, side]].flatMap(([dx, dz]) => {
+      const point = { x: 0, y: 0, depth: 0 }
+      return project(building.x + dx!, at, building.y + dz!, point) ? [point] : []
+    })
+  const [bottom, top] = [corners(low), corners(high)]
+  return bottom.length + top.length === 8 ? { bottom, top } : null
+}
+
 /** El edificio que hay bajo el cursor, tomándolo por una caja. */
-export function hitBuilding(buildings: Iterable<BuildingLook>, { floorOf, tallOf }: Heights, project: Projector, x: number, y: number): Hit | null {
+export function hitBuilding(buildings: Iterable<BuildingLook>, heights: Heights, project: Projector, x: number, y: number): Hit | null {
   let best: Hit | null = null
   for (const building of buildings) {
-    const { id, type, side, done } = building
-    const low = floorOf(building)
-    const high = low + (isWalkable(type) ? 0.35 : done ? tallOf(building) * ROOF : 0.9)
-    const corner = (dx: number, dz: number, at: number): Point | null => {
-      const point = { x: 0, y: 0, depth: 0 }
-      return project(building.x + dx, at, building.y + dz, point) ? point : null
-    }
-    const round = [[0, 0], [side, 0], [side, side], [0, side]] as const
-    const bottom = round.map(([dx, dz]) => corner(dx, dz, low))
-    const top = round.map(([dx, dz]) => corner(dx, dz, high))
-    if ([...bottom, ...top].includes(null)) continue
-    const [b, t] = [bottom as Point[], top as Point[]]
-    const faces = [t, ...round.map((_, k) => [b[k]!, b[(k + 1) % 4]!, t[(k + 1) % 4]!, t[k]!])]
+    const box = boxOf(building, heights, project)
+    if (!box) continue
+    const { bottom, top } = box
+    const faces = [top, ...bottom.map((_, k) => [bottom[k]!, bottom[(k + 1) % 4]!, top[(k + 1) % 4]!, top[k]!])]
     if (!faces.some((face) => insideQuad(x, y, face))) continue
-    best = nearest(best, { id, gap: 0, depth: b.reduce((sum, { depth }) => sum + depth, 0) / 4 })
+    best = nearest(best, { id: building.id, gap: 0, depth: bottom.reduce((sum, { depth }) => sum + depth, 0) / 4 })
   }
   return best
+}
+
+/** Los edificios que asoman en un recuadro de la pantalla. */
+export function buildingsIn(buildings: Iterable<BuildingLook>, heights: Heights, project: Projector, rect: Rect): number[] {
+  return [...buildings].flatMap((building) => {
+    const box = boxOf(building, heights, project)
+    if (!box) return []
+    const [xs, ys] = [[...box.bottom, ...box.top].map(({ x }) => x), [...box.bottom, ...box.top].map(({ y }) => y)]
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    // Si solo se ve una esquina no cuenta: no se distinguiría de qué es.
+    const [dx, dy] = [(right - left) * CORNER, (bottom - top) * CORNER]
+    return right - dx >= rect.left && left + dx <= rect.right && bottom - dy >= rect.top && top + dy <= rect.bottom ? [building.id] : []
+  })
 }

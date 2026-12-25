@@ -42,7 +42,7 @@ export class Soundscape implements Listener {
   private line: Line | null = null
   private outcome: Match['outcome'] = null
   private chosen: ReadonlySet<number> = new Set()
-  private building = 0
+  private buildings: readonly number[] = []
   /** Segundos hasta la siguiente pisada y hasta cada ruido de fondo. */
   private readonly next = { feet: 0, hooves: 0 }
   private readonly waits = new Map<string, number>()
@@ -61,7 +61,7 @@ export class Soundscape implements Listener {
     this.match = match
     this.line = this.outcome = null
     this.chosen = new Set()
-    this.building = 0
+    this.buildings = []
     if (!match) return
     this.news = match.news
     this.gone = match.gone.length
@@ -185,11 +185,11 @@ export class Soundscape implements Listener {
   // --- Lo que manda quien juega ---
 
   /** Suena al elegir a alguien más, no al soltarlo ni cuando cae uno de los elegidos. */
-  private pick({ selection: { ids, building }, units }: Match): void {
-    const [before, last] = [this.chosen, this.building]
+  private pick({ selection: { ids, buildings }, units }: Match): void {
+    const [before, last] = [this.chosen, this.buildings]
     this.chosen = new Set(ids)
-    this.building = building
-    if (building !== 0 && building !== last) return this.sounds.cue('elegir_edificio')
+    this.buildings = buildings
+    if (buildings.some((id) => !last.includes(id))) return this.sounds.cue('elegir_edificio')
     if (ids.every((id) => before.has(id))) return
     const villagers = ids.filter((id) => units.data.Unit.type[id] === VILLAGER).length
     this.sounds.cue(villagers * 2 > ids.length ? 'elegir_aldeano' : 'elegir_tropa')

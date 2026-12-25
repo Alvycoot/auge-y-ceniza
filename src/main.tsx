@@ -29,9 +29,13 @@ async function start(): Promise<void> {
   engine.setKeys(keys)
   engine.setChoices(choices)
   engine.setSound(sound)
+  // Solo en desarrollo: permite inspeccionar la vista desde la consola y abrir partidas ya preparadas.
+  if (import.meta.env.DEV) {
+    Object.assign(window, { engine, view: engine.view })
+    const trial = new URLSearchParams(location.search).get('prueba')
+    if (trial) await (await import('./app/trials.ts')).prepareTrial(engine.saves, trial)
+  }
   root.render(<App engine={engine} initialQuality={quality} initialKeys={keys} initialChoices={choices} initialSound={sound} />)
-  // Solo en desarrollo: permite inspeccionar la vista desde la consola.
-  if (import.meta.env.DEV) Object.assign(window, { engine, view: engine.view })
 }
 
 start().catch((error: unknown) => {

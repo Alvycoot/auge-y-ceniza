@@ -141,7 +141,7 @@ export class BuildingView {
     this.tiles = put('surcos', own(parts.furrow), 'siembra', MOST_TILES)
     this.tileGhost = put('surcos por colocar', own(parts.furrow), 'fantasma', GHOSTS * 9)
     this.markers = put('mojones', own(parts.markers), 'acabado')
-    this.flag = put('bandera', own(parts.flag), 'acabado', 1)
+    this.flag = put('bandera', own(parts.flag), 'acabado')
     const flame = { index: null, attributes: { position: parts.flame.getAttribute('position'), normal: parts.flame.getAttribute('normal'), color: parts.flame.getAttribute('color') } as Source['attributes'] }
     this.flames = new Copies('llamas', flame, createPropMaterial({ name: 'Fuego', glow: 1.15, sway: 0.1 }), ['place', 'look'], MOST * 3)
     this.flames.mesh.layers.enable(GLOW_LAYER)
@@ -206,10 +206,10 @@ export class BuildingView {
   }
 
   /**
-   * `seconds` mueve lo que crece despacio y `dt`, lo que arde o se derrumba. `rally` es adónde
-   * irán las unidades del edificio elegido. `onBurn` avisa de cada uno que está ardiendo.
+   * `seconds` mueve lo que crece despacio y `dt`, lo que arde o se derrumba. `rallies` es adónde
+   * irán las unidades de los edificios elegidos. `onBurn` avisa de cada uno que está ardiendo.
    */
-  update({ buildings, ghosts, rally, seconds, dt, effects, onBurn }: { buildings: Iterable<BuildingLook>; ghosts: readonly Ghost[]; rally: { x: number; z: number; player: number } | null; seconds: number; dt: number; effects: Effects; onBurn(x: number, z: number, fierce: number): void }, camera: PerspectiveCamera, pixels: number, heightAt: HeightAt): void {
+  update({ buildings, ghosts, rallies, seconds, dt, effects, onBurn }: { buildings: Iterable<BuildingLook>; ghosts: readonly Ghost[]; rallies: readonly { x: number; z: number; player: number }[]; seconds: number; dt: number; effects: Effects; onBurn(x: number, z: number, fierce: number): void }, camera: PerspectiveCamera, pixels: number, heightAt: HeightAt): void {
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
     for (const copies of this.drawn) copies.begin()
     this.smoulder += dt
@@ -248,7 +248,7 @@ export class BuildingView {
 
     this.drawRuins(dt)
     for (const ghost of ghosts) this.drawGhost(ghost, heightAt)
-    if (rally) this.flag.add(rally.x, heightAt(rally.x, rally.z), rally.z, 1, rally.player, 0, 0, 0)
+    for (const { x, z, player } of rallies) this.flag.add(x, heightAt(x, z), z, 1, player, 0, 0, 0)
     for (const copies of this.drawn) copies.end()
   }
 

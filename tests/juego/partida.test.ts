@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import tropas from '../../src/data/tropas.json' with { type: 'json' }
 import { composeArmy, Match } from '../../src/app/match.ts'
 import { PLAYER, resolveSides } from '../../src/app/sides.ts'
-import { BUILDINGS, START } from '../../src/sim/economy/rules.ts'
+import { ADVANCE, BUILDINGS, START, UNIT_COST } from '../../src/sim/economy/rules.ts'
 import { generateMap } from '../../src/sim/map/generate.ts'
 import { normalizeSettings } from '../../src/sim/map/settings.ts'
 import { RESOURCES } from '../../src/sim/map/types.ts'
 import { InstantPaths } from '../../src/sim/paths/service.ts'
+import { UNIT_STATS, UNIT_TYPES } from '../../src/sim/units.ts'
 import { worstOverlap } from '../simulacion/ayudas.ts'
 
 const map = generateMap(normalizeSettings({ semilla: 'pruebas', tipo: 'llanura', tamano: 'pequeno', jugadores: 3 }))
@@ -225,7 +226,7 @@ describe('edificios', () => {
   it('en pausa no se puede encargar más de lo que se puede pagar, y lo que se quita se devuelve', () => {
     const match = start()
     const seat = [...match.economy.buildings.all].find(({ player }) => player === PLAYER)!
-    match.selection.setBuilding(seat.id)
+    match.selection.setBuildings([seat.id])
     match.paused = true
     const food = match.me.stock[0]!
     const affordable = Math.floor(food / 50)
@@ -235,8 +236,8 @@ describe('edificios', () => {
     expect(match.me.stock[0]).toBe(food - affordable * 50)
     match.train('aldeano')
     expect(texts(match).at(-1)).toMatch(/^Faltan/)
-    match.cancel(0)
-    match.cancel(0)
+    match.cancel(seat, 0)
+    match.cancel(seat, 0)
     expect(match.queueOf(seat)).toHaveLength(affordable - 2)
     match.paused = false
     play(match, 0.1)
@@ -261,16 +262,16 @@ describe('edificios', () => {
     const match = start()
     const { building } = match.home!
     match.selection.set(mine(match))
-    match.selection.setBuilding(building!.id)
+    match.selection.setBuildings([building!.id])
     expect(match.selected).toEqual([])
-    expect(match.chosen).toBe(building)
+    expect(match.chosen).toEqual([building])
     const tree = closest(match, 'madera')
     match.command({ kind: 'node', id: tree }, 0, 0)
     match.trainHere(0, 2)
     play(match, 0.2)
-    expect(match.rally).toEqual({ x: match.nodes.x[tree]! + 0.5, z: match.nodes.y[tree]! + 0.5, player: PLAYER })
+    expect(match.rallies).toEqual([{ x: match.nodes.x[tree]! + 0.5, z: match.nodes.y[tree]! + 0.5, player: PLAYER }])
     expect(building!.queue).toHaveLength(2)
-    match.cancel(1)
+    match.cancel(building!, 1)
     play(match, 22)
     expect(building!.queue).toHaveLength(0)
     expect(mine(match)).toHaveLength(START.aldeanos + 1)
@@ -279,7 +280,7 @@ describe('edificios', () => {
 
   it('no entrena ni pasa de edad sin recursos, y dice lo que falta', () => {
     const match = start()
-    match.selection.setBuilding(match.home!.building!.id)
+    match.selection.setBuildings([match.home!.building!.id])
     match.me.stock.fill(10)
     match.trainHere(0, 1)
     match.advanceAge()
@@ -291,18 +292,18 @@ describe('edificios', () => {
 
   it('al derribar el edificio elegido se suelta', () => {
     const match = start()
-    match.selection.setBuilding(match.home!.building!.id)
+    match.selection.setBuildings([match.home!.building!.id])
     match.demolish()
     play(match, 0.2)
-    expect(match.chosen).toBeNull()
-    expect(match.selection.building).toBe(0)
+    expect(match.chosen).toEqual([])
+    expect(match.selection.buildings).toEqual([])
     expect(match.home!.building).toBeNull()
   })
 
   it('los edificios de otro bando solo se miran', () => {
     const match = start()
     const other = [...match.economy.buildings.all].find(({ player }) => player !== PLAYER)!
-    match.selection.setBuilding(other.id)
+    match.selection.setBuildings([other.id])
     expect(match.watching).toBe(true)
     match.trainHere(0, 1)
     match.demolish()
@@ -311,6 +312,144 @@ describe('edificios', () => {
     expect(other.queue).toEqual([])
     expect(other.rally).toBeNull()
     expect(match.economy.buildings.get(other.id)).toBe(other)
+  })
+})
+
+describe('varios edificios iguales a la vez', () => {
+  /** Una partida con cuarteles ya levantados y elegidos, y casas y recursos de sobra. */
+  function barracks(count: number, stock = 5000) {
+    const match = start()
+    match.me.stock.fill(stock)
+    for (let k = 0; k < 5; k++) match.economy.found('casa', PLAYER, ...room(match, 'casa'))
+    const list = Array.from({ length: count }, () => match.economy.found('cuartel', PLAYER, ...room(match, 'cuartel')))
+    play(match, 0.1)
+    match.selection.setBuildings(list.map(({ id }) => id))
+    return { match, list, waiting: () => list.map((one) => match.queueOf(one).length) }
+  }
+
+  it('cinco tropas en cinco cuarteles son una en cada uno, y salen a la vez', () => {
+    const { match, waiting } = barracks(5)
+    match.trainHere(0, 5)
+    play(match, 0.1)
+    expect(waiting()).toEqual([1, 1, 1, 1, 1])
+    match.trainHere(0, 1)
+    match.trainHere(0, 1)
+    play(match, 0.1)
+    expect(waiting(), 'de una en una también se reparten').toEqual([2, 2, 1, 1, 1])
+    play(match, UNIT_STATS[UNIT_TYPES.indexOf('soldado')]!.tiempo)
+    expect(match.army).toHaveLength(5)
+  })
+
+  it('a quien ya tiene trabajo le toca menos', () => {
+    const { match, list, waiting } = barracks(3)
+    match.selection.setBuildings([list[0]!.id])
+    match.train('soldado', 3)
+    match.selection.setBuildings(list.map(({ id }) => id))
+    match.train('soldado', 4)
+    play(match, 0.1)
+    expect(waiting()).toEqual([3, 2, 2])
+  })
+
+  it('cuenta lo que tarda cada tropa, no cuántas esperan', () => {
+    const { match, waiting } = barracks(2)
+    match.me.age = 1
+    match.train('legionario')
+    match.train('soldado', 2)
+    expect(waiting(), 'los dos soldados acaban antes que otro detrás del legionario').toEqual([1, 2])
+  })
+
+  it('en pausa se reparte igual, y solo lo que se puede pagar', () => {
+    const { match, waiting } = barracks(4)
+    const [food, wood] = UNIT_COST[UNIT_TYPES.indexOf('soldado')]!
+    match.paused = true
+    match.me.stock[0] = food! * 6
+    match.me.stock[1] = wood! * 50
+    match.train('soldado', 5)
+    match.train('soldado', 5)
+    expect(waiting()).toEqual([2, 2, 1, 1])
+    match.train('soldado')
+    expect(texts(match).at(-1)).toMatch(/^Faltan/)
+    match.paused = false
+    play(match, 0.1)
+    expect(waiting()).toEqual([2, 2, 1, 1])
+  })
+
+  it('una cola llena no estorba a las demás', () => {
+    const { match, list, waiting } = barracks(2)
+    match.selection.setBuildings([list[0]!.id])
+    match.train('soldado', 20)
+    expect(waiting()).toEqual([START.cola, 0])
+    match.selection.setBuildings(list.map(({ id }) => id))
+    match.train('soldado', 20)
+    expect(waiting()).toEqual([START.cola, START.cola])
+    match.train('soldado')
+    expect(texts(match).at(-1)).toBe('La cola está llena')
+  })
+
+  it('lo que se quita es lo que más iba a tardar en salir, y se devuelve', () => {
+    const { match, list, waiting } = barracks(2)
+    match.train('soldado', 3)
+    const paid = match.me.stock[0]!
+    match.takeBack(UNIT_TYPES.indexOf('soldado'))
+    expect(waiting()).toEqual([1, 1])
+    expect(match.me.stock[0]).toBeGreaterThan(paid)
+    match.takeBack(UNIT_TYPES.indexOf('arquero'))
+    expect(waiting(), 'de lo que no hay no se quita nada').toEqual([1, 1])
+    match.cancel(list[0]!, 0)
+    expect(waiting()).toEqual([0, 1])
+  })
+
+  it('la bandera se pone para todos y solo se dibuja una', () => {
+    const { match, list } = barracks(3)
+    match.command(null, 40, 41)
+    play(match, 0.1)
+    for (const { rally } of list) expect(rally).toMatchObject({ x: 40, y: 41 })
+    expect(match.rallies).toEqual([{ x: 40, z: 41, player: PLAYER }])
+    match.selection.setBuildings([list[1]!.id])
+    match.command(null, 44, 41)
+    play(match, 0.1)
+    match.selection.setBuildings(list.map(({ id }) => id))
+    expect(match.rallies).toHaveLength(2)
+  })
+
+  it('si cae uno se sigue mandando a los demás, y no se derriban varios de golpe', () => {
+    const { match, list } = barracks(3)
+    match.demolish()
+    play(match, 0.1)
+    expect(match.chosen).toEqual(list)
+    match.economy.raze(list[1]!, -1)
+    play(match, 0.1)
+    expect(match.chosen).toEqual([list[0], list[2]])
+    match.train('soldado', 2)
+    play(match, 0.1)
+    expect([list[0]!, list[2]!].map(({ queue }) => queue.length)).toEqual([1, 1])
+  })
+
+  it('con dos centros urbanos, la edad se pasa en uno solo', () => {
+    const match = start()
+    match.me.stock.fill(5000)
+    const seats = [match.home!.building!, match.economy.found('centro', PLAYER, ...room(match, 'centro'))]
+    play(match, 0.1)
+    match.selection.setBuildings(seats.map(({ id }) => id))
+    match.train('aldeano')
+    match.advanceAge()
+    match.advanceAge()
+    play(match, 0.1)
+    expect(seats.map(({ queue }) => [...queue])).toEqual([[UNIT_TYPES.indexOf('aldeano')], [ADVANCE]])
+  })
+
+  it('solo van juntos los propios, terminados y del mismo tipo', () => {
+    const { match, list } = barracks(1)
+    const foe = [...match.economy.buildings.all].find(({ player }) => player !== PLAYER)!
+    expect(match.joins(list[0]!.id, 'cuartel')).toBe(true)
+    expect(match.joins(list[0]!.id, 'casa')).toBe(false)
+    expect(match.joins(foe.id, foe.type)).toBe(false)
+    expect(match.joins(9999, 'cuartel')).toBe(false)
+    match.selection.set(mine(match))
+    match.build('cuartel', ...room(match, 'cuartel'), false)
+    play(match, 0.1)
+    const site = [...match.economy.buildings.all].find(({ done }) => !done)!
+    expect(match.joins(site.id, 'cuartel')).toBe(false)
   })
 })
 

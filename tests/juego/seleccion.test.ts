@@ -33,6 +33,22 @@ describe('selección y grupos', () => {
     expect(selection.ids).toEqual([1])
   })
 
+  it('elige varios edificios, y nunca junto con tropas', () => {
+    selection.set([1, 2])
+    selection.setBuildings([9, 4, 9])
+    expect(selection.buildings).toEqual([4, 9])
+    expect(selection.ids).toEqual([])
+    selection.setBuildings([9, 4])
+    expect(changes, 'los mismos no son un cambio').toBe(2)
+    selection.toggleBuilding(6)
+    expect(selection.buildings).toEqual([4, 6, 9])
+    selection.toggleBuilding(4)
+    expect(selection.buildings).toEqual([6, 9])
+    selection.set([])
+    expect(selection.buildings).toEqual([])
+    expect(changes).toBe(5)
+  })
+
   it('guarda grupos y los recupera enteros o sumados', () => {
     selection.set([1, 2])
     selection.saveGroup(1)

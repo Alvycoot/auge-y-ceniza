@@ -1,13 +1,16 @@
 /** Grupos que se pueden guardar: del 1 al 9. */
 export const GROUPS = 9
 
-/** Lo elegido, que son unidades o un edificio, y los grupos guardados. Solo maneja números: no sabe dónde están ni de quién son. */
+const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id, k) => id === b[k])
+const inOrder = (ids: Iterable<number>) => [...new Set(ids)].sort((a, b) => a - b)
+
+/** Lo elegido, que son unidades o edificios, y los grupos guardados. Solo maneja números: no sabe dónde están ni de quién son. */
 export class Selection {
   private chosen: ReadonlySet<number> = new Set()
   /** Las elegidas, de menor a mayor número. */
   ids: readonly number[] = []
-  /** El edificio elegido, o 0 si no hay ninguno. */
-  building = 0
+  /** Los edificios elegidos, de menor a mayor número. */
+  buildings: readonly number[] = []
   private readonly groups: (readonly number[])[] = Array.from({ length: GROUPS }, () => [])
   private readonly listeners = new Set<() => void>()
 
@@ -23,11 +26,19 @@ export class Selection {
     this.replace(new Set(ids))
   }
 
-  setBuilding(id: number): void {
-    if (id === this.building) return
-    this.building = id
+  /** Elige unos edificios y suelta lo demás. */
+  setBuildings(ids: Iterable<number>): void {
+    const next = inOrder(ids)
+    if (this.chosen.size === 0 && same(next, this.buildings)) return
+    this.buildings = next
     this.keep(new Set())
     this.changed()
+  }
+
+  /** Con mayúsculas: añade un edificio a los elegidos o, si ya estaba, lo quita. */
+  toggleBuilding(id: number): void {
+    const { buildings } = this
+    this.setBuildings(buildings.includes(id) ? buildings.filter((other) => other !== id) : [...buildings, id])
   }
 
   /** Con mayúsculas: añade las que falten y, si ya estaban todas, las quita. */
@@ -39,15 +50,15 @@ export class Selection {
   }
 
   private replace(next: Set<number>): void {
-    if (this.building === 0 && next.size === this.chosen.size && [...next].every((id) => this.chosen.has(id))) return
-    this.building = 0
+    if (this.buildings.length === 0 && next.size === this.chosen.size && [...next].every((id) => this.chosen.has(id))) return
+    this.buildings = []
     this.keep(next)
     this.changed()
   }
 
   private keep(next: Set<number>): void {
     this.chosen = next
-    this.ids = [...next].sort((a, b) => a - b)
+    this.ids = inOrder(next)
   }
 
   /** `n` va de 1 a 9. */

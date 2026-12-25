@@ -5,7 +5,7 @@ import type { Difficulty } from '../sim/ai/levels.ts'
 import { centerOf, type Building } from '../sim/economy/buildings.ts'
 import type { Economy, Refusal } from '../sim/economy/economy.ts'
 import type { Site } from '../sim/economy/placement.ts'
-import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, isWalkable, queueTicks, START, UNIT_COST, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
+import { ADVANCE, AGE_COST, BUILDING_COST, BUILDINGS, FOOD, isWalkable, MAX_QUEUE, queueTicks, START, UNIT_COST, VILLAGER, type BuildingType } from '../sim/economy/rules.ts'
 import type { Player, Tally } from '../sim/economy/treasury.ts'
 import type { GameEvent } from '../sim/events.ts'
 import { RESOURCES, type Base, type GameMap } from '../sim/map/types.ts'
@@ -103,6 +103,9 @@ export function composeArmy(size: number, share: Partial<Record<UnitType, number
   counts[0]! += size - counts.reduce((a, b) => a + b, 0)
   return kinds.flatMap(([type], i) => Array.from({ length: counts[i]! }, () => type))
 }
+
+/** Pasos que le quedan a un edificio para acabar unas cosas de su cola, empezando por la primera. */
+const waitFor = ({ started, spent }: Building, queue: readonly number[], age: number): number => queue.reduce((sum, item) => sum + queueTicks(item, age), started ? -spent : 0)
 
 /** Una partida en marcha: hace avanzar la simulación y recuerda qué hay elegido. */
 export class Match implements Stage {
@@ -341,7 +344,6 @@ export class Match implements Stage {
     return this.lookout.sees(x, z)
   }
 
-  /** Las reservas, la edad y los habitantes de quien juega. */
   /** Las cuentas de quien juega. Lo que encarga con el tiempo parado ya está descontado. */
   get me(): Player {
     return this.simulation.foresee(PLAYER)?.mine ?? this.economy.players[PLAYER]!
@@ -440,15 +442,16 @@ export class Match implements Stage {
     return this.selection.ids
   }
 
-  get chosen(): Building | null {
-    return this.economy.buildings.get(this.selection.building) ?? null
+  /** Los edificios elegidos. Si son varios, son propios, están terminados y son del mismo tipo. */
+  get chosen(): readonly Building[] {
+    return this.selection.buildings.flatMap((id) => this.economy.buildings.get(id) ?? [])
   }
 
   /** ¿Lo elegido es de otro bando? Entonces solo se puede mirar. */
   get watching(): boolean {
     const [first] = this.selection.ids
     if (first !== undefined) return !this.isMine(first)
-    return this.chosen !== null && this.chosen.player !== PLAYER
+    return this.chosen.some(({ player }) => player !== PLAYER)
   }
 
   /** Los aldeanos propios que hay entre lo elegido. */
@@ -456,15 +459,36 @@ export class Match implements Stage {
     return this.selected.filter((id) => this.isMine(id) && this.isVillager(id))
   }
 
-  /** El edificio propio y terminado que está elegido. */
-  private get ready(): Building | null {
-    const { chosen } = this
-    return chosen?.done && chosen.player === PLAYER ? chosen : null
+  /** ¿Puede ir ese edificio con otros elegidos? Solo van juntos los propios, terminados y del mismo tipo. */
+  joins(id: number, type: BuildingType): boolean {
+    const building = this.economy.buildings.get(id)
+    return building?.type === type && building.done && building.player === PLAYER
   }
 
-  get rally(): Stage['rally'] {
-    const rally = this.ready?.rally
-    return rally ? { x: rally.x, z: rally.y, player: PLAYER } : null
+  /** De los edificios elegidos, los que obedecen: propios y terminados. */
+  private get ready(): readonly Building[] {
+    return this.chosen.filter(({ done, player }) => done && player === PLAYER)
+  }
+
+  /** De esos, al que le toca lo siguiente que se pida: el que antes acabe con su cola. Uno que la tenga llena, solo si lo están todas. */
+  private get next(): Building | null {
+    const { age } = this.me
+    let next: Building | null = null
+    let least = Infinity
+    for (const building of this.ready) {
+      const queue = this.queueOf(building)
+      const wait = queue.length < MAX_QUEUE ? waitFor(building, queue, age) : Infinity
+      if (next && wait >= least) continue
+      next = building
+      least = wait
+    }
+    return next
+  }
+
+  /** Adónde irá lo que salga de los edificios elegidos. Si van varios al mismo sitio, solo cuenta una vez. */
+  get rallies(): Stage['rallies'] {
+    const places = this.ready.flatMap(({ rally }) => (rally ? [{ x: rally.x, z: rally.y, player: PLAYER }] : []))
+    return places.filter(({ x, z }, k) => places.findIndex((other) => other.x === x && other.z === z) === k)
   }
 
   /** El siguiente aldeano parado, o -1. Cada vez que se pide pasa a otro. */
@@ -506,7 +530,7 @@ export class Match implements Stage {
     const { nodes, ready } = this
     // El suelo que se ve detrás de un árbol no es donde está el árbol.
     const node = target?.kind === 'node' ? { x: nodes.x[target.id]! + 0.5, y: nodes.y[target.id]! + 0.5 } : null
-    if (ready) return this.setRally(ready, node?.x ?? x, node?.y ?? y)
+    if (ready.length > 0) return this.setRally(ready, node?.x ?? x, node?.y ?? y)
     if (!this.commands) return
     if (target && this.isFoe(target)) return this.attack(target)
     const units = [...this.selected]
@@ -573,9 +597,9 @@ export class Match implements Stage {
     this.onCue('orden')
   }
 
-  private setRally(building: Building, x: number, y: number): void {
-    if (!BUILDINGS[building.type].entrena) return
-    this.simulation.order({ kind: 'rally', player: PLAYER, building: building.id, x, y })
+  private setRally(buildings: readonly Building[], x: number, y: number): void {
+    if (!BUILDINGS[buildings[0]!.type].entrena) return
+    for (const { id } of buildings) this.simulation.order({ kind: 'rally', player: PLAYER, building: id, x, y })
     this.goals = [{ x, z: y, radius: 0.6, age: 0 }]
     this.onCue('orden')
   }
@@ -585,12 +609,15 @@ export class Match implements Stage {
     return this.economy.refusesBuilding(PLAYER, type, this.me)
   }
 
-  refusesTraining(building: Building, unit: number): Refusal | null {
-    return this.economy.refusesTraining(PLAYER, { ...building, queue: [...this.queueOf(building)] }, unit, this.me)
+  /** En los edificios elegidos: basta con que pueda uno. */
+  refusesTraining(unit: number): Refusal | null {
+    const { next } = this
+    return next && this.economy.refusesTraining(PLAYER, { ...next, queue: [...this.queueOf(next)] }, unit, this.me)
   }
 
-  refusesAdvance(building: Building): Refusal | null {
-    return this.economy.refusesAdvance(PLAYER, { ...building, queue: [...this.queueOf(building)] }, this.me)
+  refusesAdvance(): Refusal | null {
+    const { next } = this
+    return next && this.economy.refusesAdvance(PLAYER, { ...next, queue: [...this.queueOf(next)] }, this.me)
   }
 
   /** ¿Cabe un edificio con la esquina noroeste en esa casilla? También tiene que caber junto a los encargados. */
@@ -632,40 +659,59 @@ export class Match implements Stage {
     return true
   }
 
-  /** Pone en cola una o varias unidades en el edificio elegido. */
+  /** Pone en cola una o varias unidades en lo que haya elegido. Con varios edificios se reparten: cada una va al que antes quede libre. */
   train(unit: UnitType, count = 1): void {
-    const { ready, me } = this
+    const { next, me } = this
     const index = UNIT_TYPES.indexOf(unit)
-    if (!ready || !me.traits.trains[ready.type].includes(index)) return
-    const refusal = this.refusesTraining(ready, index)
+    if (!next || !me.traits.trains[next.type].includes(index)) return
+    const refusal = this.refusesTraining(index)
     if (refusal) return this.refuse(refusalText(refusal, me, UNIT_COST[index]!, UNIT_STATS[index]!.edad))
     this.onCue('clic')
-    // De las pedidas, solo las que se puedan pagar.
-    for (let k = 0; k < count && !this.refusesTraining(ready, index); k++) this.simulation.order({ kind: 'train', player: PLAYER, building: ready.id, unit })
+    // De las pedidas, solo las que se puedan pagar. Las colas ya cuentan con lo que se acaba de pedir.
+    for (let k = 0; k < count && !this.refusesTraining(index); k++) this.simulation.order({ kind: 'train', player: PLAYER, building: this.next!.id, unit })
   }
 
-  /** Entrena lo que ocupa un puesto en la lista del edificio elegido: es la orden de las teclas. */
+  /** Entrena lo que ocupa un puesto en la lista de los edificios elegidos: es la orden de las teclas. */
   trainHere(place: number, count: number): void {
-    const index = this.ready ? this.me.traits.trains[this.ready.type][place] : undefined
+    const { next } = this
+    const index = next ? this.me.traits.trains[next.type][place] : undefined
     if (index !== undefined) this.train(UNIT_TYPES[index]!, count)
   }
 
   advanceAge(): void {
-    const { ready, me } = this
-    if (!ready || !BUILDINGS[ready.type].avanza) return
-    const refusal = this.refusesAdvance(ready)
+    const { next, me } = this
+    if (!next || !BUILDINGS[next.type].avanza) return
+    const refusal = this.refusesAdvance()
     if (refusal) return refusal === 'ya' && !me.advancing ? undefined : this.refuse(refusalText(refusal, me, AGE_COST[me.age + 1] ?? []))
     this.onCue('orden')
-    this.simulation.order({ kind: 'advance', player: PLAYER, building: ready.id })
+    this.simulation.order({ kind: 'advance', player: PLAYER, building: next.id })
   }
 
-  cancel(slot: number): void {
-    if (this.ready) this.simulation.order({ kind: 'cancel', player: PLAYER, building: this.ready.id, slot })
+  /** Quita algo de la cola de uno de los edificios elegidos y recupera lo pagado. */
+  cancel({ id }: Building, slot: number): void {
+    if (this.ready.some((building) => building.id === id)) this.simulation.order({ kind: 'cancel', player: PLAYER, building: id, slot })
   }
 
+  /** Quita una de las que esperan en los edificios elegidos, de las iguales: la que más iba a tardar en salir. */
+  takeBack(item: number): void {
+    const { age } = this.me
+    let last: { building: Building; slot: number } | null = null
+    let most = -Infinity
+    for (const building of this.ready) {
+      const queue = this.queueOf(building)
+      const slot = queue.lastIndexOf(item)
+      const wait = waitFor(building, queue.slice(0, slot + 1), age)
+      if (slot < 0 || wait <= most) continue
+      last = { building, slot }
+      most = wait
+    }
+    if (last) this.cancel(last.building, last.slot)
+  }
+
+  /** Derriba el edificio elegido. De uno en uno: con varios sería demasiado fácil equivocarse. */
   demolish(): void {
-    const { chosen } = this
-    if (chosen?.player === PLAYER) this.simulation.order({ kind: 'demolish', player: PLAYER, building: chosen.id })
+    const [building, another] = this.chosen
+    if (building?.player === PLAYER && !another) this.simulation.order({ kind: 'demolish', player: PLAYER, building: building.id })
   }
 
   // --- Avisos ---
@@ -760,7 +806,8 @@ export class Match implements Stage {
       }
       if (gone.size > 0) this.selection.drop(gone)
     }
-    if (this.selection.building && !this.chosen) this.selection.set([])
+    const { chosen, selection } = this
+    if (chosen.length < selection.buildings.length) selection.setBuildings(chosen.map(({ id }) => id))
   }
 
   /** Apunta cómo va cada bando. */

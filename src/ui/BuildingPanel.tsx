@@ -6,7 +6,7 @@ import { refusalText } from '../app/messages.ts'
 import { PLAYER } from '../app/sides.ts'
 import unidades from '../data/unidades.json'
 import type { Building } from '../sim/economy/buildings.ts'
-import { ADVANCE, AGE_COST, AGES, BUILDINGS, isWalkable, queueTicks, UNIT_COST } from '../sim/economy/rules.ts'
+import { ADVANCE, AGE_COST, AGES, BUILDINGS, isWalkable, queueTicks, UNIT_COST, type BuildingType } from '../sim/economy/rules.ts'
 import { UNIT_STATS, UNIT_TYPES } from '../sim/units.ts'
 import { Blazon } from './Blazon.tsx'
 import { Cost, NeedsAge } from './Cost.tsx'
@@ -24,16 +24,25 @@ interface Props {
   keys: KeyMap
 }
 
-const percent = (part: number, whole: number) => Math.min(100, Math.floor((part / whole) * 100))
+export const percent = (part: number, whole: number) => Math.min(100, Math.floor((part / whole) * 100))
+export const NO_ROOM = 'No hay sitio para nadie más: construye casas.'
+/** Lo primero de la cola no puede empezar porque no cabe más gente. Lo encargado con el tiempo parado todavía no lo ha intentado. */
+export const isBlocked = ({ started, queue: [first] }: Building) => !started && first !== undefined && first !== ADVANCE
+
+/** Cómo se llama algo de una cola: una tropa, varias o el paso de edad. */
+export const itemName = (item: number, age: number, count = 1): string => (item === ADVANCE ? AGES[age + 1]!.nombre : unidades[UNIT_TYPES[item]!][count === 1 ? 'nombre' : 'plural'])
+export const QueueIcon = ({ item }: { item: number }) => (item === ADVANCE ? <Sign name="edad" /> : <UnitIcon type={UNIT_TYPES[item]!} />)
 
 /** El edificio elegido: su obra, lo que entrena y su cola. */
 export function BuildingPanel({ engine, match, building, keys }: Props) {
   const { me } = match
   const { type, player, done, work, effort } = building
-  const { nombre, descripcion } = BUILDINGS[type]
+  const { nombre, descripcion, entrena } = BUILDINGS[type]
+  /** ¿Hay más como este? Entonces se les puede mandar a la vez. */
+  const twins = () => done && match.joins(building.id, type) && match.buildings.all.some(({ id }) => id !== building.id && match.joins(id, type))
   usePulse(engine, () => {
     const { stock, age, advancing } = match.me
-    return [building.done, percent(building.work, building.effort), match.queueOf(building).join('/'), building.started, Math.ceil(building.health), Math.floor(building.spent / 3), building.farmer >= 0, building.rally !== null, ...stock, age, advancing].join()
+    return [twins(), building.done, percent(building.work, building.effort), match.queueOf(building).join('/'), building.started, Math.ceil(building.health), Math.floor(building.spent / 3), building.farmer >= 0, building.rally !== null, ...stock, age, advancing].join()
   })
   const own = player === PLAYER
 
@@ -58,29 +67,34 @@ export function BuildingPanel({ engine, match, building, keys }: Props) {
       ) : (
         <>
           <p className="nota">{isWalkable(type) ? (building.farmer >= 0 ? 'Un aldeano lo está trabajando.' : 'No lo trabaja nadie: elige a un aldeano y haz clic derecho aquí.') : descripcion}</p>
-          <Training match={match} building={building} keys={keys} />
-          {match.queueOf(building).length > 0 && <Queue match={match} building={building} age={me.age} />}
-          {BUILDINGS[type].entrena && (
-            <p className="nota">{building.rally ? 'Lo que salga de aquí irá a la bandera.' : 'Clic derecho en el mapa, en un árbol o en una mina para elegir adónde irá lo que salga de aquí.'}</p>
+          {entrena && (
+            <p className="nota">
+              {building.rally ? 'Lo que salga de aquí irá a la bandera.' : 'Clic derecho en el mapa, en un árbol o en una mina para elegir adónde irá lo que salga de aquí.'}
+              {twins() && ' Con doble clic en el mapa eliges a la vez todos los edificios iguales que se vean.'}
+            </p>
           )}
+          {match.queueOf(building).length > 0 && <Queue match={match} building={building} age={me.age} />}
+          {/* Abajo del todo: al crecer la cola, los botones no se mueven de donde se está pulsando. */}
+          <Training match={match} type={type} keys={keys} />
         </>
       )}
     </div>
   )
 }
 
-function Training({ match, building, keys }: { match: Match; building: Building; keys: KeyMap }) {
+/** Lo que se puede entrenar en lo que hay elegido, sea un edificio o varios. */
+export function Training({ match, type, keys }: { match: Match; type: BuildingType; keys: KeyMap }) {
   const { me } = match
-  const next = BUILDINGS[building.type].avanza ? AGES[me.age + 1] : undefined
-  const units = me.traits.trains[building.type]
+  const next = BUILDINGS[type].avanza ? AGES[me.age + 1] : undefined
+  const units = me.traits.trains[type]
   if (units.length === 0 && !next) return null
-  const waiting = match.refusesAdvance(building)
+  const waiting = match.refusesAdvance()
   const foes = match.foesOf(PLAYER)
   return (
     <ul className="entrenar">
       {units.map((k, place) => {
         const unit = UNIT_TYPES[k]!
-        const refusal = match.refusesTraining(building, k)
+        const refusal = match.refusesTraining(k)
         const why = refusal ? refusalText(refusal, me, UNIT_COST[k]!, UNIT_STATS[k]!.edad) : ''
         const strong = strongAgainst(unit, foes)
         return (
@@ -111,27 +125,23 @@ function Training({ match, building, keys }: { match: Match; building: Building;
 
 /** Lo que está en marcha y lo que espera. Un clic lo quita y devuelve lo pagado. */
 function Queue({ match, building, age }: { match: Match; building: Building; age: number }) {
-  const { spent, started } = building
-  const queue = match.queueOf(building)
-  // Lo encargado con el tiempo parado todavía no ha intentado empezar.
-  const [first] = building.queue
-  const blocked = !started && first !== undefined && first !== ADVANCE
+  const { spent, started, queue: [first] } = building
   return (
     <div className="cola">
       <ol aria-label="En cola">
-        {queue.map((item, slot) => {
-          const name = item === ADVANCE ? AGES[age + 1]!.nombre : unidades[UNIT_TYPES[item]!].nombre
+        {match.queueOf(building).map((item, slot) => {
+          const name = itemName(item, age)
           return (
             // La posición es lo que distingue a dos iguales.
             <li key={slot}>
-              <button type="button" title={`${name}. Pulsa para quitarlo y recuperar lo pagado.`} aria-label={`Quitar de la cola: ${name}`} onClick={() => match.cancel(slot)}>
-                {item === ADVANCE ? <Sign name="edad" /> : <UnitIcon type={UNIT_TYPES[item]!} />}
+              <button type="button" title={`${name}. Pulsa para quitarlo y recuperar lo pagado.`} aria-label={`Quitar de la cola: ${name}`} onClick={() => match.cancel(building, slot)}>
+                <QueueIcon item={item} />
               </button>
             </li>
           )
         })}
       </ol>
-      {blocked ? <p className="falta">No hay sitio para nadie más: construye casas.</p> : <Bar value={started ? percent(spent, queueTicks(first!, age)) : 0} label="Lo primero de la cola" />}
+      {isBlocked(building) ? <p className="falta">{NO_ROOM}</p> : <Bar value={started ? percent(spent, queueTicks(first!, age)) : 0} label="Lo primero de la cola" />}
     </div>
   )
 }

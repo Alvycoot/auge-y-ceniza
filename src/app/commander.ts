@@ -1,7 +1,7 @@
 import recursos from '../data/recursos.json' with { type: 'json' }
 import type { Ghost } from '../render/buildings/building-view.ts'
 import type { View } from '../render/view.ts'
-import { isDamaged } from '../sim/economy/buildings.ts'
+import { centerOf, isDamaged } from '../sim/economy/buildings.ts'
 import { BUILDINGS, type BuildingType } from '../sim/economy/rules.ts'
 import { RESOURCES } from '../sim/map/types.ts'
 import { UNIT_STATS } from '../sim/units.ts'
@@ -9,13 +9,15 @@ import { isTyping } from './controls.ts'
 import { actionOf, defaultKeys, type Action, type KeyMap, type Section } from './keys.ts'
 import type { Match, Target } from './match.ts'
 import { SITE_TEXT } from './messages.ts'
-import { hitBuilding, hitNode, hitUnit, nearest, unitAt, unitsIn, type Hit, type Rect } from './picking.ts'
+import { buildingsIn, hitBuilding, hitNode, hitUnit, nearest, unitAt, unitsIn, type Hit, type Rect } from './picking.ts'
 import { PLAYER } from './sides.ts'
 
 /** Píxeles que hay que arrastrar para que un clic pase a ser un recuadro. */
 const DRAG = 6
 /** Milisegundos entre dos pulsaciones seguidas. */
 const DOUBLE = 350
+/** Lo mismo sobre un edificio, que no se mueve: se espera tanto como en Windows. */
+const DOUBLE_STILL = 500
 /** Milisegundos entre dos miradas a lo que hay bajo el cursor. */
 const LOOK = 50
 /** Milisegundos hasta volver a comprobar si cabe el edificio que se está colocando. */
@@ -75,7 +77,9 @@ export class Commander {
   private pointer: Pointer | null = null
   private looked = 0
   private checked = { key: '', time: 0 }
-  private lastClick = { type: -1, time: 0 }
+  /** Lo último que se pulsó, que es un tipo de tropa o un edificio, y dónde. */
+  private lastClick = { what: '', time: 0, x: 0, y: 0 }
+  private second: ReturnType<typeof setTimeout> | undefined
   private lastGroup = { n: 0, time: 0 }
   private readonly abort = new AbortController()
   private readonly view: View
@@ -99,6 +103,7 @@ export class Commander {
     this.enabled = enabled
     if (enabled) return
     this.endDrag()
+    this.awaitSecond(0)
     this.place(null)
     this.aim(false)
     this.leave()
@@ -139,7 +144,8 @@ export class Commander {
 
   private onMove(event: PointerEvent): void {
     this.pointer = { clientX: event.clientX, clientY: event.clientY }
-    const { drag } = this
+    const { drag, lastClick } = this
+    if (Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) >= DRAG) this.awaitSecond(0)
     if (!drag) return
     drag.atX = event.clientX
     drag.atY = event.clientY
@@ -204,20 +210,50 @@ export class Commander {
     const mine = inSight(hitUnit(match.units, shown, project, x, y, match.isMine))
     const other = mine ?? inSight(hitUnit(match.units, shown, project, x, y, match.shows))
     const type = mine === null ? -1 : match.units.data.Unit.type[mine]!
-    const now = performance.now()
-    const again = type >= 0 && type === this.lastClick.type && now - this.lastClick.time < DOUBLE
-    this.lastClick = { type, time: now }
-    if (type >= 0 && (again || event.ctrlKey)) match.selection.set(this.sameOnScreen(type))
-    else if (mine !== null) this.pick([mine], add)
-    else if (add) return
-    else if (other !== null) match.selection.set([other])
-    else if (building) match.selection.setBuilding(building.id)
-    else match.selection.set([])
+    // Las tropas se mueven entre un clic y otro: vale cualquiera igual. Un edificio tiene que ser el mismo.
+    const what = mine !== null ? `tropa ${type}` : other === null && building ? `edificio ${building.id}` : ''
+    const time = performance.now()
+    const limit = mine === null ? DOUBLE_STILL : DOUBLE
+    const again = what !== '' && what === this.lastClick.what && time - this.lastClick.time < limit
+    const all = event.ctrlKey || again
+    this.lastClick = { what, time, x, y }
+    if (what && !again) this.awaitSecond(limit)
+    if (mine !== null) {
+      if (all) match.selection.set([...(add ? match.selected : []), ...this.mineIn(this.screen, (id) => match.units.data.Unit.type[id] === type)])
+      else this.pick([mine], add)
+    } else if (other === null && building) this.pickBuilding(match, building.id, add, all)
+    else if (!add) match.selection.set(other === null ? [] : [other])
   }
 
-  private sameOnScreen(type: number): number[] {
+  /**
+   * Mientras pueda venir la segunda mitad de un doble clic, el panel de lo elegido deja pasar el ratón: se abre
+   * con la primera y puede quedar justo debajo del cursor. Si el cursor se va a otro sitio, ya no hay nada que esperar.
+   */
+  private awaitSecond(milliseconds: number): void {
+    clearTimeout(this.second)
+    this.canvas.toggleAttribute('data-doble', milliseconds > 0)
+    if (milliseconds > 0) this.second = setTimeout(() => this.awaitSecond(0), milliseconds)
+  }
+
+  /** Elige un edificio o, con `all`, todos los iguales que se ven. Con `add` se suman a los que ya hubiera, y uno que ya estaba se quita. */
+  private pickBuilding(match: Match, id: number, add: boolean, all: boolean): void {
+    const { selection, chosen: [first] } = match
+    const { type } = match.lookout.building(id)!
+    /** Lo elegido admite más: son edificios propios y terminados. */
+    const open = first !== undefined && match.joins(first.id, first.type)
+    if (add) {
+      // Con mayúsculas no se pierde lo elegido: ni las tropas ni otros edificios.
+      if (match.selected.length > 0) return
+      if (open && !match.joins(id, first.type)) return match.refuse('Solo se eligen juntos edificios iguales y ya terminados')
+      if (open && !all) return selection.toggleBuilding(id)
+    }
+    const equal = all && match.joins(id, type) ? buildingsIn(match.buildings.all, this.view, this.view.projector(), this.screen).filter((other) => match.joins(other, type)) : []
+    selection.setBuildings([...(add && open ? selection.buildings : []), id, ...equal])
+  }
+
+  private get screen(): Rect {
     const { left, top, right, bottom } = this.canvas.getBoundingClientRect()
-    return this.mineIn({ left, top, right, bottom }, (id) => this.match!.units.data.Unit.type[id] === type)
+    return { left, top, right, bottom }
   }
 
   // --- Qué hay bajo el cursor ---
@@ -396,7 +432,7 @@ export class Commander {
 
   /** De qué son las teclas que valen para varias cosas, según lo que haya elegido. */
   private section(match: Match): Section {
-    if (match.chosen) return 'edificios'
+    if (match.chosen.length > 0) return 'edificios'
     return match.builders.length === 0 && match.commands ? 'tropas' : 'construir'
   }
 
@@ -409,7 +445,7 @@ export class Commander {
   private release(match: Match, repeat: boolean): void {
     if (this.placing) this.place(null)
     else if (this.aiming) this.aim(false)
-    else if (match.selected.length > 0 || match.chosen) match.selection.set([])
+    else if (match.selected.length > 0 || match.chosen.length > 0) match.selection.set([])
     // Con la tecla mantenida se abriría y se cerraría sin parar.
     else if (!repeat) this.onMenu()
   }
@@ -444,8 +480,9 @@ export class Commander {
   }
 
   private centerOnChosen({ chosen, selected }: Match): void {
-    if (chosen) this.view.rig?.lookAt(chosen.x + chosen.side / 2, chosen.y + chosen.side / 2)
-    else this.centerOn(selected)
+    if (chosen.length === 0) return this.centerOn(selected)
+    const middle = (axis: 'x' | 'y') => chosen.reduce((sum, building) => sum + centerOf(building)[axis], 0) / chosen.length
+    this.view.rig?.lookAt(middle('x'), middle('y'))
   }
 
   /** Va al sitio del último ataque que se ha sufrido. */
@@ -462,10 +499,11 @@ export class Commander {
     const home = this.match?.home
     if (!home) return
     this.view.rig?.lookAt(home.x, home.y)
-    if (home.building) this.match!.selection.setBuilding(home.building.id)
+    if (home.building) this.match!.selection.setBuildings([home.building.id])
   }
 
   dispose(): void {
+    this.awaitSecond(0)
     this.abort.abort()
   }
 }

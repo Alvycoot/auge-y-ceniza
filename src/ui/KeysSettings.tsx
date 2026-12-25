@@ -12,7 +12,7 @@ const SECTION_NAMES: Record<(typeof SECTIONS)[number]['id'], string> = {
 }
 const MOUSE: [how: string, what: string][] = [
   ['Clic o recuadro', 'Elegir unidades; un clic, también un edificio'],
-  ['Doble clic', 'Elegir a todas las de ese tipo que se vean'],
+  ['Doble clic', 'Elegir todas las unidades o los edificios de ese tipo que se vean. También con Ctrl + clic'],
   ['Mayús + clic', 'Añadir o quitar; al construir, poner varios; al entrenar, cinco de una vez'],
   ['Clic derecho', 'Mandar a ese punto, recoger, construir, reparar o atacar. También en el minimapa'],
   ['Rueda', 'Acercar y alejar'],

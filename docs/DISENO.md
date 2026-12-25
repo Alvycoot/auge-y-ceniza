@@ -113,8 +113,9 @@ Juega con las mismas reglas que una persona: ve solo lo que ven los suyos, gasta
 
 ## Controles
 
-- Selección con clic y recuadro; doble clic elige a todas las de ese tipo que se vean y mayúsculas añade o quita. Órdenes con clic derecho, también en el minimapa.
-- El clic derecho hace lo que toque según lo que haya debajo: recoger, seguir una obra, cultivar, dejar la carga o andar. Con un edificio elegido, marca su punto de reunión.
+- Selección con clic y recuadro; doble clic, o Ctrl y clic, elige todas las unidades o todos los edificios de ese tipo que se vean, y mayúsculas añade o quita. Órdenes con clic derecho, también en el minimapa.
+- El clic derecho hace lo que toque según lo que haya debajo: recoger, seguir una obra, cultivar, dejar la carga o andar. Con edificios elegidos, marca el punto de reunión de todos.
+- Con varios edificios iguales elegidos, lo que se pide se reparte: cada encargo va al que antes acabaría lo que tiene en marcha. Cinco soldados en cinco cuarteles salen a la vez, uno de cada uno. Solo se eligen juntos edificios iguales y terminados, y derribar es siempre de uno en uno.
 - Cada edificio tiene su tecla. Al colocarlo, mayúsculas permite poner varios seguidos.
 - En un edificio que entrena dos tropas, una tecla pide la de siempre y otra la propia de la civilización.
 - Cámara con WASD, los bordes de la pantalla y la rueda.

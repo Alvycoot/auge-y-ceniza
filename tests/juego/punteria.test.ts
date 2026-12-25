@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hitBuilding, hitNode, nearest, unitAt, unitsIn, type Shown } from '../../src/app/picking.ts'
+import { buildingsIn, hitBuilding, hitNode, nearest, unitAt, unitsIn, type Shown } from '../../src/app/picking.ts'
 import type { Building } from '../../src/sim/economy/buildings.ts'
 import type { Nodes } from '../../src/sim/economy/nodes.ts'
 import { BUILDINGS } from '../../src/sim/economy/rules.ts'
@@ -63,6 +63,15 @@ describe('puntería: recursos y edificios', () => {
     expect(hit(27.5, 2.3, 20)).toBeNull()
     const site = { ...house, done: false } as Building
     expect(hit(21.5, 2.3, 20, [site])).toBeNull()
+  })
+
+  it('dice qué edificios se ven en la pantalla, también los que solo asoman', () => {
+    const seen = (left: number, right: number) => buildingsIn([house, field], { floorOf: () => 0, tallOf: () => BUILDINGS.casa.alto }, project, { left: left * TILE, right: right * TILE, top: 0, bottom: 1e4 })
+    expect(seen(0, 40)).toEqual([7, 8])
+    expect(seen(0, 24)).toEqual([7])
+    expect(seen(22, 24), 'le falta media casa').toEqual([7])
+    expect(seen(22.8, 24), 'solo se ve una esquina').toEqual([])
+    expect(buildingsIn([house], { floorOf: () => 0, tallOf: () => 1 }, () => false, { left: -1e4, right: 1e4, top: -1e4, bottom: 1e4 }), 'detrás de la cámara').toEqual([])
   })
 
   it('si dos cosas se tapan, gana la de delante', () => {

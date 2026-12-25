@@ -15,6 +15,7 @@ export type BuildingType = keyof typeof edificios
 
 export interface BuildingStats {
   nombre: string
+  plural: string
   descripcion: string
   /** Casillas por lado. */
   lado: number

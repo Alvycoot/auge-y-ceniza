@@ -1,6 +1,7 @@
 {
   "casa": {
     "nombre": "Casa",
+    "plural": "Casas",
     "descripcion": "Da sitio a seis habitantes más.",
     "lado": 3,
     "alto": 2.9,
@@ -13,6 +14,7 @@
   },
   "almacen": {
     "nombre": "Almacén",
+    "plural": "Almacenes",
     "descripcion": "Para dejar madera, oro y piedra. Cuanto más cerca de árboles y minas, mejor.",
     "lado": 3,
     "alto": 2.2,
@@ -25,6 +27,7 @@
   },
   "molino": {
     "nombre": "Molino",
+    "plural": "Molinos",
     "descripcion": "Para dejar la comida. Ponlo junto a las bayas y rodéalo de cultivos.",
     "lado": 3,
     "alto": 3.8,
@@ -37,6 +40,7 @@
   },
   "cultivo": {
     "nombre": "Cultivo",
+    "plural": "Cultivos",
     "descripcion": "Da comida sin agotarse nunca. Lo trabaja un solo aldeano.",
     "lado": 3,
     "alto": 0.6,
@@ -49,6 +53,7 @@
   },
   "cuartel": {
     "nombre": "Cuartel",
+    "plural": "Cuarteles",
     "descripcion": "Entrena a las tropas que pelean a pie.",
     "lado": 4,
     "alto": 3.6,
@@ -61,6 +66,7 @@
   },
   "galeria": {
     "nombre": "Galería de tiro",
+    "plural": "Galerías de tiro",
     "descripcion": "Entrena arqueros.",
     "lado": 4,
     "alto": 3.8,
@@ -73,6 +79,7 @@
   },
   "establo": {
     "nombre": "Establo",
+    "plural": "Establos",
     "descripcion": "Entrena a las tropas que van a caballo.",
     "lado": 4,
     "alto": 2.8,
@@ -85,6 +92,7 @@
   },
   "taller": {
     "nombre": "Taller de asedio",
+    "plural": "Talleres de asedio",
     "descripcion": "Construye catapultas.",
     "lado": 4,
     "alto": 3,
@@ -97,6 +105,7 @@
   },
   "torre": {
     "nombre": "Torre",
+    "plural": "Torres",
     "descripcion": "Dispara a los rivales que se acerquen y ve de lejos.",
     "lado": 2,
     "alto": 4.2,
@@ -109,6 +118,7 @@
   },
   "centro": {
     "nombre": "Centro urbano",
+    "plural": "Centros urbanos",
     "descripcion": "Forma aldeanos, guarda de todo y es donde se pasa de edad.",
     "lado": 5,
     "alto": 4.8,

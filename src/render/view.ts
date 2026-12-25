@@ -87,9 +87,9 @@ export interface Stage {
   hover: { x: number; z: number; radius: number; side?: number; foe?: boolean } | null
   /** Recursos agotados, por orden. */
   gone: readonly number[]
-  /** El edificio elegido y adónde irán las unidades que salgan de él. */
-  chosen: BuildingLook | null
-  rally: { x: number; z: number; player: number } | null
+  /** Los edificios elegidos y adónde irán las unidades que salgan de ellos. */
+  chosen: readonly BuildingLook[]
+  rallies: readonly { x: number; z: number; player: number }[]
   /** Edificios encargados en pausa, que se empezarán al seguir. */
   planned: readonly Ghost[]
   /** El edificio que se está colocando y las casillas que ocupa, buenas y malas. */
@@ -440,7 +440,7 @@ export class View {
 
   private placeBuildings({ land }: World, dt: number): void {
     const { stage, effects } = this
-    this.buildings.update({ buildings: (stage?.buildings ?? this.founded).all, ghosts: [...(stage?.ghost ? [stage.ghost] : []), ...(stage?.planned ?? [])], rally: stage?.rally ?? null, seconds: this.seconds, dt, effects, onBurn: (x, z, fierce) => this.listener?.burn(x, z, fierce) }, this.camera, this.renderer.domElement.height, land.heightAt)
+    this.buildings.update({ buildings: (stage?.buildings ?? this.founded).all, ghosts: [...(stage?.ghost ? [stage.ghost] : []), ...(stage?.planned ?? [])], rallies: stage?.rallies ?? [], seconds: this.seconds, dt, effects, onBurn: (x, z, fierce) => this.listener?.burn(x, z, fierce) }, this.camera, this.renderer.domElement.height, land.heightAt)
   }
 
   private placeShots({ land: { heightAt } }: World): void {
@@ -485,7 +485,7 @@ export class View {
         if (side) marks.frame(x, z, side, foe ? FOE : HOVER)
         else marks.ring(x, z, size, foe ? FOE : HOVER, !foe)
       }
-      if (stage.chosen) marks.frame(stage.chosen.x, stage.chosen.y, stage.chosen.side, tone)
+      for (const { x, y, side } of stage.chosen) marks.frame(x, y, side, tone)
       for (const { x, y, allowed } of stage.ghost?.cells ?? []) marks.tile(x, y, allowed ? FREE : TAKEN)
     }
     marks.end()

@@ -61,7 +61,7 @@ describe('Escape durante la partida', () => {
     const page = new EventTarget()
     vi.stubGlobal('window', page)
     for (const name of ['HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLButtonElement']) vi.stubGlobal(name, class {})
-    const commander = new Commander(Object.assign(new EventTarget(), { style: {} }) as unknown as HTMLElement, {} as View)
+    const commander = new Commander(Object.assign(new EventTarget(), { style: {}, toggleAttribute() {} }) as unknown as HTMLElement, {} as View)
     const match = new Match(map, (grid) => new InstantPaths(grid), { sides: resolveSides([{ civ: 'romanos', ...free }, { civ: 'vikingos', ...free }], 2, 'escape'), difficulty: 'normal' })
     commander.match = match
     commander.enabled = true

@@ -23,7 +23,7 @@ export interface LifeScene {
   isMine(id: number): boolean
   selected: readonly number[]
   buildings: Iterable<BuildingLook>
-  chosen: BuildingLook | null
+  chosen: readonly BuildingLook[]
   /** A qué altura se apoya un edificio y, si está terminado, lo que mide. */
   floorOf(building: BuildingLook): number
   tallOf(building: BuildingLook): number
@@ -87,7 +87,7 @@ export class LifeBars {
         wall.health = health
         wall.left = Math.max(0, wall.left - dt)
       }
-      if (building.id !== chosen?.id && !wall?.left) continue
+      if (!wall?.left && !chosen.some((one) => one.id === id)) continue
       const y = floorOf(building) + (done && !isWalkable(type) ? tallOf(building) + 0.35 : 1.1)
       put(building.x + side / 2, y, building.y + side / 2, side * 0.8, health / strength, building.player === player)
     }

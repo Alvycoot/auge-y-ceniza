@@ -143,6 +143,24 @@ export interface Screen {
   photo(): Promise<Blob | null>
 }
 
+/** Lo que se apunta en la ficha de una partida. */
+export const cardOf = (match: Match): Omit<Card, 'id' | 'auto' | 'photo'> => {
+  const { settings, report } = match.simulation.map
+  const { sides, mission, seconds, me } = match
+  return {
+    format: FORMAT,
+    version,
+    date: Date.now(),
+    settings,
+    fingerprint: report.fingerprint,
+    sides,
+    difficulty: match.difficulty ?? 'normal',
+    ...(mission && { mission: { id: mission.id, version: MISSIONS[mission.id].version } }),
+    seconds,
+    age: me.age,
+  }
+}
+
 /** Guarda la partida en curso: sola cada cierto tiempo, y cuando se le pide. */
 export class Keeper {
   private readonly saves: Saves
@@ -229,24 +247,9 @@ export class Keeper {
   }
 
   private pack(match: Match, auto: boolean): { card: Card; game: SavedGame } {
-    const { settings, report } = match.simulation.map
     // Solo estos tres números: lo que da la pantalla puede llevar detrás el terreno entero, que no se puede guardar.
     const { x, z, distance } = this.screen.camera()
-    const card: Card = {
-      id: auto ? this.slot : this.newId('mano'),
-      auto,
-      format: FORMAT,
-      version,
-      date: Date.now(),
-      settings,
-      fingerprint: report.fingerprint,
-      sides: match.sides,
-      difficulty: match.difficulty ?? 'normal',
-      ...(match.mission && { mission: { id: match.mission.id, version: MISSIONS[match.mission.id].version } }),
-      seconds: match.seconds,
-      age: match.me.age,
-      photo: this.photo,
-    }
+    const card: Card = { ...cardOf(match), id: auto ? this.slot : this.newId('mano'), auto, photo: this.photo }
     if (auto) {
       this.time = performance.now()
       this.tick = match.tick

@@ -183,7 +183,7 @@ describe('lo que se oye en una partida', () => {
     expect(rest()).toEqual(['orden'])
     match.assault(match.base!.x, match.base!.y + 9)
     expect(rest()).toEqual(['ataque'])
-    match.selection.setBuilding(match.home!.building!.id)
+    match.selection.setBuildings([match.home!.building!.id])
     expect(rest()).toEqual(['elegir_edificio'])
     match.simulation.spawn(PLAYER, ['soldado', 'soldado'], match.base!.x, match.base!.y + 9)
     match.selection.set(match.army)
@@ -208,7 +208,7 @@ describe('lo que se oye en una partida', () => {
   })
 
   it('avisa de lo que se entrena, de lo que se cae y del final', () => {
-    match.selection.setBuilding(match.home!.building!.id)
+    match.selection.setBuildings([match.home!.building!.id])
     match.train('aldeano')
     rest()
     play(16)

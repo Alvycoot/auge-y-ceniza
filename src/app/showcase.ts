@@ -54,8 +54,8 @@ export class Showcase implements Stage {
   readonly beacons: Stage['beacons'] = []
   readonly pace = 1
   readonly hover = null
-  readonly chosen = null
-  readonly rally = null
+  readonly chosen = []
+  readonly rallies = []
   readonly ghost = null
   readonly planned = []
   between = 0
